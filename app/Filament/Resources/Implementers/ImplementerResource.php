@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources\Implementers;
+
+use App\Domain\Implementer\Models\Implementer;
+use App\Filament\Resources\Implementers\Pages\CreateImplementer;
+use App\Filament\Resources\Implementers\Pages\EditImplementer;
+use App\Filament\Resources\Implementers\Pages\ListImplementers;
+use App\Filament\Resources\Implementers\RelationManagers\PricesRelationManager;
+use App\Filament\Resources\Implementers\Schemas\ImplementerForm;
+use App\Filament\Resources\Implementers\Tables\ImplementersTable;
+use BackedEnum;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Table;
+
+class ImplementerResource extends Resource
+{
+    protected static ?string $model = Implementer::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?string $navigationLabel = 'Partners';
+
+    protected static ?int $navigationSort = 3;
+
+    public static function form(Schema $schema): Schema
+    {
+        return ImplementerForm::configure($schema);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return ImplementersTable::configure($table);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            PricesRelationManager::class,
+        ];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListImplementers::route('/'),
+            'create' => CreateImplementer::route('/create'),
+            'edit' => EditImplementer::route('/{record}/edit'),
+        ];
+    }
+}

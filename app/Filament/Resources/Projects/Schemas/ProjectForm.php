@@ -1,0 +1,140 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources\Projects\Schemas;
+
+use App\Domain\Implementer\Models\Implementer;
+use App\Domain\Project\Models\Country;
+use App\Domain\Project\Models\Region;
+use App\Domain\Project\Models\WellType;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+
+/**
+ * Used both for editing and for entering work that predates the system.
+ *
+ * A gift-driven project fills most of this in as it progresses. A
+ * historical one is typed in, so the fields a gift would have supplied —
+ * the donor, the stage, the completion date — are all editable here.
+ */
+class ProjectForm
+{
+    public static function configure(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make('Identity')
+                ->columnSpanFull()
+                ->columns(2)
+                ->schema([
+                    TextInput::make('project_id')
+                        ->label('Project ID')
+                        ->maxLength(255)
+                        ->helperText('Leave empty and one will be generated.'),
+
+                    Select::make('well_type_id')
+                        ->label('Project type')
+                        ->options(fn (): array => WellType::where('is_active', true)
+                            ->orderBy('name')->pluck('name', 'id')->all())
+                        ->searchable()
+                        ->required(),
+
+                    Select::make('status')
+                        ->label('Stage')
+                        ->options([
+                            'donation_received' => 'Donation Received',
+                            'country_assigned' => 'Country Assigned',
+                            'implementer_assigned' => 'Implementer Assigned',
+                            'contracted' => 'Contracted',
+                            'drilling' => 'Drilling',
+                            'construction' => 'Construction',
+                            'inauguration' => 'Inauguration',
+                            'closed' => 'Closed',
+                            'cancelled' => 'Cancelled',
+                        ])
+                        ->default('donation_received')
+                        ->required()
+                        ->helperText('Editable here because historical work arrives already finished.'),
+
+                    Select::make('payment_status')
+                        ->label('Funding')
+                        ->options([
+                            'not_funded' => 'Not funded',
+                            'partially_funded' => 'Partially funded',
+                            'ready_for_execution' => 'Ready for execution',
+                            'fully_funded' => 'Fully funded',
+                        ])
+                        ->default('not_funded')
+                        ->required(),
+                ]),
+
+            Section::make('Location')
+                ->columnSpanFull()
+                ->columns(2)
+                ->schema([
+                    Select::make('country_id')
+                        ->label('Country')
+                        ->options(fn (): array => Country::where('is_active', true)
+                            ->orderBy('name')->pluck('name', 'id')->all())
+                        ->searchable()
+                        ->live(),
+
+                    Select::make('region_id')
+                        ->label('Region')
+                        ->options(fn (callable $get): array => $get('country_id')
+                            ? Region::where('country_id', $get('country_id'))
+                                ->orderBy('name')->pluck('name', 'id')->all()
+                            : [])
+                        ->placeholder('Whole country'),
+
+                    TextInput::make('village')->maxLength(255),
+
+                    Select::make('implementer_id')
+                        ->label('Partner')
+                        ->options(fn (callable $get): array => $get('country_id')
+                            ? Implementer::whereHas('countries', fn ($q) => $q->whereKey($get('country_id')))
+                                ->orderBy('name')->pluck('name', 'implementers.id')->all()
+                            : Implementer::orderBy('name')->pluck('name', 'id')->all())
+                        ->searchable(),
+
+                    TextInput::make('latitude')->numeric(),
+                    TextInput::make('longitude')->numeric(),
+                ]),
+
+            Section::make('Delivery')
+                ->columnSpanFull()
+                ->columns(2)
+                ->schema([
+                    TextInput::make('contracted_amount')->label('Cost')->numeric()->prefix('$'),
+                    TextInput::make('amount_received')->label('Funds received')->numeric()->prefix('$'),
+                    TextInput::make('actual_depth')->label('Actual depth (m)')->numeric(),
+                    DatePicker::make('completed_at')->label('Completion date'),
+                    DatePicker::make('closed_at')->label('Closed on'),
+                ]),
+
+            Section::make('Donor')
+                ->columnSpanFull()
+                ->columns(2)
+                ->schema([
+                    TextInput::make('historical_donor_name')
+                        ->label('Donor name')
+                        ->maxLength(255)
+                        ->helperText('For work entered by hand, where the gift was never in this system.'),
+
+                    Textarea::make('dedication')
+                        ->rows(2)
+                        ->helperText('Appears on the well.'),
+
+                    Textarea::make('entry_note')
+                        ->label('Entry note')
+                        ->rows(2)
+                        ->columnSpanFull()
+                        ->helperText('Where this record came from, if it is worth saying.'),
+                ]),
+        ]);
+    }
+}

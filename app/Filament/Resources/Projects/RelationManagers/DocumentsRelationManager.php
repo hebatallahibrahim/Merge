@@ -1,0 +1,155 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources\Projects\RelationManagers;
+
+use App\Domain\Document\Models\ProjectDocument;
+use Filament\Actions\Action;
+use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+use Illuminate\Support\Facades\Auth;
+
+/**
+ * Reports, photographs, permits and test results.
+ *
+ * A document is either a link or an upload. Most existing evidence
+ * already lives in Drive, so linking avoids moving it; anything that
+ * only exists on someone's machine gets uploaded instead.
+ */
+class DocumentsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'documents';
+
+    protected static ?string $title = 'Documents';
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            TextInput::make('title')->required()->maxLength(255)->columnSpanFull(),
+
+            Select::make('type')
+                ->options([
+                    'report' => 'Report',
+                    'photo' => 'Photograph',
+                    'video' => 'Video',
+                    'test_result' => 'Test result',
+                    'permit' => 'Permit',
+                    'contract' => 'Contract',
+                    'other' => 'Other',
+                ])
+                ->default('report')
+                ->required(),
+
+            Select::make('engineering_stage_id')
+                ->label('Stage')
+                ->options(fn (): array => $this->getOwnerRecord()
+                    ->engineeringStages()
+                    ->get()
+                    ->mapWithKeys(fn ($s) => [$s->id => $s->stage->label()])
+                    ->all())
+                ->searchable()
+                ->placeholder('Applies to the whole project'),
+
+            Radio::make('source')
+                ->label('How is it stored?')
+                ->options([
+                    ProjectDocument::SOURCE_LINK => 'A link (Drive, or anywhere else)',
+                    ProjectDocument::SOURCE_UPLOAD => 'Upload the file',
+                ])
+                ->default(ProjectDocument::SOURCE_LINK)
+                ->live()
+                ->required()
+                ->columnSpanFull(),
+
+            TextInput::make('url')
+                ->label('Link')
+                ->url()
+                ->maxLength(2048)
+                ->columnSpanFull()
+                ->visible(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_LINK)
+                ->required(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_LINK),
+
+            FileUpload::make('file_path')
+                ->label('File')
+                ->disk('public')
+                ->directory('project-documents')
+                ->maxSize(20480)
+                ->columnSpanFull()
+                ->visible(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_UPLOAD)
+                ->required(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_UPLOAD),
+
+            DatePicker::make('document_date')->label('Dated'),
+
+            Textarea::make('note')->rows(2)->columnSpanFull(),
+        ]);
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('title')->searchable()->wrap(),
+
+                TextColumn::make('type')
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => $state
+                        ? str($state)->headline()->toString() : '—'),
+
+                TextColumn::make('source')
+                    ->label('Stored')
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => $state === ProjectDocument::SOURCE_UPLOAD
+                        ? 'Uploaded' : 'Linked')
+                    ->color(fn (?string $state): string => $state === ProjectDocument::SOURCE_UPLOAD
+                        ? 'success' : 'info'),
+
+                TextColumn::make('engineeringStage.stage')
+                    ->label('Stage')
+                    ->formatStateUsing(fn ($state): string => $state?->label() ?? 'Whole project')
+                    ->wrap()
+                    ->toggleable(),
+
+                TextColumn::make('document_date')->label('Dated')->date('d M Y')->placeholder('—'),
+            ])
+            ->headerActions([
+                CreateAction::make()
+                    ->label('Add document')
+                    ->mutateDataUsing(function (array $data): array {
+                        $data['added_by'] = Auth::id();
+
+                        // Only one of the two is ever kept, so a record
+                        // cannot claim to be both.
+                        if (($data['source'] ?? null) === ProjectDocument::SOURCE_LINK) {
+                            $data['file_path'] = null;
+                        } else {
+                            $data['url'] = null;
+                        }
+
+                        return $data;
+                    }),
+            ])
+            ->recordActions([
+                Action::make('open')
+                    ->label('Open')
+                    ->icon('heroicon-o-arrow-top-right-on-square')
+                    ->url(fn (?ProjectDocument $record): ?string => $record?->openUrl())
+                    ->openUrlInNewTab(),
+
+                EditAction::make(),
+                DeleteAction::make(),
+            ])
+            ->defaultSort('document_date', 'desc');
+    }
+}

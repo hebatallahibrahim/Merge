@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Widgets;
+
+use App\Domain\Engineering\Models\StageDeliverableDefinition;
+use Filament\Widgets\Widget;
+
+/**
+ * Keeps the assumptions visible.
+ *
+ * Every item here is a working default we chose so the system runs, not
+ * a decision the client made. Left on the dashboard on purpose:
+ * provisional settings that nobody can see tend to become permanent.
+ */
+class ProvisionalSettings extends Widget
+{
+    protected string $view = 'filament.widgets.provisional-settings';
+
+    protected int|string|array $columnSpan = 'full';
+
+    protected static ?int $sort = 99;
+
+    public function getViewData(): array
+    {
+        return [
+            'items' => [
+                [
+                    'title' => 'Execution funding threshold',
+                    'current' => round(config('wms.execution_threshold', 0.7) * 100).'% of '
+                        .str(config('wms.execution_threshold_basis', 'gross_contract_value'))
+                            ->replace('_', ' ')->toString(),
+                    'open' => 'Gross contract value, or net of processing fees?',
+                ],
+                [
+                    'title' => 'Engineering approval authority',
+                    'current' => 'Engineering signs technical gates; Operations shares closure',
+                    'open' => 'Which role signs off each of the gates.',
+                ],
+                [
+                    'title' => 'Stage deliverables',
+                    'current' => StageDeliverableDefinition::where('is_provisional', true)->count()
+                        .' provisional requirements derived from the engineering supplement',
+                    'open' => 'The confirmed list: which documents, how many photographs, which test results.',
+                ],
+            ],
+        ];
+    }
+}

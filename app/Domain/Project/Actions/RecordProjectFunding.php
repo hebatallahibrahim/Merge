@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Project\Actions;
+
+use App\Domain\Payment\Models\ProjectPayment;
+use App\Domain\Project\Models\PaymentStatus;
+use App\Domain\Project\Models\Project;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Records money collected toward a project and recalculates its funding
+ * status.
+ *
+ * This is how recurring gifts accumulate: each monthly payment adds to
+ * the total, and once the threshold is crossed the project becomes ready
+ * for execution. The operational stage is untouched — funding and
+ * progress are separate axes.
+ */
+final class RecordProjectFunding
+{
+    public function handle(
+        Project $project,
+        float $amount,
+        ?int $donationId = null,
+        ?string $note = null,
+    ): Project {
+        DB::transaction(function () use ($project, $amount, $donationId, $note) {
+            ProjectPayment::create([
+                'project_id' => $project->getKey(),
+                'donation_id' => $donationId,
+                'direction' => ProjectPayment::DIRECTION_IN,
+                'amount' => $amount,
+                'currency' => $project->currency,
+                'occurred_at' => now(),
+                'note' => $note,
+                'recorded_by' => auth()->id(),
+            ]);
+
+            $received = (float) ProjectPayment::where('project_id', $project->getKey())
+                ->where('direction', ProjectPayment::DIRECTION_IN)
+                ->sum('amount');
+
+            $project->forceFill([
+                'amount_received' => $received,
+                'payment_status' => PaymentStatus::fromRatio(
+                    $received,
+                    $project->contracted_amount !== null
+                        ? (float) $project->contracted_amount
+                        : null,
+                )->value,
+            ])->save();
+        });
+
+        return $project->refresh();
+    }
+}

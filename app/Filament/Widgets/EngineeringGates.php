@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Widgets;
+
+use App\Domain\Engineering\Models\ProjectEngineeringStage;
+use App\Filament\Resources\Projects\ProjectResource;
+use Filament\Actions\Action;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+use Filament\Widgets\TableWidget;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * Approval gates waiting on someone.
+ *
+ * These are what hold projects up, so they belong on the dashboard
+ * rather than buried inside each project.
+ */
+class EngineeringGates extends TableWidget
+{
+    protected static ?string $heading = 'Engineering approvals outstanding';
+
+    protected int|string|array $columnSpan = 'full';
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->query(fn (): Builder => ProjectEngineeringStage::query()
+                ->where('is_approval_gate', true)
+                ->whereIn('status', [
+                    ProjectEngineeringStage::SUBMITTED,
+                    ProjectEngineeringStage::IN_PROGRESS,
+                ])
+                ->with(['project.country']))
+            ->columns([
+                TextColumn::make('project.project_id')->label('Project')->searchable(),
+                TextColumn::make('project.country.name')->label('Country')->placeholder('—'),
+                TextColumn::make('stage')
+                    ->label('Gate')
+                    ->formatStateUsing(fn ($state): string => $state->label())
+                    ->wrap(),
+                TextColumn::make('status')->badge(),
+                TextColumn::make('started_at')->label('Since')->date('d M Y')->placeholder('—'),
+            ])
+            ->recordActions([
+                Action::make('open')
+                    ->label('Open project')
+                    ->icon('heroicon-o-arrow-top-right-on-square')
+                    ->url(fn (?ProjectEngineeringStage $record): string => ProjectResource::getUrl('view', [
+                        'record' => $record?->project_id,
+                    ])),
+            ])
+            ->emptyStateHeading('Nothing awaiting approval')
+            ->paginated([5, 10]);
+    }
+}

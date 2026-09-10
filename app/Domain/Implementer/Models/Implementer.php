@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Implementer\Models;
+
+use App\Domain\Project\Models\Country;
+use App\Domain\Project\Models\Region;
+use App\Domain\Project\Models\WellType;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * A partner organisation that carries out drilling.
+ *
+ * Partners work across borders — ALDIAA Society covers Ghana, Benin,
+ * Burkina Faso and Liberia — so countries are a relationship, not a
+ * column.
+ */
+class Implementer extends Model
+{
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return ['is_active' => 'boolean'];
+    }
+
+    public function countries(): BelongsToMany
+    {
+        // Stated explicitly: the guess is wrong because these models
+        // sit in different namespaces from each other.
+        return $this->belongsToMany(
+            Country::class,
+            'country_implementer',
+            'implementer_id',
+            'country_id',
+        )->withPivot('is_active')->withTimestamps();
+    }
+
+    public function prices(): HasMany
+    {
+        return $this->hasMany(ImplementerPrice::class);
+    }
+
+    public function worksIn(Country $country): bool
+    {
+        return $this->countries()->whereKey($country->getKey())->exists();
+    }
+
+    /**
+     * The rate in force for this well type at this location, on a date.
+     *
+     * A region-specific rate wins over a country-wide one, so an
+     * agreement can set a national default and override it per province.
+     * Returns null when no agreement covers the request, which blocks
+     * assignment rather than inventing a figure.
+     */
+    public function currentPriceFor(
+        WellType $wellType,
+        Country $country,
+        ?Region $region = null,
+        ?CarbonInterface $on = null,
+    ): ?ImplementerPrice {
+        $on ??= now();
+
+        return $this->prices()
+            ->where('well_type_id', $wellType->getKey())
+            ->where('country_id', $country->getKey())
+            ->where('valid_from', '<=', $on)
+            ->where('valid_to', '>=', $on)
+            ->when(
+                $region !== null,
+                fn ($query) => $query->where(fn ($q) => $q
+                    ->where('region_id', $region->getKey())
+                    ->orWhereNull('region_id')),
+                fn ($query) => $query->whereNull('region_id'),
+            )
+            // Region-specific rows sort first.
+            ->orderByRaw('region_id IS NULL')
+            ->first();
+    }
+}

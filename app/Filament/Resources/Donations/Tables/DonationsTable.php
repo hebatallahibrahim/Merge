@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources\Donations\Tables;
+
+use App\Domain\Donation\Models\Donation;
+use App\Domain\Project\Actions\CreateProjectsFromDonation;
+use Filament\Actions\Action;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Notifications\Notification;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * Gifts, and the projects each one funded.
+ *
+ * The projects column is the useful one: a gift with a quantity of five
+ * should show five projects, and a gift showing none has not been split
+ * yet.
+ */
+class DonationsTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('reference')->searchable()->sortable(),
+                TextColumn::make('donor_name')->label('Donor')->placeholder('—')->searchable(),
+
+                TextColumn::make('sponsorshipItem.external_name')
+                    ->label('Item')->limit(35)->wrap()->placeholder('—'),
+
+                TextColumn::make('quantity')->label('Qty')->sortable(),
+
+                TextColumn::make('amount')
+                    ->money('USD')->sortable(),
+
+                TextColumn::make('projects')
+                    ->label('Projects')
+                    ->state(fn (?Donation $record): int => $record?->projects()->count() ?? 0)
+                    ->badge()
+                    ->color(fn (?int $state, ?Donation $record): string => ($state ?? 0) >= ($record?->quantity ?? 1)
+                        ? 'success' : 'danger'),
+
+                IconColumn::make('is_recurring')->label('Recurring')->boolean()->toggleable(),
+
+                TextColumn::make('received_at')->date('d M Y')->sortable(),
+            ])
+            ->filters([
+                Filter::make('not_split')
+                    ->label('No projects created')
+                    ->query(fn (Builder $q) => $q->doesntHave('projects')),
+
+                Filter::make('recurring')
+                    ->label('Recurring only')
+                    ->query(fn (Builder $q) => $q->where('is_recurring', true)),
+            ])
+            ->recordActions([
+                Action::make('createProjects')
+                    ->label('Create projects')
+                    ->icon('heroicon-o-squares-plus')
+                    ->requiresConfirmation()
+                    ->modalDescription(fn (?Donation $record): string => 'This will create '.($record?->quantity ?? 1).' independent project(s), each with its own permanent identifier.')
+                    ->visible(fn (?Donation $record): bool => $record !== null && $record->projects()->count() < $record->quantity)
+                    ->action(function (Donation $record): void {
+                        $created = app(CreateProjectsFromDonation::class)->handle($record);
+
+                        Notification::make()
+                            ->title($created->isEmpty() ? 'Nothing created' : $created->count().' project(s) created')
+                            ->body($created->isEmpty()
+                                ? 'This item does not create delivery projects.'
+                                : $created->pluck('project_id')->implode(', '))
+                            ->color($created->isEmpty() ? 'warning' : 'success')
+                            ->send();
+                    }),
+
+                EditAction::make(),
+            ])
+            ->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make()])])
+            ->defaultSort('received_at', 'desc');
+    }
+}

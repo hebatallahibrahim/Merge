@@ -1,0 +1,165 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Project\Models;
+
+use App\Domain\Contract\Models\Contract;
+use App\Domain\Document\Models\ProjectDocument;
+use App\Domain\Donation\Models\Donation;
+use App\Domain\Engineering\Models\ProjectEngineeringStage;
+use App\Domain\Engineering\Models\TechnicalChange;
+use App\Domain\Implementer\Models\Implementer;
+use App\Domain\Payment\Models\ProjectPayment;
+use App\Domain\Project\States\ProjectState;
+use App\Domain\Report\Models\ProjectReport;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Spatie\ModelStates\HasStates;
+
+/**
+ * One water project, from funding through to closure.
+ *
+ * A project holds three independent positions: an operational stage, a
+ * funding status, and an engineering position. Keeping them apart lets a
+ * project be under construction, seventy per cent funded and awaiting
+ * technical approval at the same moment.
+ *
+ * Data and relationships only. Operations live in Domain\Project\Actions.
+ */
+class Project extends Model
+{
+    use HasStates;
+
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => ProjectState::class,
+            'payment_status' => PaymentStatus::class,
+            'contracted_amount' => 'decimal:2',
+            'amount_received' => 'decimal:2',
+            'actual_depth' => 'decimal:2',
+            'latitude' => 'decimal:7',
+            'longitude' => 'decimal:7',
+            'completed_at' => 'date',
+            'closed_at' => 'date',
+            'country_assigned_at' => 'datetime',
+            'implementer_assigned_at' => 'datetime',
+        ];
+    }
+
+    public function donation(): BelongsTo
+    {
+        return $this->belongsTo(Donation::class);
+    }
+
+    public function wellType(): BelongsTo
+    {
+        return $this->belongsTo(WellType::class);
+    }
+
+    public function country(): BelongsTo
+    {
+        return $this->belongsTo(Country::class);
+    }
+
+    public function region(): BelongsTo
+    {
+        return $this->belongsTo(Region::class);
+    }
+
+    public function implementer(): BelongsTo
+    {
+        return $this->belongsTo(Implementer::class);
+    }
+
+    public function contract(): HasOne
+    {
+        return $this->hasOne(Contract::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(ProjectPayment::class);
+    }
+
+    public function reports(): HasMany
+    {
+        return $this->hasMany(ProjectReport::class);
+    }
+
+    public function engineeringStages(): HasMany
+    {
+        return $this->hasMany(ProjectEngineeringStage::class)->orderBy('sequence');
+    }
+
+    public function technicalChanges(): HasMany
+    {
+        return $this->hasMany(TechnicalChange::class);
+    }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(ProjectDocument::class);
+    }
+
+    public function statusHistory(): HasMany
+    {
+        return $this->hasMany(ProjectStatusHistory::class)->latest('changed_at');
+    }
+
+    public function reallocatedTo(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reallocated_to_project_id');
+    }
+
+    /** Predates the system: entered by hand, with no gift behind it. */
+    public function isHistorical(): bool
+    {
+        return in_array($this->entry_source, ['manual', 'imported'], true);
+    }
+
+    public function donorName(): ?string
+    {
+        return $this->donation?->donor_name ?? $this->historical_donor_name;
+    }
+
+    public function hasLocation(): bool
+    {
+        return $this->country_id !== null;
+    }
+
+    public function isFinanciallyReady(): bool
+    {
+        return $this->payment_status->allowsExecution();
+    }
+
+    /**
+     * Whether every approval gate up to and including the given sequence
+     * has been signed off.
+     */
+    public function isTechnicallyApproved(?int $upToSequence = null): bool
+    {
+        return ! $this->engineeringStages()
+            ->where('is_approval_gate', true)
+            ->when($upToSequence !== null, fn ($q) => $q->where('sequence', '<=', $upToSequence))
+            ->whereNotIn('status', [
+                ProjectEngineeringStage::APPROVED,
+                ProjectEngineeringStage::NOT_APPLICABLE,
+            ])
+            ->exists();
+    }
+
+    /**
+     * The client's rule: financially ready plus technically approved
+     * equals ready for execution. Neither alone is sufficient.
+     */
+    public function isReadyForExecution(): bool
+    {
+        return $this->isFinanciallyReady() && $this->isTechnicallyApproved();
+    }
+}

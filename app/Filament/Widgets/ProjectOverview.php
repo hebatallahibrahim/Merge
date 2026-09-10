@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Widgets;
+
+use App\Domain\Project\Models\PaymentStatus;
+use App\Domain\Project\Models\Project;
+use Filament\Widgets\StatsOverviewWidget;
+use Filament\Widgets\StatsOverviewWidget\Stat;
+
+/**
+ * The four numbers Operations actually needs at a glance. Two of them
+ * are queues: things waiting on a decision rather than totals.
+ */
+class ProjectOverview extends StatsOverviewWidget
+{
+    protected function getStats(): array
+    {
+        $awaitingCountry = Project::whereNull('country_id')->count();
+
+        $readyToExecute = Project::whereIn('payment_status', [
+            PaymentStatus::ReadyForExecution->value,
+            PaymentStatus::FullyFunded->value,
+        ])->whereNotNull('country_id')->count();
+
+        $active = Project::whereNotIn('status', ['closed', 'cancelled'])->count();
+
+        $closed = Project::where('status', 'closed')->count();
+
+        return [
+            Stat::make('Awaiting country', (string) $awaitingCountry)
+                ->description('Gifts received, destination not yet decided')
+                ->color($awaitingCountry > 0 ? 'warning' : 'success'),
+
+            Stat::make('Funded, ready to proceed', (string) $readyToExecute)
+                ->description('Funding threshold met')
+                ->color('info'),
+
+            Stat::make('Active projects', (string) $active)
+                ->description('Not yet closed or cancelled'),
+
+            Stat::make('Completed', (string) $closed)
+                ->description('Closed after technical acceptance')
+                ->color('success'),
+        ];
+    }
+}

@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources\StageDeliverables\Schemas;
+
+use App\Domain\Engineering\Models\EngineeringStage;
+use App\Domain\Project\Models\WellType;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+
+class StageDeliverableDefinitionForm
+{
+    public static function configure(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make()
+                ->columnSpanFull()
+                ->columns(2)
+                ->schema([
+                    Select::make('stage')
+                        ->label('Engineering stage')
+                        ->options(fn (): array => collect(EngineeringStage::cases())
+                            ->mapWithKeys(fn (EngineeringStage $s) => [$s->value => $s->label()])->all())
+                        ->required()->searchable(),
+
+                    Select::make('well_type_id')
+                        ->label('Project type')
+                        ->options(fn (): array => WellType::orderBy('name')->pluck('name', 'id')->all())
+                        ->placeholder('All types')
+                        ->helperText('Leave empty where the requirement is the same for every type.'),
+
+                    TextInput::make('name')->required()->maxLength(255),
+
+                    Select::make('type')
+                        ->options([
+                            'document' => 'Document',
+                            'photo' => 'Photograph',
+                            'video' => 'Video',
+                            'test_result' => 'Test result',
+                            'form' => 'Form',
+                        ])
+                        ->required(),
+
+                    TextInput::make('minimum_count')
+                        ->label('Minimum required')
+                        ->numeric()->default(1)->minValue(1)->required(),
+
+                    Toggle::make('is_required')
+                        ->default(true)
+                        ->helperText('Required items block stage approval until submitted and accepted.'),
+
+                    Toggle::make('is_provisional')
+                        ->label('Provisional')
+                        ->helperText('Turn off once Engineering has confirmed this requirement.'),
+
+                    Textarea::make('description')->columnSpanFull()->rows(2),
+                ]),
+        ]);
+    }
+}

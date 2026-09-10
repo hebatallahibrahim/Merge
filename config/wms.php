@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\UserRole;
+
+/*
+ * Settings that are known to be provisional.
+ *
+ * Everything here is a working default chosen so the system runs, not a
+ * decision taken by the client. Each entry notes what still needs
+ * confirming. Kept in one file so the real answers can be dropped in
+ * without hunting through the code.
+ */
+
+return [
+
+    /*
+     * The share of the contract value that must be collected before
+     * execution may begin.
+     *
+     * OPEN: measured against the gross contract value, or net of
+     * processing fees? The workflow document raises this and leaves it
+     * open. Gross is assumed here because it is the figure both sides
+     * signed.
+     */
+    'execution_threshold' => 0.70,
+    'execution_threshold_basis' => 'gross_contract_value',
+
+    /*
+     * Installment percentages paid to the partner.
+     */
+    'installments' => [
+        'first' => 70,
+        'final' => 30,
+    ],
+
+    /*
+     * Who may sign off each engineering approval gate.
+     *
+     * OPEN: the client has not yet assigned these. Engineering is set as
+     * the approver for the technical gates and Operations for closure,
+     * which matches how the documents describe the work. Administrators
+     * can approve anything.
+     */
+    'gate_approvers' => [
+        'feasibility_decision' => [UserRole::Engineering],
+        'permits_and_approvals' => [UserRole::Engineering, UserRole::Operations],
+        'post_drilling_review' => [UserRole::Engineering],
+        'technical_acceptance' => [UserRole::Engineering],
+        'engineering_closure' => [UserRole::Engineering, UserRole::Operations],
+    ],
+
+    /*
+     * Where completion media is uploaded, per the partner agreements.
+     */
+    'media_upload_url' => env('WMS_MEDIA_UPLOAD_URL'),
+
+];

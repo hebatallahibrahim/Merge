@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources\StageDeliverables;
+
+use App\Domain\Engineering\Models\StageDeliverableDefinition;
+use App\Filament\Resources\StageDeliverables\Pages\CreateStageDeliverableDefinition;
+use App\Filament\Resources\StageDeliverables\Pages\EditStageDeliverableDefinition;
+use App\Filament\Resources\StageDeliverables\Pages\ListStageDeliverableDefinitions;
+use App\Filament\Resources\StageDeliverables\Schemas\StageDeliverableDefinitionForm;
+use App\Filament\Resources\StageDeliverables\Tables\StageDeliverableDefinitionsTable;
+use BackedEnum;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Table;
+
+/**
+ * What the partner must submit at each engineering stage.
+ *
+ * Held as data so the list can be set without a deployment. Empty until
+ * Engineering supplies it.
+ */
+class StageDeliverableDefinitionResource extends Resource
+{
+    protected static ?string $model = StageDeliverableDefinition::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
+
+    protected static ?string $navigationLabel = 'Stage deliverables';
+
+    protected static string|\UnitEnum|null $navigationGroup = 'Reference data';
+
+    protected static ?int $navigationSort = 11;
+
+    public static function form(Schema $schema): Schema
+    {
+        return StageDeliverableDefinitionForm::configure($schema);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return StageDeliverableDefinitionsTable::configure($table);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListStageDeliverableDefinitions::route('/'),
+            'create' => CreateStageDeliverableDefinition::route('/create'),
+            'edit' => EditStageDeliverableDefinition::route('/{record}/edit'),
+        ];
+    }
+}

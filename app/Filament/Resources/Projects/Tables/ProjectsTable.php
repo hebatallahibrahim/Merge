@@ -1,0 +1,425 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources\Projects\Tables;
+
+use App\Domain\Contract\Actions\SignContract;
+use App\Domain\Implementer\Models\Implementer;
+use App\Domain\Project\Actions\AdvanceProjectStage;
+use App\Domain\Project\Actions\AssignCountry;
+use App\Domain\Project\Actions\CancelProject;
+use App\Domain\Project\Actions\CloseProject;
+use App\Domain\Project\Actions\ProcessHistoricalImport;
+use Filament\Forms\Components\FileUpload;
+use App\Domain\Project\Actions\RecordProjectFunding;
+use App\Domain\Project\Actions\StartExecution;
+use App\Domain\Project\Models\Country;
+use App\Domain\Project\Models\PaymentStatus;
+use App\Domain\Project\Models\Project;
+use App\Domain\Project\Models\Region;
+use App\Domain\Project\Models\WellType;
+use App\Domain\Project\States\Closed;
+use App\Domain\Project\States\Construction;
+use App\Domain\Project\States\Contracted;
+use App\Domain\Project\States\CountryAssigned;
+use App\Domain\Project\States\DonationReceived;
+use App\Domain\Project\States\Drilling;
+use App\Domain\Project\States\Inauguration;
+use App\Domain\Project\States\ProjectState;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * The table is a thin shell. Every button delegates to a domain Action,
+ * so the rules about what may follow what live in one place and the UI
+ * cannot bypass them.
+ *
+ * Two status columns, not one: operational stage and funding progress
+ * are independent, and showing them together is the point.
+ */
+class ProjectsTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('project_id')->label('Project ID')->searchable()->sortable(),
+
+                // Historical records were typed in and have no gift
+                // behind them. Worth seeing at a glance.
+                TextColumn::make('entry_source')
+                    ->label('Source')
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'manual' => 'Manual',
+                        'imported' => 'Imported',
+                        default => 'Gift',
+                    })
+                    ->color(fn (?string $state): string => $state === 'gift' || $state === null
+                        ? 'success' : 'gray')
+                    ->toggleable(),
+
+                // Columns are rendered once before any record is loaded,
+                // so every callback here takes a nullable argument.
+                TextColumn::make('status')
+                    ->label('Stage')
+                    ->badge()
+                    ->formatStateUsing(fn (?ProjectState $state): string => $state?->label() ?? '—')
+                    ->color(fn (?ProjectState $state): string => $state?->color() ?? 'gray'),
+
+                TextColumn::make('payment_status')
+                    ->label('Funding')
+                    ->badge()
+                    ->formatStateUsing(fn (?PaymentStatus $state): string => $state?->label() ?? '—')
+                    ->color(fn (?PaymentStatus $state): string => $state?->color() ?? 'gray'),
+
+                TextColumn::make('engineering_progress')
+                    ->label('Engineering')
+                    ->badge()
+                    ->state(fn (?Project $record): string => self::engineeringSummary($record))
+                    ->color(fn (?Project $record): string => self::engineeringColour($record)),
+
+                TextColumn::make('country.name')->label('Country')->placeholder('Not set')->sortable(),
+                TextColumn::make('wellType.name')->label('Type')->placeholder('—')->toggleable(),
+                TextColumn::make('implementer.name')->label('Partner')->placeholder('—'),
+
+                TextColumn::make('contracted_amount')
+                    ->label('Contracted')
+                    ->money('USD')
+                    ->placeholder('—')
+                    ->toggleable(),
+
+                TextColumn::make('created_at')->label('Received')->date('d M Y')->sortable()->toggleable(),
+            ])
+            ->filters([
+                SelectFilter::make('country_id')
+                    ->label('Country')
+                    ->options(fn (): array => Country::orderBy('name')->pluck('name', 'id')->all())
+                    ->searchable(),
+
+                SelectFilter::make('well_type_id')
+                    ->label('Type')
+                    ->options(fn (): array => WellType::orderBy('name')->pluck('name', 'id')->all()),
+
+                SelectFilter::make('payment_status')
+                    ->label('Funding')
+                    ->options(fn (): array => collect(PaymentStatus::cases())
+                        ->mapWithKeys(fn (PaymentStatus $c) => [$c->value => $c->label()])->all()),
+
+                // The two queues Operations actually works from.
+                SelectFilter::make('entry_source')
+                    ->label('Source')
+                    ->options([
+                        'gift' => 'From a gift',
+                        'manual' => 'Entered manually',
+                        'imported' => 'Imported',
+                    ]),
+
+                Filter::make('awaiting_country')
+                    ->label('Awaiting country')
+                    ->query(fn (Builder $q) => $q->whereNull('country_id')),
+
+                Filter::make('ready_for_execution')
+                    ->label('Ready for execution')
+                    ->query(fn (Builder $q) => $q->whereIn('payment_status', [
+                        PaymentStatus::ReadyForExecution->value,
+                        PaymentStatus::FullyFunded->value,
+                    ])),
+            ])
+            ->recordActions([
+                ActionGroup::make(self::stageActions())->label('Actions')->button(),
+                ViewAction::make(),
+                EditAction::make(),
+            ])
+            ->headerActions([
+                Action::make('importHistorical')
+                    ->label('Import historical projects')
+                    ->icon('heroicon-o-arrow-up-tray')
+                    ->color('gray')
+                    ->modalDescription('A workbook with four sheets: Projects, Payments, Engineering and Documents. Nothing is saved unless every sheet checks out.')
+                    ->schema([
+                        FileUpload::make('file')
+                            ->label('Workbook')
+                            ->acceptedFileTypes([
+                                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                                'application/vnd.ms-excel',
+                            ])
+                            ->disk('local')
+                            ->directory('imports')
+                            ->required(),
+                        Toggle::make('dry_run')
+                            ->label('Check only, do not save')
+                            ->default(true)
+                            ->helperText('Leave on for the first run to see what it makes of the file.'),
+                    ])
+                    ->action(function (array $data): void {
+                        $result = app(ProcessHistoricalImport::class)->handle(
+                            storage_path('app/private/'.$data['file']),
+                            (bool) ($data['dry_run'] ?? true),
+                        );
+
+                        if ($result['errors'] !== []) {
+                            Notification::make()
+                                ->danger()
+                                ->title(count($result['errors']).' problem(s) found. Nothing was saved.')
+                                ->body(implode("\n", array_slice($result['errors'], 0, 8)))
+                                ->persistent()
+                                ->send();
+
+                            return;
+                        }
+
+                        Notification::make()
+                            ->success()
+                            ->title($data['dry_run']
+                                ? 'File checks out. Turn off "check only" to import.'
+                                : $result['imported'].' project(s) imported')
+                            ->send();
+                    }),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([DeleteBulkAction::make()]),
+            ])
+            ->defaultSort('created_at', 'desc');
+    }
+
+    /**
+     * Counts from the already-loaded relation rather than issuing a new
+     * query. Filament evaluates this on a model instance that is not
+     * always attached to a query builder.
+     */
+    private static function engineeringSummary(?Project $project): string
+    {
+        if ($project === null || ! $project->exists) {
+            return '—';
+        }
+
+        $gates = $project->engineeringStages->where('is_approval_gate', true);
+
+        if ($gates->isEmpty()) {
+            return '—';
+        }
+
+        $done = $gates->whereIn('status', ['approved', 'not_applicable'])->count();
+
+        return "{$done} / {$gates->count()} gates";
+    }
+
+    /**
+     * Green once every approval gate is settled. Reads the loaded
+     * relation for the same reason as above.
+     */
+    private static function engineeringColour(?Project $project): string
+    {
+        if ($project === null || ! $project->exists) {
+            return 'gray';
+        }
+
+        $outstanding = $project->engineeringStages
+            ->where('is_approval_gate', true)
+            ->whereNotIn('status', ['approved', 'not_applicable']);
+
+        return $outstanding->isEmpty() ? 'success' : 'gray';
+    }
+
+    /** @return array<int, Action> */
+    protected static function stageActions(): array
+    {
+        return [
+            Action::make('assignCountry')
+                ->label('Assign country')
+                ->icon('heroicon-o-map-pin')
+                ->visible(fn (?Project $r): bool => $r !== null && $r->status instanceof DonationReceived)
+                ->schema([
+                    Select::make('method')
+                        ->label('How was this decided?')
+                        ->options([
+                            AssignCountry::DIRECT => 'Donor selected it',
+                            AssignCountry::BY_MANAGER => 'Assigned by programme manager',
+                            AssignCountry::WAITING_LIST => 'Taken from the waiting list',
+                        ])
+                        ->default(AssignCountry::BY_MANAGER)
+                        ->required()
+                        ->helperText('Recorded so the choice can be explained later.'),
+                    Select::make('country_id')
+                        ->label('Country')
+                        ->options(fn (): array => Country::where('is_active', true)
+                            ->orderBy('name')->pluck('name', 'id')->all())
+                        ->searchable()->required()->live(),
+                    Select::make('region_id')
+                        ->label('Region')
+                        ->options(fn (callable $get): array => $get('country_id')
+                            ? Region::where('country_id', $get('country_id'))
+                                ->orderBy('name')->pluck('name', 'id')->all()
+                            : [])
+                        ->placeholder('Whole country'),
+                    TextInput::make('village')->maxLength(255),
+                    Textarea::make('note')->rows(2),
+                ])
+                ->action(function (Project $record, array $data): void {
+                    app(AssignCountry::class)->handle(
+                        project: $record,
+                        country: Country::findOrFail($data['country_id']),
+                        method: $data['method'],
+                        region: isset($data['region_id']) ? Region::find($data['region_id']) : null,
+                        village: $data['village'] ?? null,
+                        note: $data['note'] ?? null,
+                    );
+
+                    Notification::make()->success()
+                        ->title('Country assigned')
+                        ->body('Project ID rebuilt with the country code.')
+                        ->send();
+                }),
+
+            Action::make('signContract')
+                ->label('Contract partner')
+                ->icon('heroicon-o-document-check')
+                ->visible(fn (?Project $r): bool => $r !== null && $r->status instanceof CountryAssigned)
+                ->schema([
+                    Select::make('implementer_id')
+                        ->label('Partner')
+                        ->options(fn (?Project $record): array => Implementer::query()
+                            ->whereHas('countries', fn ($q) => $q->whereKey($record?->country_id))
+                            ->where('is_active', true)
+                            ->orderBy('name')->pluck('name', 'implementers.id')->all())
+                        ->required()
+                        ->helperText('Only partners registered in this country.'),
+                    TextInput::make('project_title')->maxLength(255),
+                    Textarea::make('specifications')->rows(3),
+                    Textarea::make('plaque_details')->label('Plaque details')->rows(2),
+                    TextInput::make('override_price')
+                        ->label('Price override')
+                        ->numeric()->prefix('$')
+                        ->helperText('Only where no agreement is on file. Normally left empty.'),
+                ])
+                ->action(function (Project $record, array $data): void {
+                    app(SignContract::class)->handle(
+                        project: $record,
+                        implementer: Implementer::findOrFail($data['implementer_id']),
+                        specifications: $data['specifications'] ?? null,
+                        projectTitle: $data['project_title'] ?? null,
+                        plaqueDetails: $data['plaque_details'] ?? null,
+                        overridePrice: isset($data['override_price'])
+                            ? (float) $data['override_price'] : null,
+                    );
+
+                    Notification::make()->success()
+                        ->title('Contract signed')
+                        ->body('Price locked at today\'s agreed rate.')
+                        ->send();
+                }),
+
+            Action::make('recordFunding')
+                ->label('Record funds received')
+                ->icon('heroicon-o-banknotes')
+                ->color('info')
+                ->visible(fn (?Project $r): bool => $r !== null && ! $r->status->isTerminal())
+                ->schema([
+                    TextInput::make('amount')->numeric()->prefix('$')->required(),
+                    Textarea::make('note')->rows(2),
+                ])
+                ->action(function (Project $record, array $data): void {
+                    app(RecordProjectFunding::class)->handle(
+                        project: $record,
+                        amount: (float) $data['amount'],
+                        note: $data['note'] ?? null,
+                    );
+
+                    Notification::make()->success()
+                        ->title('Funding recorded')
+                        ->body('Funding status recalculated.')
+                        ->send();
+                }),
+
+            Action::make('startExecution')
+                ->label('Start execution')
+                ->icon('heroicon-o-play')
+                ->color('success')
+                ->requiresConfirmation()
+                ->modalDescription('Execution requires both funding and engineering approval. The system will refuse if either is outstanding.')
+                ->visible(fn (?Project $r): bool => $r !== null && $r->status instanceof Contracted)
+                ->action(function (Project $record): void {
+                    app(StartExecution::class)->handle($record);
+
+                    Notification::make()->success()->title('Execution started')->send();
+                }),
+
+            Action::make('toConstruction')
+                ->label('Move to construction')
+                ->icon('heroicon-o-arrow-right')
+                ->requiresConfirmation()
+                ->visible(fn (?Project $r): bool => $r !== null && $r->status instanceof Drilling)
+                ->action(function (Project $record): void {
+                    app(AdvanceProjectStage::class)->handle($record, Construction::class);
+                    Notification::make()->success()->title('Moved to construction')->send();
+                }),
+
+            Action::make('toInauguration')
+                ->label('Move to inauguration')
+                ->icon('heroicon-o-sparkles')
+                ->requiresConfirmation()
+                ->visible(fn (?Project $r): bool => $r !== null && $r->status instanceof Construction)
+                ->action(function (Project $record): void {
+                    app(AdvanceProjectStage::class)->handle($record, Inauguration::class);
+                    Notification::make()->success()->title('Moved to inauguration')->send();
+                }),
+
+            Action::make('close')
+                ->label('Close project')
+                ->icon('heroicon-o-check-circle')
+                ->color('success')
+                ->visible(fn (?Project $r): bool => $r !== null && $r->status instanceof Inauguration)
+                ->modalDescription('Technical acceptance and handover must be recorded first. That is a check against forgetting to note them, not a review of the work.')
+                ->schema([Textarea::make('note')->rows(2)])
+                ->action(function (Project $record, array $data): void {
+                    app(CloseProject::class)->handle($record, $data['note'] ?? null);
+                    Notification::make()->success()->title('Project closed')->send();
+                }),
+
+            Action::make('cancel')
+                ->label('Cancel / reallocate')
+                ->icon('heroicon-o-x-circle')
+                ->color('danger')
+                ->visible(fn (?Project $r): bool => $r !== null && ! $r->status->isTerminal())
+                ->schema([
+                    Textarea::make('reason')
+                        ->required()->rows(3)
+                        ->helperText('E.g. hydrogeological survey did not recommend drilling.'),
+                    Select::make('reallocated_to_project_id')
+                        ->label('Reallocate funds to')
+                        ->options(fn (?Project $record): array => Project::query()
+                            ->whereKeyNot($record?->getKey() ?? 0)
+                            ->orderByDesc('id')->limit(50)
+                            ->pluck('project_id', 'id')->all())
+                        ->searchable()
+                        ->helperText('Optional. Leave empty if the funds are not being moved.'),
+                ])
+                ->action(function (Project $record, array $data): void {
+                    app(CancelProject::class)->handle(
+                        project: $record,
+                        reason: $data['reason'],
+                        reallocatedTo: isset($data['reallocated_to_project_id'])
+                            ? Project::find($data['reallocated_to_project_id']) : null,
+                    );
+
+                    Notification::make()->warning()->title('Project cancelled')->send();
+                }),
+        ];
+    }
+}
