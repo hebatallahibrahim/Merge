@@ -39,8 +39,11 @@ return new class extends Migration
 
         Schema::create('stage_deliverable_submissions', function (Blueprint $table) {
             $table->id();
+                        // Named explicitly: the generated name would exceed the
+            // 64-character limit MySQL puts on identifiers.
             $table->foreignId('project_engineering_stage_id')
-                ->constrained('project_engineering_stages')->cascadeOnDelete();
+                ->constrained('project_engineering_stages', indexName: 'sds_stage_id_foreign')
+                ->cascadeOnDelete();
             $table->foreignId('definition_id')->nullable()
                 ->constrained('stage_deliverable_definitions')->nullOnDelete();
 
