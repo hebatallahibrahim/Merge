@@ -458,7 +458,8 @@ final class ImportCrsWellProjects
 
         $clean = str_replace([',', '$', ' '], '', $text);
 
-        return is_numeric($clean) ? (float) $clean : null;
+        // The CRS defaults unfilled amounts to 0, so zero means unknown.
+        return is_numeric($clean) && (float) $clean > 0 ? (float) $clean : null;
     }
 
     /** CRS exports dates as d/m/Y text; Excel may hand back a serial. */

@@ -41,7 +41,12 @@ class ImportCrsWells extends Command
         }
 
         $cells = $sheet->toArray(null, true, false, false);
-        $headings = array_map(fn ($h) => trim((string) $h), array_shift($cells) ?? []);
+        // A CSV re-saved from Excel can carry a byte-order mark on the
+        // first heading, which would hide the Program Code column.
+        $headings = array_map(
+            fn ($h) => trim(str_replace("\u{FEFF}", '', (string) $h), " \t\n\r\0\x0B\""),
+            array_shift($cells) ?? [],
+        );
 
         $rows = array_map(
             fn (array $cells) => array_combine($headings, array_pad($cells, count($headings), null)),

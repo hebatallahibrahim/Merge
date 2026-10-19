@@ -130,6 +130,14 @@ class ImportCrsWellProjectsTest extends TestCase
         $this->assertSame('closed', $byCode('D')->status->getValue());
     }
 
+    public function test_a_zero_donor_cost_counts_as_unknown(): void
+    {
+        $this->import([$this->crsRow(['Wells' => '1', 'Donor Cost' => '$0.00', 'Award Amount' => '$500.00'])]);
+
+        // Closed and paid in full, so received falls back to the award.
+        $this->assertEquals(500, Project::sole()->amount_received);
+    }
+
     public function test_programmes_that_are_not_wells_are_skipped(): void
     {
         $result = $this->import([

@@ -23,15 +23,15 @@ class ReferenceDataSeeder extends Seeder
     public function run(): void
     {
         $countries = [
-            ['BJ', 'BEN', 'Benin'],        ['BF', 'BFA', 'Burkina Faso'],
-            ['CI', 'CIV', 'Ivory Coast'],  ['GM', 'GMB', 'The Gambia'],
-            ['GH', 'GHA', 'Ghana'],        ['GW', 'GNB', 'Guinea-Bissau'],
-            ['KE', 'KEN', 'Kenya'],        ['LR', 'LBR', 'Liberia'],
-            ['ML', 'MLI', 'Mali'],         ['MZ', 'MOZ', 'Mozambique'],
-            ['NE', 'NER', 'Niger'],        ['NG', 'NGA', 'Nigeria'],
-            ['PK', 'PAK', 'Pakistan'],     ['SN', 'SEN', 'Senegal'],
-            ['SO', 'SOM', 'Somalia'],      ['SD', 'SDN', 'Sudan'],
-            ['TG', 'TGO', 'Togo'],
+            ['AF', 'AFG', 'Afghanistan'],  ['BJ', 'BEN', 'Benin'],
+            ['BF', 'BFA', 'Burkina Faso'], ['CI', 'CIV', 'Ivory Coast'],
+            ['GM', 'GMB', 'The Gambia'],   ['GH', 'GHA', 'Ghana'],
+            ['GW', 'GNB', 'Guinea-Bissau'], ['KE', 'KEN', 'Kenya'],
+            ['LR', 'LBR', 'Liberia'],      ['ML', 'MLI', 'Mali'],
+            ['MZ', 'MOZ', 'Mozambique'],   ['NE', 'NER', 'Niger'],
+            ['NG', 'NGA', 'Nigeria'],      ['PK', 'PAK', 'Pakistan'],
+            ['SN', 'SEN', 'Senegal'],      ['SO', 'SOM', 'Somalia'],
+            ['SD', 'SDN', 'Sudan'],        ['TG', 'TGO', 'Togo'],
         ];
 
         foreach ($countries as [$iso2, $iso3, $name]) {
