@@ -1,0 +1,26 @@
+/* 1. Unwrap the parent container holding search & filters */
+.fi-ta-header-toolbar > div.ms-auto,
+.fi-ta-header-toolbar > div:has(.fi-ta-search-field) {
+    display: contents;
+}
+
+/* 2. Force Search input to the far left */
+.fi-ta-search-field {
+    order: -10;
+    margin-inline-end: auto;
+    margin-inline-start: 0;
+    max-width: 35rem;
+    width: auto;
+}
+/* Apply minimum width only on desktop/PC view */
+@media (min-width: 768px) {
+    .fi-ta-search-field {
+        min-width: 20rem; /* Change this value (e.g., 20rem, 24rem) to fit your preferred desktop size */
+    }
+}
+
+/* 4. Keep the Filter button on the far right end */
+.fi-ta-header-toolbar > button,
+.fi-ta-header-toolbar > div:has(> button) {
+    order: 20;
+}

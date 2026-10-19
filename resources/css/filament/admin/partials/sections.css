@@ -1,0 +1,9 @@
+/* ==========================================================================
+   Section Containers
+   ========================================================================== */
+
+.fi-section .fi-section-header {
+    @apply rounded-t-xl border-b;
+    background-color: #f8f9fa;
+    border-color: #e5e7eb;
+}

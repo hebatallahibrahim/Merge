@@ -1,0 +1,40 @@
+/* Header Icon Only (Light Mode) */
+.fi-wi-stats-overview-stat-label-ctn .fi-icon {
+    color: #9a7b1c; /* Dark gold icon color */
+    background-color: #fffbeb; /* Soft light-gold/amber background */
+    padding: 0.625rem; /* Padding inside the square container */
+    border-radius: 0.875rem; /* Rounded corners matching the image */
+    flex-shrink: 0;
+
+    /* Dimensions for square container */
+    width: 2.75rem;
+    height: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Header Icon Only (Dark Mode) */
+.dark .fi-wi-stats-overview-stat-label-ctn .fi-icon {
+    color: #fbbf24;
+    background-color: rgba(217, 119, 6, 0.15);
+}
+
+/* Label & Border Container Styling */
+.fi-wi-stats-overview-stat .fi-wi-stats-overview-stat-label-ctn {
+    align-items: center;
+    column-gap: calc(var(--spacing) * 2);
+    display: flex;
+
+    /* Dotted bottom border & spacing */
+    border-bottom: 1px dotted #cacdd2; /* Light gray dotted line */
+    padding-bottom: 0.875rem; /* Space between content and border */
+    margin-bottom: 0.875rem; /* Space between border and the number */
+}
+
+/* Dark mode border */
+.dark .fi-wi-stats-overview-stat .fi-wi-stats-overview-stat-label-ctn {
+    border-bottom-color: #374151;
+}
+
+/* ---------------------------------- */

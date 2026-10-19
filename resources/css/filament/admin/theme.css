@@ -1,0 +1,17 @@
+/* Admin panel theme, matching the Baitulmaal CRS look. */
+@import "../../../../vendor/filament/filament/resources/css/theme.css";
+
+@import "./partials/grid-content.css";
+@import "./partials/table-header.css";
+@import "./partials/nav-scroll-bar.css";
+@import "./partials/widget-icons.css";
+@import "./partials/search-table.css";
+@import "./partials/form-actions.css";
+@import "./partials/topbar.css";
+@import "./partials/sidebar.css";
+@import "./partials/sections.css";
+@import "./partials/forms.css";
+@import "./partials/breadcrumbs.css";
+
+@source '../../../../app/Filament/**/*';
+@source '../../../../resources/views/filament/**/*';

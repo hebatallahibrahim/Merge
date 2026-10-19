@@ -1,0 +1,36 @@
+/* 2. Style Filament's grid card containers */
+.fi-ta-content-grid .fi-ta-record {
+    background: linear-gradient(to bottom, #fffdf0 0%, #ffffff 60%);
+    flex-direction: row;
+    border: 1px solid rgba(229, 231, 235, 0.8);
+    border-radius: 1rem; /* rounded-2xl */
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
+    transition: all 0.2s ease-in-out;
+}
+
+.fi-ta-content-grid .fi-ta-record:hover {
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+}
+
+/* 3. Style native Filament checkbox to match squircle shape */
+.fi-ta-content-grid input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 0.6rem;
+    border: 1.5px solid #e5e7eb;
+    background-color: #ffffff;
+    cursor: pointer;
+    transition: all 0.15s ease-in-out;
+}
+
+.fi-ta-content-grid input[type="checkbox"]:checked {
+    background-color: #f59e0b; /* amber-500 */
+    border-color: #fbbf24;
+    background-image: url("data:image/svg+xml,%3csvg viewBox='0 0 16 16' fill='white' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M12.207 4.793a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0l-2-2a1 1 0 011.414-1.414L6.5 9.086l4.293-4.293a1 1 0 011.414 0z'/%3e%3c/svg%3e");
+}
+
+.fi-ta-content-ctn .fi-ta-content .fi-ta-record .fi-ta-record-content-ctn {
+    flex-direction: row;
+}

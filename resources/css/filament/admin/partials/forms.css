@@ -1,0 +1,150 @@
+/* ==========================================================================
+   Design Tokens (Tailwind v4 / Filament v4)
+   ========================================================================== */
+
+:root {
+    /* Sticky Form Actions (Light) */
+    --fab-bg: rgba(255, 255, 255, 0.95);
+    --fab-border: rgba(229, 231, 235, 0.8);
+    --fab-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05);
+    --fab-btn-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+
+    --fab-cancel-bg: #ffffff;
+    --fab-cancel-border: #e5e7eb;
+    --fab-cancel-text: #a16207;
+    --fab-cancel-hover-bg: #fef8ee;
+    --fab-cancel-hover-border: #fde68a;
+
+    --fab-secondary-bg: #fffbeb;
+    --fab-secondary-border: #fde68a;
+    --fab-secondary-text: #854d0e;
+    --fab-secondary-hover-bg: #fef3c7;
+
+    --fab-primary-bg: #fde047;
+    --fab-primary-border: #facc15;
+    --fab-primary-text: #854d0e;
+    --fab-primary-hover-bg: #eab308;
+    --fab-primary-hover-text: #ffffff;
+
+    /* Forms, Affixes & Repeaters (Light) */
+    --form-affix-bg: #f8f9fa;
+    --form-affix-text: #4b5563;
+
+    --repeater-btn-bg: #fffbeb;
+    --repeater-btn-hover-bg: #fef3c7;
+    --repeater-btn-text: #854d0e;
+
+    --csv-btn-bg: #fff9e7;
+    --csv-btn-hover-bg: #fef3c7;
+    --csv-btn-text: #9e7b12;
+    --csv-btn-icon: #9b7c00;
+}
+
+.dark {
+    /* Sticky Form Actions (Dark) */
+    --fab-bg: rgba(24, 24, 27, 0.95);
+    --fab-border: rgba(39, 39, 42, 0.8);
+    --fab-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+
+    --fab-cancel-bg: #18181b;
+    --fab-cancel-border: #27272a;
+    --fab-cancel-text: #fde047;
+    --fab-cancel-hover-bg: #27272a;
+    --fab-cancel-hover-border: #3f3f46;
+
+    --fab-secondary-bg: #27272a;
+    --fab-secondary-border: #3f3f46;
+    --fab-secondary-text: #fde047;
+    --fab-secondary-hover-bg: #3f3f46;
+
+    --fab-primary-bg: #eab308;
+    --fab-primary-border: #ca8a04;
+    --fab-primary-text: #18181b;
+    --fab-primary-hover-bg: #fde047;
+    --fab-primary-hover-text: #000000;
+
+    /* Forms, Affixes & Repeaters (Dark) */
+    --form-affix-bg: #18181b;
+    --form-affix-text: #9ca3af;
+
+    --repeater-btn-bg: #27272a;
+    --repeater-btn-hover-bg: #3f3f46;
+    --repeater-btn-text: #fde047;
+
+    --csv-btn-bg: #27272a;
+    --csv-btn-hover-bg: #3f3f46;
+    --csv-btn-text: #fde047;
+    --csv-btn-icon: #fde047;
+}
+
+/* ==========================================================================
+   2. Forms, Input Affixes, Repeaters & Custom CSV Buttons
+   ========================================================================== */
+
+/* Input prefix / suffix / label background */
+.fi-input-wrp-prefix,
+.fi-input-wrp-suffix,
+.fi-input-wrp-label {
+    background-color: var(--form-affix-bg);
+    color: var(--form-affix-text);
+}
+
+/* Repeater — full-width "Add" button wrapper */
+.custom-repeater-wrapper {
+    .fi-fo-repeater-actions,
+    div:has(> .custom-add-btn) {
+        width: 100%;
+        display: flex;
+    }
+}
+
+/* Custom Add Button */
+.custom-add-btn {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding-block: 0.75rem;
+    border: none;
+    border-radius: 0.5rem;
+    box-shadow: none;
+    font-size: 0.875rem;
+    font-weight: 600;
+    background-color: var(--repeater-btn-bg);
+    color: var(--repeater-btn-text);
+    transition:
+        background-color 0.2s ease-in-out,
+        color 0.2s ease-in-out;
+
+    &:hover {
+        background-color: var(--repeater-btn-hover-bg);
+    }
+}
+
+/* CSV Export/Import Header Button */
+.custom-csv-header-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 1.05rem;
+    border-radius: 0.5rem;
+    box-shadow: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    background-color: var(--csv-btn-bg);
+    color: var(--csv-btn-text);
+    transition:
+        background-color 0.2s ease-in-out,
+        color 0.2s ease-in-out;
+
+    &:hover {
+        background-color: var(--csv-btn-hover-bg);
+    }
+
+    svg,
+    .fi-btn-icon {
+        width: 1.25rem;
+        height: 1.25rem;
+        color: var(--csv-btn-icon);
+    }
+}

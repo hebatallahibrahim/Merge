@@ -1,0 +1,25 @@
+/* ==========================================================================
+   Breadcrumbs
+   ========================================================================== */
+
+:root {
+    --bc-separator-color: #9ca3af;
+}
+
+.fi-breadcrumbs,
+.fi-breadcrumbs ol {
+    gap: 0;
+}
+
+.fi-breadcrumbs {
+    .fi-breadcrumbs-item-separator {
+        display: none;
+    }
+
+    li:not(:last-child)::after {
+        content: "/";
+        margin-inline: 0.3rem;
+        color: var(--bc-separator-color);
+        font-size: 0.875rem;
+    }
+}

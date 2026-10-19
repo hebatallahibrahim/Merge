@@ -1,0 +1,14 @@
+.fi-topbar {
+    @apply border-b;
+    background-color: #fdfbf4;
+    border-color: #e8e4da;
+}
+
+.fi-topbar-start {
+    align-items: center;
+    margin-inline-end: calc(var(--spacing) * 1);
+}
+
+.fi-topbar-start .fi-logo {
+    margin-inline-start: calc(var(--spacing) * 0);
+}

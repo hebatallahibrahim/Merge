@@ -1,0 +1,37 @@
+.fi-sidebar-nav::-webkit-scrollbar {
+    width: 4px; /* Thinner scrollbar */
+}
+
+.fi-sidebar-nav::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.fi-sidebar-nav::-webkit-scrollbar-thumb {
+    background-color: transparent; /* Hidden by default */
+    border-radius: 9999px;
+    transition: background-color 0.2s ease;
+}
+
+/* Show scrollbar thumb when sidebar is hovered */
+.fi-sidebar-nav:hover::-webkit-scrollbar-thumb {
+    background-color: rgba(156, 163, 175, 0.4); /* Tailwind gray-400 */
+}
+
+.fi-sidebar-nav::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(
+        107,
+        114,
+        128,
+        0.7
+    ); /* Darker on direct thumb hover */
+}
+
+/* Firefox support */
+.fi-sidebar-nav {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+}
+
+.fi-sidebar-nav:hover {
+    scrollbar-color: rgba(156, 163, 175, 0.4) transparent;
+}
