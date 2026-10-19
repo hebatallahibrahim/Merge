@@ -11,7 +11,6 @@ use App\Domain\Project\Actions\AssignCountry;
 use App\Domain\Project\Actions\CancelProject;
 use App\Domain\Project\Actions\CloseProject;
 use App\Domain\Project\Actions\ProcessHistoricalImport;
-use Filament\Forms\Components\FileUpload;
 use App\Domain\Project\Actions\RecordProjectFunding;
 use App\Domain\Project\Actions\StartExecution;
 use App\Domain\Project\Models\Country;
@@ -19,20 +18,22 @@ use App\Domain\Project\Models\PaymentStatus;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\Region;
 use App\Domain\Project\Models\WellType;
-use App\Domain\Project\States\Closed;
 use App\Domain\Project\States\Construction;
 use App\Domain\Project\States\Contracted;
 use App\Domain\Project\States\CountryAssigned;
 use App\Domain\Project\States\DonationReceived;
 use App\Domain\Project\States\Drilling;
+use App\Domain\Project\States\ImplementerAssigned;
 use App\Domain\Project\States\Inauguration;
 use App\Domain\Project\States\ProjectState;
+use App\Filament\Support\DomainStep;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -244,7 +245,7 @@ class ProjectsTable
             Action::make('assignCountry')
                 ->label('Assign country')
                 ->icon('heroicon-o-map-pin')
-                ->visible(fn (?Project $r): bool => $r !== null && $r->status instanceof DonationReceived)
+                ->visible(fn (?Project $r): bool => $r !== null && (auth()->user()?->can('manageLifecycle', $r) ?? false) && $r->status instanceof DonationReceived)
                 ->schema([
                     Select::make('method')
                         ->label('How was this decided?')
@@ -272,14 +273,18 @@ class ProjectsTable
                     Textarea::make('note')->rows(2),
                 ])
                 ->action(function (Project $record, array $data): void {
-                    app(AssignCountry::class)->handle(
+                    $done = DomainStep::attempt(fn () => app(AssignCountry::class)->handle(
                         project: $record,
                         country: Country::findOrFail($data['country_id']),
                         method: $data['method'],
                         region: isset($data['region_id']) ? Region::find($data['region_id']) : null,
                         village: $data['village'] ?? null,
                         note: $data['note'] ?? null,
-                    );
+                    ));
+
+                    if (! $done) {
+                        return;
+                    }
 
                     Notification::make()->success()
                         ->title('Country assigned')
@@ -290,12 +295,16 @@ class ProjectsTable
             Action::make('signContract')
                 ->label('Contract partner')
                 ->icon('heroicon-o-document-check')
-                ->visible(fn (?Project $r): bool => $r !== null && $r->status instanceof CountryAssigned)
+                ->modalDescription('Chooses the partner and signs the contract in one step. The price is copied from the partner\'s agreed rate and does not change afterwards.')
+                ->visible(fn (?Project $r): bool => $r !== null
+                    && (auth()->user()?->can('manageLifecycle', $r) ?? false)
+                    && ($r->status instanceof CountryAssigned || $r->status instanceof ImplementerAssigned))
                 ->schema([
                     Select::make('implementer_id')
                         ->label('Partner')
                         ->options(fn (?Project $record): array => Implementer::query()
-                            ->whereHas('countries', fn ($q) => $q->whereKey($record?->country_id))
+                            ->whereHas('countries', fn ($q) => $q->whereKey($record?->country_id)
+                                ->where('country_implementer.is_active', true))
                             ->where('is_active', true)
                             ->orderBy('name')->pluck('name', 'implementers.id')->all())
                         ->required()
@@ -305,19 +314,23 @@ class ProjectsTable
                     Textarea::make('plaque_details')->label('Plaque details')->rows(2),
                     TextInput::make('override_price')
                         ->label('Price override')
-                        ->numeric()->prefix('$')
+                        ->numeric()->prefix('$')->minValue(1)
                         ->helperText('Only where no agreement is on file. Normally left empty.'),
                 ])
                 ->action(function (Project $record, array $data): void {
-                    app(SignContract::class)->handle(
+                    $done = DomainStep::attempt(fn () => app(SignContract::class)->handle(
                         project: $record,
                         implementer: Implementer::findOrFail($data['implementer_id']),
                         specifications: $data['specifications'] ?? null,
                         projectTitle: $data['project_title'] ?? null,
                         plaqueDetails: $data['plaque_details'] ?? null,
-                        overridePrice: isset($data['override_price'])
+                        overridePrice: filled($data['override_price'] ?? null)
                             ? (float) $data['override_price'] : null,
-                    );
+                    ));
+
+                    if (! $done) {
+                        return;
+                    }
 
                     Notification::make()->success()
                         ->title('Contract signed')
@@ -329,17 +342,21 @@ class ProjectsTable
                 ->label('Record funds received')
                 ->icon('heroicon-o-banknotes')
                 ->color('info')
-                ->visible(fn (?Project $r): bool => $r !== null && ! $r->status->isTerminal())
+                ->visible(fn (?Project $r): bool => $r !== null && (auth()->user()?->can('recordPayment', $r) ?? false) && ! $r->status->isTerminal())
                 ->schema([
-                    TextInput::make('amount')->numeric()->prefix('$')->required(),
+                    TextInput::make('amount')->numeric()->prefix('$')->minValue(0.01)->required(),
                     Textarea::make('note')->rows(2),
                 ])
                 ->action(function (Project $record, array $data): void {
-                    app(RecordProjectFunding::class)->handle(
+                    $done = DomainStep::attempt(fn () => app(RecordProjectFunding::class)->handle(
                         project: $record,
                         amount: (float) $data['amount'],
                         note: $data['note'] ?? null,
-                    );
+                    ));
+
+                    if (! $done) {
+                        return;
+                    }
 
                     Notification::make()->success()
                         ->title('Funding recorded')
@@ -352,10 +369,12 @@ class ProjectsTable
                 ->icon('heroicon-o-play')
                 ->color('success')
                 ->requiresConfirmation()
-                ->modalDescription('Execution requires both funding and engineering approval. The system will refuse if either is outstanding.')
-                ->visible(fn (?Project $r): bool => $r !== null && $r->status instanceof Contracted)
+                ->modalDescription('Drilling needs at least 70% of the contract funded, and the feasibility and permits approvals signed off. The system will say which is missing.')
+                ->visible(fn (?Project $r): bool => $r !== null && (auth()->user()?->can('manageLifecycle', $r) ?? false) && $r->status instanceof Contracted)
                 ->action(function (Project $record): void {
-                    app(StartExecution::class)->handle($record);
+                    if (! DomainStep::attempt(fn () => app(StartExecution::class)->handle($record))) {
+                        return;
+                    }
 
                     Notification::make()->success()->title('Execution started')->send();
                 }),
@@ -364,9 +383,13 @@ class ProjectsTable
                 ->label('Move to construction')
                 ->icon('heroicon-o-arrow-right')
                 ->requiresConfirmation()
-                ->visible(fn (?Project $r): bool => $r !== null && $r->status instanceof Drilling)
+                ->modalDescription('Construction waits for the post-drilling technical review to be approved.')
+                ->visible(fn (?Project $r): bool => $r !== null && (auth()->user()?->can('manageLifecycle', $r) ?? false) && $r->status instanceof Drilling)
                 ->action(function (Project $record): void {
-                    app(AdvanceProjectStage::class)->handle($record, Construction::class);
+                    if (! DomainStep::attempt(fn () => app(AdvanceProjectStage::class)->handle($record, Construction::class))) {
+                        return;
+                    }
+
                     Notification::make()->success()->title('Moved to construction')->send();
                 }),
 
@@ -374,9 +397,12 @@ class ProjectsTable
                 ->label('Move to inauguration')
                 ->icon('heroicon-o-sparkles')
                 ->requiresConfirmation()
-                ->visible(fn (?Project $r): bool => $r !== null && $r->status instanceof Construction)
+                ->visible(fn (?Project $r): bool => $r !== null && (auth()->user()?->can('manageLifecycle', $r) ?? false) && $r->status instanceof Construction)
                 ->action(function (Project $record): void {
-                    app(AdvanceProjectStage::class)->handle($record, Inauguration::class);
+                    if (! DomainStep::attempt(fn () => app(AdvanceProjectStage::class)->handle($record, Inauguration::class))) {
+                        return;
+                    }
+
                     Notification::make()->success()->title('Moved to inauguration')->send();
                 }),
 
@@ -384,11 +410,14 @@ class ProjectsTable
                 ->label('Close project')
                 ->icon('heroicon-o-check-circle')
                 ->color('success')
-                ->visible(fn (?Project $r): bool => $r !== null && $r->status instanceof Inauguration)
+                ->visible(fn (?Project $r): bool => $r !== null && (auth()->user()?->can('manageLifecycle', $r) ?? false) && $r->status instanceof Inauguration)
                 ->modalDescription('Technical acceptance and handover must be recorded first. That is a check against forgetting to note them, not a review of the work.')
                 ->schema([Textarea::make('note')->rows(2)])
                 ->action(function (Project $record, array $data): void {
-                    app(CloseProject::class)->handle($record, $data['note'] ?? null);
+                    if (! DomainStep::attempt(fn () => app(CloseProject::class)->handle($record, $data['note'] ?? null))) {
+                        return;
+                    }
+
                     Notification::make()->success()->title('Project closed')->send();
                 }),
 
@@ -396,7 +425,7 @@ class ProjectsTable
                 ->label('Cancel / reallocate')
                 ->icon('heroicon-o-x-circle')
                 ->color('danger')
-                ->visible(fn (?Project $r): bool => $r !== null && ! $r->status->isTerminal())
+                ->visible(fn (?Project $r): bool => $r !== null && (auth()->user()?->can('manageLifecycle', $r) ?? false) && ! $r->status->isTerminal())
                 ->schema([
                     Textarea::make('reason')
                         ->required()->rows(3)
@@ -411,12 +440,16 @@ class ProjectsTable
                         ->helperText('Optional. Leave empty if the funds are not being moved.'),
                 ])
                 ->action(function (Project $record, array $data): void {
-                    app(CancelProject::class)->handle(
+                    $done = DomainStep::attempt(fn () => app(CancelProject::class)->handle(
                         project: $record,
                         reason: $data['reason'],
                         reallocatedTo: isset($data['reallocated_to_project_id'])
                             ? Project::find($data['reallocated_to_project_id']) : null,
-                    );
+                    ));
+
+                    if (! $done) {
+                        return;
+                    }
 
                     Notification::make()->warning()->title('Project cancelled')->send();
                 }),

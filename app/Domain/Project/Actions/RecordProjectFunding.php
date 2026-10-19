@@ -38,9 +38,11 @@ final class RecordProjectFunding
                 'recorded_by' => auth()->id(),
             ]);
 
-            $received = (float) ProjectPayment::where('project_id', $project->getKey())
-                ->where('direction', ProjectPayment::DIRECTION_IN)
-                ->sum('amount');
+            // Added to what is already held, not rebuilt from payment rows:
+            // a project made from a gift starts with the gift's share in
+            // amount_received and no payment row for it, so a sum of rows
+            // would forget the gift and drop a funded project below 70%.
+            $received = (float) $project->amount_received + $amount;
 
             $project->forceFill([
                 'amount_received' => $received,

@@ -57,6 +57,18 @@ enum EngineeringStage: string
         return array_search($this, self::cases(), true) + 1;
     }
 
+    /** Last sequence whose gates must be signed off before drilling starts. */
+    public static function gatesBeforeDrilling(): int
+    {
+        return self::DrillingAndCompletion->sequence() - 1;
+    }
+
+    /** Last sequence whose gates must be signed off before construction starts. */
+    public static function gatesBeforeConstruction(): int
+    {
+        return self::PostDrillingReview->sequence();
+    }
+
     /**
      * The points the system holds a project at until someone signs off.
      *

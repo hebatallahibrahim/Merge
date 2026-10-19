@@ -7,6 +7,7 @@ namespace App\Domain\Project\Models;
 use App\Domain\Contract\Models\Contract;
 use App\Domain\Document\Models\ProjectDocument;
 use App\Domain\Donation\Models\Donation;
+use App\Domain\Engineering\Models\EngineeringStage;
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Engineering\Models\TechnicalChange;
 use App\Domain\Implementer\Models\Implementer;
@@ -144,22 +145,41 @@ class Project extends Model
      */
     public function isTechnicallyApproved(?int $upToSequence = null): bool
     {
-        return ! $this->engineeringStages()
+        return $this->outstandingGates($upToSequence) === [];
+    }
+
+    /**
+     * Labels of the approval gates not yet signed off, up to and
+     * including the given sequence.
+     *
+     * @return array<int, string>
+     */
+    public function outstandingGates(?int $upToSequence = null): array
+    {
+        return $this->engineeringStages()
             ->where('is_approval_gate', true)
             ->when($upToSequence !== null, fn ($q) => $q->where('sequence', '<=', $upToSequence))
             ->whereNotIn('status', [
                 ProjectEngineeringStage::APPROVED,
                 ProjectEngineeringStage::NOT_APPLICABLE,
             ])
-            ->exists();
+            ->orderBy('sequence')
+            ->get()
+            ->map(fn (ProjectEngineeringStage $stage): string => $stage->stage->label())
+            ->all();
     }
 
     /**
      * The client's rule: financially ready plus technically approved
      * equals ready for execution. Neither alone is sufficient.
+     *
+     * Only the gates that come before drilling count here. The
+     * post-drilling review judges a well that exists, so it gates
+     * construction instead (see AdvanceProjectStage).
      */
     public function isReadyForExecution(): bool
     {
-        return $this->isFinanciallyReady() && $this->isTechnicallyApproved();
+        return $this->isFinanciallyReady()
+            && $this->isTechnicallyApproved(EngineeringStage::gatesBeforeDrilling());
     }
 }

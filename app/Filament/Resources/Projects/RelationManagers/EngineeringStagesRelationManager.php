@@ -4,11 +4,18 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Projects\RelationManagers;
 
+use App\Domain\Document\Models\ProjectDocument;
 use App\Domain\Engineering\Actions\ApproveEngineeringStage;
+use App\Domain\Engineering\Actions\SubmitStageDeliverable;
 use App\Domain\Engineering\Models\EngineeringStage;
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
+use App\Domain\Engineering\Models\StageDeliverableDefinition;
+use App\Filament\Support\DomainStep;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -29,9 +36,22 @@ class EngineeringStagesRelationManager extends RelationManager
 
     protected static ?string $title = 'Engineering';
 
+    /**
+     * Engineering signs off the stages; Operations runs the project and
+     * hands in what the partner sends. Everyone else reads. Which role
+     * may sign each gate is checked again in ApproveEngineeringStage.
+     */
+    private static function canWork(): bool
+    {
+        $role = auth()->user()?->role;
+
+        return $role !== null && ($role->approvesEngineering() || $role->managesProjects());
+    }
+
     public function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with('project'))
             ->columns([
                 TextColumn::make('sequence')->label('#')->sortable(),
 
@@ -76,6 +96,16 @@ class EngineeringStagesRelationManager extends RelationManager
                         default => 'gray',
                     }),
 
+                TextColumn::make('deliverables')
+                    ->label('Deliverables')
+                    ->state(fn (ProjectEngineeringStage $record): ?string => $record->deliverableProgress())
+                    ->placeholder('—')
+                    ->badge()
+                    ->color(fn (ProjectEngineeringStage $record): string => $record->deliverablesComplete() ? 'success' : 'warning')
+                    ->tooltip(fn (ProjectEngineeringStage $record): ?string => ($missing = $record->missingDeliverables()) !== []
+                        ? 'Still needed: '.implode('; ', $missing)
+                        : null),
+
                 TextColumn::make('approvedBy.name')->label('Approved by')->placeholder('—'),
                 TextColumn::make('approved_at')->label('On')->date('d M Y')->placeholder('—'),
             ])
@@ -83,7 +113,7 @@ class EngineeringStagesRelationManager extends RelationManager
                 Action::make('start')
                     ->label('Start')
                     ->icon('heroicon-o-play')
-                    ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && $r->status === ProjectEngineeringStage::PENDING)
+                    ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && $r->status === ProjectEngineeringStage::PENDING)
                     ->action(function (ProjectEngineeringStage $record): void {
                         $record->forceFill([
                             'status' => ProjectEngineeringStage::IN_PROGRESS,
@@ -91,17 +121,82 @@ class EngineeringStagesRelationManager extends RelationManager
                         ])->save();
                     }),
 
-                // Stages the system holds until signed off.
+                // Evidence the stage asks for: photographs, reports, test
+                // results. Each link or file counts once.
+                Action::make('addDeliverable')
+                    ->label('Add deliverable')
+                    ->icon('heroicon-o-paper-clip')
+                    ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled()
+                        && $r->applicableDefinitions()->isNotEmpty())
+                    ->schema(fn (ProjectEngineeringStage $record): array => [
+                        Select::make('definition_id')
+                            ->label('What is this?')
+                            ->options($record->applicableDefinitions()
+                                ->mapWithKeys(fn ($d) => [$d->id => $d->name.($d->is_required ? " (needs {$d->minimum_count})" : ' (optional)')])
+                                ->all())
+                            ->required(),
+                        Radio::make('source')
+                            ->label('How is it stored?')
+                            ->options([
+                                ProjectDocument::SOURCE_LINK => 'Links (Drive, or anywhere else)',
+                                ProjectDocument::SOURCE_UPLOAD => 'Upload files',
+                            ])
+                            ->default(ProjectDocument::SOURCE_LINK)
+                            ->live()
+                            ->required(),
+                        Textarea::make('links')
+                            ->label('Links, one per line')
+                            ->rows(4)
+                            ->visible(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_LINK)
+                            ->required(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_LINK),
+                        FileUpload::make('uploads')
+                            ->label('Files')
+                            ->multiple()
+                            ->disk('public')
+                            ->directory('project-documents')
+                            ->maxSize(20480)
+                            ->visible(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_UPLOAD)
+                            ->required(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_UPLOAD),
+                        Textarea::make('note')->rows(2),
+                    ])
+                    ->action(function (ProjectEngineeringStage $record, array $data): void {
+                        $added = 0;
+
+                        $done = DomainStep::attempt(function () use ($record, $data, &$added) {
+                            $added = app(SubmitStageDeliverable::class)->handle(
+                                stage: $record,
+                                definition: StageDeliverableDefinition::findOrFail($data['definition_id']),
+                                links: ($data['source'] ?? null) === ProjectDocument::SOURCE_LINK
+                                    ? preg_split('/\R/', (string) ($data['links'] ?? '')) : [],
+                                uploads: ($data['source'] ?? null) === ProjectDocument::SOURCE_UPLOAD
+                                    ? array_values((array) ($data['uploads'] ?? [])) : [],
+                                note: $data['note'] ?? null,
+                            );
+                        });
+
+                        if (! $done) {
+                            return;
+                        }
+
+                        Notification::make()->success()
+                            ->title($added === 1 ? '1 item added' : "{$added} items added")
+                            ->body('Also filed under Documents.')
+                            ->send();
+                    }),
+
+                // Stages the system holds until signed off. Approving also
+                // accepts the deliverables handed in for the stage.
                 Action::make('approve')
                     ->label('Approve')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
-                    ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && ! $r->isSettled()
+                    ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled()
                         && ! $r?->is_recorded_outcome)
                     ->schema([Textarea::make('note')->rows(2)])
                     ->action(function (ProjectEngineeringStage $record, array $data): void {
-                        // Throws if required deliverables are outstanding.
-                        app(ApproveEngineeringStage::class)->handle($record, $data['note'] ?? null);
+                        if (! DomainStep::attempt(fn () => app(ApproveEngineeringStage::class)->handle($record, $data['note'] ?? null))) {
+                            return;
+                        }
 
                         Notification::make()->success()->title('Stage approved')->send();
                     }),
@@ -112,7 +207,7 @@ class EngineeringStagesRelationManager extends RelationManager
                     ->label('Mark as done')
                     ->icon('heroicon-o-pencil-square')
                     ->color('success')
-                    ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && ! $r->isSettled()
+                    ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled()
                         && (bool) $r?->is_recorded_outcome)
                     ->schema([
                         DatePicker::make('completed_at')->label('Date')->default(now())->required(),
@@ -136,7 +231,7 @@ class EngineeringStagesRelationManager extends RelationManager
                     ->label('Reject')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
-                    ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && ! $r->isSettled())
+                    ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled())
                     ->schema([
                         Textarea::make('rejection_reason')->label('Reason')->required()->rows(3),
                     ])
@@ -153,7 +248,7 @@ class EngineeringStagesRelationManager extends RelationManager
                     ->label('Not applicable')
                     ->icon('heroicon-o-minus-circle')
                     ->color('gray')
-                    ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && ! $r->isSettled())
+                    ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled())
                     ->schema([
                         Textarea::make('note')
                             ->label('Why does this stage not apply?')

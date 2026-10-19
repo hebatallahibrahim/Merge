@@ -47,7 +47,10 @@ class Implementer extends Model
 
     public function worksIn(Country $country): bool
     {
-        return $this->countries()->whereKey($country->getKey())->exists();
+        return $this->countries()
+            ->whereKey($country->getKey())
+            ->wherePivot('is_active', true)
+            ->exists();
     }
 
     /**

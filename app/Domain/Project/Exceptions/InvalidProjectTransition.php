@@ -28,9 +28,15 @@ final class InvalidProjectTransition extends DomainException
         return new self("Execution requires funding to reach the agreed threshold. Current status: {$status}.");
     }
 
-    public static function notTechnicallyApproved(): self
+    /**
+     * Names the gates still open, so whoever reads it knows which tab to
+     * go to rather than hunting through sixteen stages.
+     *
+     * @param  array<int, string>  $gates
+     */
+    public static function gatesOutstanding(string $step, array $gates): self
     {
-        return new self('Execution requires the outstanding engineering approvals to be signed off first.');
+        return new self("{$step} needs these engineering approvals first: ".implode(', ', $gates).'.');
     }
 
     public static function notAuthorisedForGate(string $gate): self
@@ -49,8 +55,22 @@ final class InvalidProjectTransition extends DomainException
         );
     }
 
-    public static function deliverablesOutstanding(string $stage): self
+    public static function deliverableWrongStage(): self
     {
-        return new self("Required deliverables for {$stage} have not all been submitted and accepted.");
+        return new self('That deliverable belongs to a different stage.');
+    }
+
+    /** @param  array<int, string>  $bad */
+    public static function deliverableInvalid(array $bad = []): self
+    {
+        return $bad === []
+            ? new self('Add at least one new link or file.')
+            : new self('These are not links: '.implode(', ', $bad).'.');
+    }
+
+    /** @param  array<int, string>  $missing  e.g. "Drilling photographs (2 of 6)" */
+    public static function deliverablesOutstanding(string $stage, array $missing): self
+    {
+        return new self("{$stage} is still missing: ".implode('; ', $missing).'. Add them with "Add deliverable".');
     }
 }

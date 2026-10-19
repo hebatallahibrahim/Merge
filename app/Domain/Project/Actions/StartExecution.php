@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Project\Actions;
 
+use App\Domain\Engineering\Models\EngineeringStage;
 use App\Domain\Project\Exceptions\InvalidProjectTransition;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\States\Drilling;
@@ -18,9 +19,7 @@ use App\Domain\Project\Support\ProjectTransitioner;
  */
 final readonly class StartExecution
 {
-    public function __construct(private ProjectTransitioner $transitioner)
-    {
-    }
+    public function __construct(private ProjectTransitioner $transitioner) {}
 
     public function handle(Project $project, ?string $note = null): Project
     {
@@ -30,8 +29,12 @@ final readonly class StartExecution
             );
         }
 
-        if (! $project->isTechnicallyApproved()) {
-            throw InvalidProjectTransition::notTechnicallyApproved();
+        // Feasibility and permits only. The post-drilling review cannot
+        // happen before there is a well, so it holds construction instead.
+        $outstanding = $project->outstandingGates(EngineeringStage::gatesBeforeDrilling());
+
+        if ($outstanding !== []) {
+            throw InvalidProjectTransition::gatesOutstanding('Starting execution', $outstanding);
         }
 
         return $this->transitioner->transition($project, Drilling::class, $note);
