@@ -2,14 +2,17 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\Auth\Login;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Navigation\NavigationGroup;
 use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
-use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
+use Illuminate\Contracts\View\View;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -33,10 +36,41 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->login()
+            ->login(Login::class)
+            // Look and feel shared with the Baitulmaal CRS.
+            ->brandName('Baitulmaal WMS')
+            ->brandLogo(fn () => view('filament.components.brand-logo'))
+            ->favicon(asset('images/logo-hexa.png'))
+            ->sidebarWidth('15rem')
+            ->darkMode(false)
+            ->spa()
             ->colors([
-                'primary' => Color::Blue,
+                'primary' => [
+                    50 => '#FFFDF0',
+                    100 => '#FFF8C6',
+                    200 => '#FFF18A',
+                    300 => '#FFE64D',
+                    400 => '#FFD61A',
+                    500 => '#FFC200',
+                    600 => '#E6AF00',
+                    700 => '#B38800',
+                    800 => '#806100',
+                    900 => '#4D3B00',
+                    950 => '#261D00',
+                ],
             ])
+            ->navigationGroups([
+                NavigationGroup::make('Reference data')->collapsible(false),
+            ])
+            ->viteTheme('resources/css/filament/admin/theme.css')
+            ->renderHook(
+                PanelsRenderHook::SIDEBAR_FOOTER,
+                fn (): View => view('filament.partials.sidebar-logout'),
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_LOGO_AFTER,
+                fn (): View => view('filament.partials.back-button'),
+            )
             ->discoverResources(
                 in: app_path('Filament/Resources'),
                 for: 'App\Filament\Resources'

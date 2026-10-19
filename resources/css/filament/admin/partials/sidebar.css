@@ -1,0 +1,328 @@
+/* ==========================================================================
+   Sidebar Navigation
+   ========================================================================== */
+
+.fi-sidebar {
+    --sb-bg: #fdfbf4;
+    --sb-border: #e8e4da;
+    --sb-group-label: #77746d;
+
+    --sb-item-text: #565656;
+    --sb-item-icon: #77746d;
+    --sb-item-hover-bg: #f5f0e3;
+    --sb-item-hover-text: #262626;
+
+    --sb-active-bg: #ffc900;
+    --sb-active-text: #1f1f1f;
+
+    --sb-sub-line: #ece9e1;
+    --sb-sub-text: #666666;
+    --sb-sub-hover-text: #222222;
+    --sb-sub-active-text: #252525;
+
+    --sb-highlight-bg: #fff4cf;
+    --sb-highlight-text: #303030;
+
+    border-right-width: 1px;
+    background-color: var(--sb-bg);
+    border-color: var(--sb-border);
+}
+
+.fi-sidebar-nav-groups {
+    row-gap: calc(var(--spacing) * 3);
+}
+
+.fi-sidebar-nav {
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+    padding-top: 1rem;
+}
+
+.fi-sidebar-group-label {
+    padding: 0 0.625rem;
+    font-size: 9px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: normal;
+    color: var(--sb-group-label);
+}
+
+.fi-sidebar-group-items > .fi-sidebar-item > .fi-sidebar-item-btn {
+    min-height: 34px;
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.625rem;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1rem;
+    transition:
+        color 150ms,
+        background-color 150ms;
+    color: var(--sb-item-text);
+}
+
+.fi-sidebar-group-items
+    > .fi-sidebar-item
+    > .fi-sidebar-item-btn
+    .fi-sidebar-item-icon {
+    height: 18px;
+    width: 18px;
+    color: var(--sb-item-icon);
+}
+
+.fi-sidebar-group-items
+    > .fi-sidebar-item
+    > .fi-sidebar-item-btn
+    .fi-sidebar-item-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--sb-item-text);
+}
+
+.fi-sidebar-group-items
+    > .fi-sidebar-item:not(.fi-active)
+    > .fi-sidebar-item-btn:hover {
+    background-color: var(--sb-item-hover-bg);
+    color: var(--sb-item-hover-text);
+}
+
+.fi-sidebar-group-items
+    > .fi-sidebar-item.fi-active
+    > .fi-sidebar-item-btn {
+    font-weight: 500;
+    box-shadow: none;
+    background-color: var(--sb-active-bg);
+    color: var(--sb-active-text);
+}
+
+.fi-sidebar-group-items
+    > .fi-sidebar-item.fi-active
+    > .fi-sidebar-item-btn
+    .fi-sidebar-item-icon,
+.fi-sidebar-group-items
+    > .fi-sidebar-item.fi-active
+    > .fi-sidebar-item-btn
+    svg,
+.fi-sidebar-group-items
+    > .fi-sidebar-item.fi-active
+    > .fi-sidebar-item-btn
+    .fi-sidebar-item-label {
+    color: var(--sb-active-text);
+}
+
+/* Collapse Button */
+.fi-sidebar-item > .fi-sidebar-group-collapse-btn {
+    position: absolute;
+    inset-inline-start: auto;
+    inset-inline-end: 0.5rem;
+    top: 0.375rem;
+}
+
+/* Sub Group Items */
+.fi-sidebar-sub-group-items {
+    position: relative;
+    margin-left: 0.75rem;
+    margin-top: 0.125rem;
+    row-gap: 0;
+}
+
+.fi-sidebar-sub-group-items::before {
+    content: "";
+    position: absolute;
+    inset-block: 0.55rem 0.8rem;
+    left: 0.35rem;
+    width: 1px;
+    background: var(--sb-sub-line);
+    pointer-events: none;
+}
+
+.fi-sidebar-sub-group-items .fi-sidebar-item-grouped-border {
+    display: none;
+}
+
+.fi-sidebar-sub-group-items > .fi-sidebar-item {
+    position: relative;
+    margin-left: 0;
+    padding-left: 1.25rem;
+}
+
+.fi-sidebar-sub-group-items > .fi-sidebar-item::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0.35rem;
+    width: 0.8rem;
+    height: 0.55rem;
+    transform: translateY(-100%);
+    border-bottom: 1px solid var(--sb-sub-line);
+    border-bottom-left-radius: 0.3rem;
+}
+
+.fi-sidebar-sub-group-items > .fi-sidebar-item > .fi-sidebar-item-btn {
+    min-height: 0;
+    background-color: transparent;
+    padding: 7px 0;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 0.75rem;
+    box-shadow: none;
+    transition:
+        color 150ms,
+        background-color 150ms;
+    color: var(--sb-sub-text);
+}
+
+.fi-sidebar-sub-group-items > .fi-sidebar-item > .fi-sidebar-item-btn:hover {
+    background-color: transparent;
+    color: var(--sb-sub-hover-text);
+}
+
+.fi-sidebar-sub-group-items
+    > .fi-sidebar-item
+    > .fi-sidebar-item-btn
+    .fi-sidebar-item-label {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--sb-sub-text);
+}
+
+.fi-sidebar-sub-group-items
+    > .fi-sidebar-item.fi-active
+    > .fi-sidebar-item-btn {
+    background-color: transparent;
+    font-weight: 500;
+    box-shadow: none;
+    color: var(--sb-sub-active-text);
+}
+
+.fi-sidebar-sub-group-items
+    > .fi-sidebar-item.fi-active
+    > .fi-sidebar-item-btn
+    .fi-sidebar-item-label {
+    font-weight: 500;
+    color: var(--sb-sub-active-text);
+}
+
+.fi-sidebar-item-btn.is-highlighted {
+    border-radius: 0.5rem;
+    background-color: var(--sb-highlight-bg);
+    color: var(--sb-highlight-text);
+}
+
+/* --------------------------- */
+/* Collapsed side bar */
+@media (min-width: 1024px) {
+    /* 1. Sidebar container layout */
+    .fi-sidebar {
+        width: 5rem;
+        position: fixed;
+        top: 4rem;
+        height: calc(100vh - 4rem);
+        z-index: 35;
+        transition:
+            width 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+            box-shadow 0.25s ease;
+        overflow-x: hidden;
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* 2. Expanded state on hover */
+    .fi-sidebar:hover {
+        width: 17.5rem;
+        box-shadow: 20px 25px 50px -12px rgb(0 0 0 / 0.25);
+    }
+
+    /* 3. Remove redundant sidebar header */
+    .fi-sidebar-header {
+        display: none;
+    }
+
+    /* 4. Navigation container */
+    .fi-sidebar-nav {
+        padding-top: 1rem;
+        flex: 1;
+        overflow-y: auto;
+        overflow-x: hidden;
+    }
+
+    /* 5. Sub-menus closed when unhovered */
+    .fi-sidebar:not(:hover) .fi-sidebar-sub-group-items {
+        display: none;
+    }
+
+    /* ==========================================
+       UNHOVERED STATE: Perfectly Center Icons
+       ========================================== */
+    .fi-sidebar:not(:hover) .fi-sidebar-item-btn {
+        justify-content: center;
+        padding-left: 0;
+        padding-right: 0;
+    }
+
+    .fi-sidebar:not(:hover) .fi-sidebar-logout-btn {
+        justify-content: center;
+        padding-left: 0;
+        padding-right: 0;
+    }
+
+    .fi-sidebar:not(:hover) .fi-sidebar-item-label,
+    .fi-sidebar:not(:hover) .fi-sidebar-group-label,
+    .fi-sidebar:not(:hover) .fi-sidebar-item-badge-ctn,
+    .fi-sidebar:not(:hover) .fi-sidebar-group-collapse-btn,
+    .fi-sidebar:not(:hover) .fi-sidebar-logout-label {
+        display: none;
+    }
+
+    /* ==========================================
+       HOVERED STATE: Restore Normal Alignment
+       ========================================== */
+    .fi-sidebar:hover .fi-sidebar-item-btn {
+        justify-content: flex-start;
+        padding-left: 0.625rem;
+        padding-right: 0.625rem;
+    }
+
+    .fi-sidebar:hover .fi-sidebar-logout-btn {
+        justify-content: flex-start;
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+    }
+
+    .fi-sidebar:hover .fi-sidebar-item-label,
+    .fi-sidebar:hover .fi-sidebar-group-label,
+    .fi-sidebar:hover .fi-sidebar-item-badge-ctn,
+    .fi-sidebar:hover .fi-sidebar-group-collapse-btn {
+        opacity: 1;
+        visibility: visible;
+        width: auto;
+        pointer-events: auto;
+        transition: opacity 0.2s ease 0.1s;
+    }
+
+    .fi-sidebar:hover .fi-sidebar-logout-label {
+        display: inline-block;
+        opacity: 1;
+        visibility: visible;
+        width: auto;
+        pointer-events: auto;
+        transition: opacity 0.2s ease 0.1s;
+    }
+}
+
+@media (min-width: 1024px) {
+    /* 1. Ensure the main content container respects the 5rem left offset */
+    .fi-main-ctn {
+        margin-left: 5rem;
+        width: calc(100% - 5rem);
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+    }
+
+    /* 2. Make the inner page content expand fluidly instead of locking to a narrow centered box */
+    .fi-main {
+        max-width: 100%;
+        padding-left: 2rem;
+        padding-right: 2rem;
+    }
+}
