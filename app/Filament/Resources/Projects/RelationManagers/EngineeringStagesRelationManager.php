@@ -11,6 +11,7 @@ use App\Domain\Engineering\Models\EngineeringStage;
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Engineering\Models\StageDeliverableDefinition;
 use App\Filament\Support\DomainStep;
+use App\Notifications\TeamNotifier;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
@@ -119,6 +120,11 @@ class EngineeringStagesRelationManager extends RelationManager
                             'status' => ProjectEngineeringStage::IN_PROGRESS,
                             'started_at' => now(),
                         ])->save();
+
+                        // A gate that asks for nothing is ready the moment it starts.
+                        if ($record->is_approval_gate && $record->missingDeliverables() === []) {
+                            app(TeamNotifier::class)->readyForApproval($record);
+                        }
                     }),
 
                 // Evidence the stage asks for: photographs, reports, test
@@ -240,6 +246,8 @@ class EngineeringStagesRelationManager extends RelationManager
                             'status' => ProjectEngineeringStage::REJECTED,
                             'rejection_reason' => $data['rejection_reason'],
                         ])->save();
+
+                        app(TeamNotifier::class)->stageRejected($record, $data['rejection_reason']);
 
                         Notification::make()->warning()->title('Stage rejected')->send();
                     }),

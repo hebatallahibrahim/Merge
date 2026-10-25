@@ -9,6 +9,7 @@ use App\Domain\Integration\Models\VirtuousWebhookEvent;
 use App\Domain\Project\Actions\CreateProjectsFromDonation;
 use App\Domain\Project\Models\Country;
 use App\Domain\Sponsorship\Models\SponsorshipItem;
+use App\Notifications\TeamNotifier;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -29,11 +30,9 @@ class ProcessVirtuousGift implements ShouldQueue
 
     public int $tries = 3;
 
-    public function __construct(public VirtuousWebhookEvent $event)
-    {
-    }
+    public function __construct(public VirtuousWebhookEvent $event) {}
 
-    public function handle(CreateProjectsFromDonation $createProjects): void
+    public function handle(CreateProjectsFromDonation $createProjects, TeamNotifier $notifier): void
     {
         $payload = $this->event->payload;
 
@@ -43,8 +42,11 @@ class ProcessVirtuousGift implements ShouldQueue
             return;
         }
 
+        // Filled inside the transaction, announced only once it has committed.
+        $announce = null;
+
         try {
-            DB::transaction(function () use ($payload, $createProjects) {
+            DB::transaction(function () use ($payload, $createProjects, $notifier, &$announce) {
                 $designation = $this->designationName($payload);
                 $item = $designation !== null
                     ? SponsorshipItem::where('external_name', $designation)->first()
@@ -53,6 +55,13 @@ class ProcessVirtuousGift implements ShouldQueue
                 // An unrecognised designation is held rather than
                 // guessed at, so someone can classify it by hand.
                 if ($item === null) {
+                    $announce = fn () => $notifier->giftNotMatched(
+                        $designation,
+                        $payload['contactName'] ?? $payload['ContactName'] ?? null,
+                        isset($payload['amount']) || isset($payload['Amount'])
+                            ? (float) ($payload['amount'] ?? $payload['Amount']) : null,
+                    );
+
                     $this->event->markIgnored(
                         'Designation not matched to a catalogue item: '.($designation ?? 'none')
                     );
@@ -84,8 +93,18 @@ class ProcessVirtuousGift implements ShouldQueue
                 // is needed.
                 $country = $item->hasSingleCountry() ? $item->countries()->first() : null;
 
-                $createProjects->handle($donation, $country);
+                $projects = $createProjects->handle($donation, $country);
+
+                // Virtuous can deliver the same gift again; only the first
+                // delivery is news.
+                if ($donation->wasRecentlyCreated) {
+                    $announce = fn () => $notifier->giftReceived($donation, $projects);
+                }
             });
+
+            if ($announce !== null) {
+                $announce();
+            }
 
             if ($this->event->processing_status !== VirtuousWebhookEvent::IGNORED) {
                 $this->event->markProcessed();

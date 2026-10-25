@@ -11,6 +11,15 @@ final class ImplementerAssigned extends ProjectState
 
     public function label(): string
     {
+        return 'Partner Assigned';
+    }
+
+    /**
+     * Virtuous already holds wells at this value, and its Well Status
+     * field may be a fixed list, so the CRM keeps the original wording.
+     */
+    public function crmLabel(): string
+    {
         return 'Implementer Assigned';
     }
 
@@ -18,5 +27,4 @@ final class ImplementerAssigned extends ProjectState
     {
         return 'info';
     }
-
 }

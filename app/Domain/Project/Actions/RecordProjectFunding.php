@@ -7,6 +7,7 @@ namespace App\Domain\Project\Actions;
 use App\Domain\Payment\Models\ProjectPayment;
 use App\Domain\Project\Models\PaymentStatus;
 use App\Domain\Project\Models\Project;
+use App\Notifications\TeamNotifier;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,12 +21,16 @@ use Illuminate\Support\Facades\DB;
  */
 final class RecordProjectFunding
 {
+    public function __construct(private readonly TeamNotifier $notifier) {}
+
     public function handle(
         Project $project,
         float $amount,
         ?int $donationId = null,
         ?string $note = null,
     ): Project {
+        $couldExecute = $project->payment_status->allowsExecution();
+
         DB::transaction(function () use ($project, $amount, $donationId, $note) {
             ProjectPayment::create([
                 'project_id' => $project->getKey(),
@@ -55,6 +60,13 @@ final class RecordProjectFunding
             ])->save();
         });
 
-        return $project->refresh();
+        $project->refresh();
+
+        // Only the payment that crosses the threshold is news.
+        if (! $couldExecute && $project->payment_status->allowsExecution()) {
+            $this->notifier->fundedForExecution($project);
+        }
+
+        return $project;
     }
 }

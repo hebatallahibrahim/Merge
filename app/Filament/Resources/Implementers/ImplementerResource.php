@@ -27,6 +27,14 @@ class ImplementerResource extends Resource
 
     protected static ?string $navigationLabel = 'Partners';
 
+    // The client calls them partners. The model keeps its original name,
+    // but every title, button and URL says partner.
+    protected static ?string $modelLabel = 'partner';
+
+    protected static ?string $pluralModelLabel = 'partners';
+
+    protected static ?string $slug = 'partners';
+
     protected static ?int $navigationSort = 3;
 
     public static function form(Schema $schema): Schema

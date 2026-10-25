@@ -47,7 +47,7 @@ class PushProjectUpdateToVirtuous implements ShouldQueue
 
         try {
             $this->client->updateProject($crmProjectId, [
-                'Well Status' => $event->to->label(),
+                'Well Status' => $event->to->crmLabel(),
                 'Assigned Vendor' => $project->implementer?->name,
                 'Actual Depth' => $project->actual_depth,
                 'Completion Date' => $project->completed_at?->toDateString(),

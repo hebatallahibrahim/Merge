@@ -48,7 +48,7 @@ class ProjectForm
                         ->options([
                             'donation_received' => 'Donation Received',
                             'country_assigned' => 'Country Assigned',
-                            'implementer_assigned' => 'Implementer Assigned',
+                            'implementer_assigned' => 'Partner Assigned',
                             'contracted' => 'Contracted',
                             'drilling' => 'Drilling',
                             'construction' => 'Construction',

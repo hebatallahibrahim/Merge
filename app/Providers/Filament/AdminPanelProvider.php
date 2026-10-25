@@ -62,6 +62,10 @@ class AdminPanelProvider extends PanelProvider
             ->navigationGroups([
                 NavigationGroup::make('Reference data')->collapsible(false),
             ])
+            // The bell in the top bar. Polled rather than broadcast: the
+            // host has no websocket server, and half a minute is soon enough.
+            ->databaseNotifications()
+            ->databaseNotificationsPolling('30s')
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->renderHook(
                 PanelsRenderHook::SIDEBAR_FOOTER,

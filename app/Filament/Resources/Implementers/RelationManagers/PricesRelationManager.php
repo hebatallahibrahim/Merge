@@ -6,6 +6,7 @@ namespace App\Filament\Resources\Implementers\RelationManagers;
 
 use App\Domain\Project\Models\Region;
 use App\Domain\Project\Models\WellType;
+use Carbon\Carbon;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -29,6 +30,8 @@ class PricesRelationManager extends RelationManager
     protected static string $relationship = 'prices';
 
     protected static ?string $title = 'Agreed rates';
+
+    protected static ?string $modelLabel = 'agreed rate';
 
     public function form(Schema $schema): Schema
     {
@@ -88,7 +91,7 @@ class PricesRelationManager extends RelationManager
                     ->label('To')
                     // Expired agreements stop being usable silently, so
                     // flag them where they are managed.
-                    ->color(fn ($state): string => $state && \Carbon\Carbon::parse($state)->isPast() ? 'danger' : 'gray'),
+                    ->color(fn ($state): string => $state && Carbon::parse($state)->isPast() ? 'danger' : 'gray'),
 
                 TextColumn::make('agreement_reference')->label('Agreement')->placeholder('—')->toggleable(),
             ])

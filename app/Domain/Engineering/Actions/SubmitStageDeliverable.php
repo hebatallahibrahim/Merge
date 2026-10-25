@@ -9,6 +9,7 @@ use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Engineering\Models\StageDeliverableDefinition;
 use App\Domain\Engineering\Models\StageDeliverableSubmission;
 use App\Domain\Project\Exceptions\InvalidProjectTransition;
+use App\Notifications\TeamNotifier;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -30,6 +31,8 @@ final readonly class SubmitStageDeliverable
         'test_result' => 'test_result',
         'form' => 'other',
     ];
+
+    public function __construct(private TeamNotifier $notifier) {}
 
     /**
      * @param  array<int, string>  $links  Links (Drive, or anywhere else).
@@ -73,6 +76,8 @@ final readonly class SubmitStageDeliverable
             throw InvalidProjectTransition::deliverableInvalid();
         }
 
+        $wasOwing = $stage->missingDeliverables() !== [];
+
         DB::transaction(function () use ($stage, $definition, $items, $note) {
             foreach ($items as $item) {
                 $location = $item['url'] ?? $item['file_path'];
@@ -109,6 +114,12 @@ final readonly class SubmitStageDeliverable
                 ])->save();
             }
         });
+
+        // The item that completes a gate's checklist is what the approver
+        // was waiting for.
+        if ($stage->is_approval_gate && $wasOwing && $stage->missingDeliverables() === []) {
+            $this->notifier->readyForApproval($stage);
+        }
 
         return count($items);
     }
