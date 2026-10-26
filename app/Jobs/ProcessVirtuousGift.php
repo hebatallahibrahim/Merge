@@ -69,13 +69,13 @@ class ProcessVirtuousGift implements ShouldQueue
                     return;
                 }
 
-                $donation = Donation::updateOrCreate(
-                    ['virtuous_gift_id' => $payload['id'] ?? $payload['Id'] ?? null],
-                    [
-                        'reference' => 'DON-'.now()->year.'-'.str_pad(
-                            (string) (Donation::whereYear('received_at', now()->year)->count() + 1),
-                            5, '0', STR_PAD_LEFT
-                        ),
+                // Matched on the gift ID so a redelivery updates rather than
+                // duplicates. A gift without one is always new: matching on
+                // a null ID would overwrite a donation entered by hand.
+                $giftId = $payload['id'] ?? $payload['Id'] ?? null;
+                $donation = ($giftId !== null
+                    ? Donation::firstOrNew(['virtuous_gift_id' => $giftId])
+                    : new Donation)->fill([
                         'virtuous_contact_id' => $payload['contactId'] ?? $payload['ContactId'] ?? null,
                         'donor_name' => $payload['contactName'] ?? $payload['ContactName'] ?? null,
                         'sponsorship_item_id' => $item->getKey(),
@@ -85,8 +85,21 @@ class ProcessVirtuousGift implements ShouldQueue
                         'is_recurring' => (bool) ($payload['isRecurring'] ?? false),
                         'dedication' => $payload['notes'] ?? null,
                         'received_at' => $payload['giftDate'] ?? now(),
-                    ],
+                    ]);
+
+                // A redelivered gift keeps the reference it was given.
+                $donation->reference ??= 'DON-'.now()->year.'-'.str_pad(
+                    (string) (Donation::whereYear('received_at', now()->year)->count() + 1),
+                    5, '0', STR_PAD_LEFT
                 );
+                $donation->save();
+
+                // Virtuous can deliver the same gift again. Only the first
+                // delivery opens projects and is news; a redelivery just
+                // refreshes the donation.
+                if (! $donation->wasRecentlyCreated) {
+                    return;
+                }
 
                 // Where the item names exactly one country, the
                 // destination is already known and no manual assignment
@@ -95,11 +108,7 @@ class ProcessVirtuousGift implements ShouldQueue
 
                 $projects = $createProjects->handle($donation, $country);
 
-                // Virtuous can deliver the same gift again; only the first
-                // delivery is news.
-                if ($donation->wasRecentlyCreated) {
-                    $announce = fn () => $notifier->giftReceived($donation, $projects);
-                }
+                $announce = fn () => $notifier->giftReceived($donation, $projects);
             });
 
             if ($announce !== null) {
