@@ -65,7 +65,11 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    // Cairo, where the team works. On UTC every step taken after midnight
+    // there was dated the day before (closing dates, approvals, gifts).
+    // Times recorded before this change are UTC and read about 3 hours
+    // early; dates were the issue and are now right going forward.
+    'timezone' => env('APP_TIMEZONE', 'Africa/Cairo'),
 
     /*
     |--------------------------------------------------------------------------
