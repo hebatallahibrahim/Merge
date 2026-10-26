@@ -239,7 +239,7 @@ class ProjectsTable
     }
 
     /** @return array<int, Action> */
-    protected static function stageActions(): array
+    public static function stageActions(): array
     {
         return [
             Action::make('assignCountry')

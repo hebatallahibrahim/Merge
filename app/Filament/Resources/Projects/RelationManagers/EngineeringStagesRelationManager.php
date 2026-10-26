@@ -110,166 +110,170 @@ class EngineeringStagesRelationManager extends RelationManager
                 TextColumn::make('approvedBy.name')->label('Approved by')->placeholder('—'),
                 TextColumn::make('approved_at')->label('On')->date('d M Y')->placeholder('—'),
             ])
-            ->recordActions([
-                Action::make('start')
-                    ->label('Start')
-                    ->icon('heroicon-o-play')
-                    ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && $r->status === ProjectEngineeringStage::PENDING)
-                    ->action(function (ProjectEngineeringStage $record): void {
-                        $record->forceFill([
-                            'status' => ProjectEngineeringStage::IN_PROGRESS,
-                            'started_at' => now(),
-                        ])->save();
+            // The project page shows what is holding the well up, so it is told
+            // whenever a stage changes here.
+            ->recordActions(array_map(
+                fn (Action $action): Action => $action->after(fn () => $this->dispatch('project-updated')),
+                [
+                    Action::make('start')
+                        ->label('Start')
+                        ->icon('heroicon-o-play')
+                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && $r->status === ProjectEngineeringStage::PENDING)
+                        ->action(function (ProjectEngineeringStage $record): void {
+                            $record->forceFill([
+                                'status' => ProjectEngineeringStage::IN_PROGRESS,
+                                'started_at' => now(),
+                            ])->save();
 
-                        // A gate that asks for nothing is ready the moment it starts.
-                        if ($record->is_approval_gate && $record->missingDeliverables() === []) {
-                            app(TeamNotifier::class)->readyForApproval($record);
-                        }
-                    }),
+                            // A gate that asks for nothing is ready the moment it starts.
+                            if ($record->is_approval_gate && $record->missingDeliverables() === []) {
+                                app(TeamNotifier::class)->readyForApproval($record);
+                            }
+                        }),
 
-                // Evidence the stage asks for: photographs, reports, test
-                // results. Each link or file counts once.
-                Action::make('addDeliverable')
-                    ->label('Add deliverable')
-                    ->icon('heroicon-o-paper-clip')
-                    ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled()
-                        && $r->applicableDefinitions()->isNotEmpty())
-                    ->schema(fn (ProjectEngineeringStage $record): array => [
-                        Select::make('definition_id')
-                            ->label('What is this?')
-                            ->options($record->applicableDefinitions()
-                                ->mapWithKeys(fn ($d) => [$d->id => $d->name.($d->is_required ? " (needs {$d->minimum_count})" : ' (optional)')])
-                                ->all())
-                            ->required(),
-                        Radio::make('source')
-                            ->label('How is it stored?')
-                            ->options([
-                                ProjectDocument::SOURCE_LINK => 'Links (Drive, or anywhere else)',
-                                ProjectDocument::SOURCE_UPLOAD => 'Upload files',
-                            ])
-                            ->default(ProjectDocument::SOURCE_LINK)
-                            ->live()
-                            ->required(),
-                        Textarea::make('links')
-                            ->label('Links, one per line')
-                            ->rows(4)
-                            ->visible(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_LINK)
-                            ->required(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_LINK),
-                        FileUpload::make('uploads')
-                            ->label('Files')
-                            ->multiple()
-                            ->disk('public')
-                            ->directory('project-documents')
-                            ->maxSize(20480)
-                            ->visible(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_UPLOAD)
-                            ->required(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_UPLOAD),
-                        Textarea::make('note')->rows(2),
-                    ])
-                    ->action(function (ProjectEngineeringStage $record, array $data): void {
-                        $added = 0;
+                    // Evidence the stage asks for: photographs, reports, test
+                    // results. Each link or file counts once.
+                    Action::make('addDeliverable')
+                        ->label('Add deliverable')
+                        ->icon('heroicon-o-paper-clip')
+                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled()
+                            && $r->applicableDefinitions()->isNotEmpty())
+                        ->schema(fn (ProjectEngineeringStage $record): array => [
+                            Select::make('definition_id')
+                                ->label('What is this?')
+                                ->options($record->applicableDefinitions()
+                                    ->mapWithKeys(fn ($d) => [$d->id => $d->name.($d->is_required ? " (needs {$d->minimum_count})" : ' (optional)')])
+                                    ->all())
+                                ->required(),
+                            Radio::make('source')
+                                ->label('How is it stored?')
+                                ->options([
+                                    ProjectDocument::SOURCE_LINK => 'Links (Drive, or anywhere else)',
+                                    ProjectDocument::SOURCE_UPLOAD => 'Upload files',
+                                ])
+                                ->default(ProjectDocument::SOURCE_LINK)
+                                ->live()
+                                ->required(),
+                            Textarea::make('links')
+                                ->label('Links, one per line')
+                                ->rows(4)
+                                ->visible(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_LINK)
+                                ->required(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_LINK),
+                            FileUpload::make('uploads')
+                                ->label('Files')
+                                ->multiple()
+                                ->disk('public')
+                                ->directory('project-documents')
+                                ->maxSize(20480)
+                                ->visible(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_UPLOAD)
+                                ->required(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_UPLOAD),
+                            Textarea::make('note')->rows(2),
+                        ])
+                        ->action(function (ProjectEngineeringStage $record, array $data): void {
+                            $added = 0;
 
-                        $done = DomainStep::attempt(function () use ($record, $data, &$added) {
-                            $added = app(SubmitStageDeliverable::class)->handle(
-                                stage: $record,
-                                definition: StageDeliverableDefinition::findOrFail($data['definition_id']),
-                                links: ($data['source'] ?? null) === ProjectDocument::SOURCE_LINK
-                                    ? preg_split('/\R/', (string) ($data['links'] ?? '')) : [],
-                                uploads: ($data['source'] ?? null) === ProjectDocument::SOURCE_UPLOAD
-                                    ? array_values((array) ($data['uploads'] ?? [])) : [],
-                                note: $data['note'] ?? null,
-                            );
-                        });
+                            $done = DomainStep::attempt(function () use ($record, $data, &$added) {
+                                $added = app(SubmitStageDeliverable::class)->handle(
+                                    stage: $record,
+                                    definition: StageDeliverableDefinition::findOrFail($data['definition_id']),
+                                    links: ($data['source'] ?? null) === ProjectDocument::SOURCE_LINK
+                                        ? preg_split('/\R/', (string) ($data['links'] ?? '')) : [],
+                                    uploads: ($data['source'] ?? null) === ProjectDocument::SOURCE_UPLOAD
+                                        ? array_values((array) ($data['uploads'] ?? [])) : [],
+                                    note: $data['note'] ?? null,
+                                );
+                            });
 
-                        if (! $done) {
-                            return;
-                        }
+                            if (! $done) {
+                                return;
+                            }
 
-                        Notification::make()->success()
-                            ->title($added === 1 ? '1 item added' : "{$added} items added")
-                            ->body('Also filed under Documents.')
-                            ->send();
-                    }),
+                            Notification::make()->success()
+                                ->title($added === 1 ? '1 item added' : "{$added} items added")
+                                ->body('Also filed under Documents.')
+                                ->send();
+                        }),
 
-                // Stages the system holds until signed off. Approving also
-                // accepts the deliverables handed in for the stage.
-                Action::make('approve')
-                    ->label('Approve')
-                    ->icon('heroicon-o-check-circle')
-                    ->color('success')
-                    ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled()
-                        && ! $r?->is_recorded_outcome)
-                    ->schema([Textarea::make('note')->rows(2)])
-                    ->action(function (ProjectEngineeringStage $record, array $data): void {
-                        if (! DomainStep::attempt(fn () => app(ApproveEngineeringStage::class)->handle($record, $data['note'] ?? null))) {
-                            return;
-                        }
+                    // Stages the system holds until signed off. Approving also
+                    // accepts the deliverables handed in for the stage.
+                    Action::make('approve')
+                        ->label('Approve')
+                        ->icon('heroicon-o-check-circle')
+                        ->color('success')
+                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled()
+                            && ! $r?->is_recorded_outcome)
+                        ->schema([Textarea::make('note')->rows(2)])
+                        ->action(function (ProjectEngineeringStage $record, array $data): void {
+                            if (! DomainStep::attempt(fn () => app(ApproveEngineeringStage::class)->handle($record, $data['note'] ?? null))) {
+                                return;
+                            }
 
-                        Notification::make()->success()->title('Stage approved')->send();
-                    }),
+                            Notification::make()->success()->title('Stage approved')->send();
+                        }),
 
-                // Stages decided in the field. Nothing is checked; the
-                // date and who was involved are what matter.
-                Action::make('recordDone')
-                    ->label('Mark as done')
-                    ->icon('heroicon-o-pencil-square')
-                    ->color('success')
-                    ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled()
-                        && (bool) $r?->is_recorded_outcome)
-                    ->schema([
-                        DatePicker::make('completed_at')->label('Date')->default(now())->required(),
-                        Textarea::make('note')
-                            ->label('Who signed off, and any detail')
-                            ->rows(2),
-                    ])
-                    ->action(function (ProjectEngineeringStage $record, array $data): void {
-                        $record->forceFill([
-                            'status' => ProjectEngineeringStage::APPROVED,
-                            'completed_at' => $data['completed_at'],
-                            'approved_by' => auth()->id(),
-                            'approved_at' => now(),
-                            'note' => $data['note'] ?? null,
-                        ])->save();
+                    // Stages decided in the field. Nothing is checked; the
+                    // date and who was involved are what matter.
+                    Action::make('recordDone')
+                        ->label('Mark as done')
+                        ->icon('heroicon-o-pencil-square')
+                        ->color('success')
+                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled()
+                            && (bool) $r?->is_recorded_outcome)
+                        ->schema([
+                            DatePicker::make('completed_at')->label('Date')->default(now())->required(),
+                            Textarea::make('note')
+                                ->label('Who signed off, and any detail')
+                                ->rows(2),
+                        ])
+                        ->action(function (ProjectEngineeringStage $record, array $data): void {
+                            $record->forceFill([
+                                'status' => ProjectEngineeringStage::APPROVED,
+                                'completed_at' => $data['completed_at'],
+                                'approved_by' => auth()->id(),
+                                'approved_at' => now(),
+                                'note' => $data['note'] ?? null,
+                            ])->save();
 
-                        Notification::make()->success()->title('Recorded')->send();
-                    }),
+                            Notification::make()->success()->title('Recorded')->send();
+                        }),
 
-                Action::make('reject')
-                    ->label('Reject')
-                    ->icon('heroicon-o-x-circle')
-                    ->color('danger')
-                    ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled())
-                    ->schema([
-                        Textarea::make('rejection_reason')->label('Reason')->required()->rows(3),
-                    ])
-                    ->action(function (ProjectEngineeringStage $record, array $data): void {
-                        $record->forceFill([
-                            'status' => ProjectEngineeringStage::REJECTED,
-                            'rejection_reason' => $data['rejection_reason'],
-                        ])->save();
+                    Action::make('reject')
+                        ->label('Reject')
+                        ->icon('heroicon-o-x-circle')
+                        ->color('danger')
+                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled())
+                        ->schema([
+                            Textarea::make('rejection_reason')->label('Reason')->required()->rows(3),
+                        ])
+                        ->action(function (ProjectEngineeringStage $record, array $data): void {
+                            $record->forceFill([
+                                'status' => ProjectEngineeringStage::REJECTED,
+                                'rejection_reason' => $data['rejection_reason'],
+                            ])->save();
 
-                        app(TeamNotifier::class)->stageRejected($record, $data['rejection_reason']);
+                            app(TeamNotifier::class)->stageRejected($record, $data['rejection_reason']);
 
-                        Notification::make()->warning()->title('Stage rejected')->send();
-                    }),
+                            Notification::make()->warning()->title('Stage rejected')->send();
+                        }),
 
-                Action::make('notApplicable')
-                    ->label('Not applicable')
-                    ->icon('heroicon-o-minus-circle')
-                    ->color('gray')
-                    ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled())
-                    ->schema([
-                        Textarea::make('note')
-                            ->label('Why does this stage not apply?')
-                            ->required()->rows(2),
-                    ])
-                    ->action(function (ProjectEngineeringStage $record, array $data): void {
-                        $record->forceFill([
-                            'status' => ProjectEngineeringStage::NOT_APPLICABLE,
-                            'note' => $data['note'],
-                            'completed_at' => now(),
-                        ])->save();
-                    }),
-            ])
+                    Action::make('notApplicable')
+                        ->label('Not applicable')
+                        ->icon('heroicon-o-minus-circle')
+                        ->color('gray')
+                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled())
+                        ->schema([
+                            Textarea::make('note')
+                                ->label('Why does this stage not apply?')
+                                ->required()->rows(2),
+                        ])
+                        ->action(function (ProjectEngineeringStage $record, array $data): void {
+                            $record->forceFill([
+                                'status' => ProjectEngineeringStage::NOT_APPLICABLE,
+                                'note' => $data['note'],
+                                'completed_at' => now(),
+                            ])->save();
+                        }),
+                ]))
             ->defaultSort('sequence')
             ->paginated(false);
     }
