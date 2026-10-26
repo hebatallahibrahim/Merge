@@ -21,6 +21,7 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Livewire;
 use Throwable;
 
 /**
@@ -173,6 +174,13 @@ final readonly class TeamNotifier
             // queued notification would never reach the bell.
             foreach ($recipients as $user) {
                 $user->notifyNow($notification->toDatabase());
+            }
+
+            // The bell polls, so others see it within seconds. Whoever is
+            // on screen right now and among the recipients (a test gift)
+            // sees it at once: the bell listens for this event.
+            if ($recipients->contains(fn (User $u): bool => $u->is(Auth::user()))) {
+                Livewire::current()?->dispatch('databaseNotificationsSent');
             }
         } catch (Throwable $e) {
             report($e);

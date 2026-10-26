@@ -137,7 +137,9 @@ class DemoGiftTest extends TestCase
                 'dedication' => 'For our mother',
             ])
             ->assertHasNoActionErrors()
-            ->assertNotified('Test donation received');
+            ->assertNotified('Test donation received')
+            // The bell refreshes at once instead of waiting for its next poll.
+            ->assertDispatched('databaseNotificationsSent');
 
         $donation = Donation::sole();
         $this->assertSame('DEMO - Fatima Ali', $donation->donor_name);
