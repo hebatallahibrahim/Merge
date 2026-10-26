@@ -15,6 +15,7 @@ use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\Region;
 use App\Domain\Project\Models\WellType;
 use App\Domain\Project\Support\ProjectIdGenerator;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -40,9 +41,7 @@ final class ImportHistoricalProjects
     /** @var array<string, Project> */
     private array $created = [];
 
-    public function __construct(private readonly ProjectIdGenerator $ids)
-    {
-    }
+    public function __construct(private readonly ProjectIdGenerator $ids) {}
 
     /**
      * @param  array<int, array<string, mixed>>  $projects
@@ -132,7 +131,7 @@ final class ImportHistoricalProjects
         $projectId = trim((string) ($row['project_id'] ?? ''));
 
         if ($projectId === '') {
-            $projectId = $this->ids->generate($country, $wellType);
+            $projectId = $this->ids->generate();
         } elseif (Project::where('project_id', $projectId)->exists()) {
             $this->errors[] = "Projects row {$line}: {$projectId} already exists.";
 
@@ -355,7 +354,7 @@ final class ImportHistoricalProjects
         }
 
         try {
-            return \Carbon\Carbon::parse($value)->toDateString();
+            return Carbon::parse($value)->toDateString();
         } catch (\Throwable) {
             return null;
         }

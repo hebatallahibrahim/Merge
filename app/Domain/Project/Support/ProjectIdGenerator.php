@@ -4,46 +4,51 @@ declare(strict_types=1);
 
 namespace App\Domain\Project\Support;
 
-use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Project;
-use App\Domain\Project\Models\WellType;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Builds the permanent project identifier: GHA-WL-2026-0001.
+ * Builds the permanent project identifier in the CRS format:
+ * P-{OFFICE}-{PROGRAM}-{YEAR}-{SEQUENCE}, e.g. P-IH-WSH-2026-00437.
  *
- * Country, type, year, sequence. Issued once and never reissued, even if
- * funding, donor or partner later change.
+ * The client asked for one coding system across the CRS and the WMS, so
+ * a well carries the same code in both. Every WMS well belongs to the
+ * International Hub office (IH) and the WASH programme (WSH), so the
+ * code no longer depends on the country and is issued once, at creation.
  *
- * Where no country is known yet, PEN is used as the prefix. The
- * identifier is reissued once only, when the country is first assigned.
+ * The sequence is one running number per year, as in the CRS. Until the
+ * WMS takes its numbers from the CRS itself (planned API), it continues
+ * after the highest number already held here, which includes every code
+ * imported from the CRS.
  */
 final class ProjectIdGenerator
 {
-    private const UNASSIGNED = 'PEN';
+    public const OFFICE = 'IH';
 
-    public function generate(?Country $country = null, ?WellType $type = null, ?int $year = null): string
+    public const PROGRAM = 'WSH';
+
+    public const PATTERN = '/^P-[A-Z]{2}-[A-Z]{3}-\d{4}-\d{5}$/';
+
+    public static function isCrsCode(?string $code): bool
+    {
+        return is_string($code) && preg_match(self::PATTERN, $code) === 1;
+    }
+
+    public function generate(?int $year = null): string
     {
         $year ??= now()->year;
 
-        $countryCode = $country?->iso3
-            ?? ($country !== null ? strtoupper($country->iso_code) : self::UNASSIGNED);
-
-        $typeCode = strtoupper($type?->code ?? 'WL');
-
-        $prefix = sprintf('%s-%s-%d-', $countryCode, $typeCode, $year);
-
         // Locked so two gifts arriving together cannot take the same
         // sequence number.
-        return DB::transaction(function () use ($prefix) {
-            $last = Project::where('project_id', 'like', $prefix.'%')
+        return DB::transaction(function () use ($year) {
+            // "P-XX-XXX-2026-" is 14 characters; the five digits follow.
+            // Wells sharing one CRS programme code end in -1, -2, ... and
+            // still hold that programme's number, so they count too.
+            $last = Project::where('project_id', 'like', "P-__-___-{$year}-_____%")
                 ->lockForUpdate()
-                ->orderByDesc('project_id')
-                ->value('project_id');
+                ->max(DB::raw('SUBSTR(project_id, 15, 5)'));
 
-            $next = $last === null ? 1 : ((int) substr($last, -4)) + 1;
-
-            return $prefix.str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+            return sprintf('P-%s-%s-%d-%05d', self::OFFICE, self::PROGRAM, $year, ((int) $last) + 1);
         });
     }
 }

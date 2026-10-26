@@ -20,20 +20,22 @@ use Illuminate\Support\Facades\Auth;
  * the donor named a country, a programme manager assigned one, or the
  * waiting list supplied one.
  *
- * The project identifier is rebuilt here because it carries the country
- * code, and until now the project had none.
+ * The project code (CRS format) does not carry the country, so it stays
+ * as it is; only a project still holding an old PEN- placeholder gets
+ * its permanent code here.
  */
 final readonly class AssignCountry
 {
     public const DIRECT = 'direct';
+
     public const BY_MANAGER = 'assigned_by_manager';
+
     public const WAITING_LIST = 'waiting_list';
 
     public function __construct(
         private ProjectTransitioner $transitioner,
         private ProjectIdGenerator $ids,
-    ) {
-    }
+    ) {}
 
     public function handle(
         Project $project,
@@ -55,10 +57,11 @@ final readonly class AssignCountry
                     'country_assignment_method' => $method,
                     'country_assigned_by' => Auth::id(),
                     'country_assigned_at' => now(),
-                    // Only rebuilt while the identifier is still the
-                    // unassigned placeholder.
+                    // Codes no longer depend on the country. Projects made
+                    // before that still carry a PEN- placeholder, which is
+                    // replaced here, once.
                     'project_id' => str_starts_with($project->project_id, 'PEN-')
-                        ? $this->ids->generate($country, $project->wellType)
+                        ? $this->ids->generate()
                         : $project->project_id,
                 ])->save();
             },

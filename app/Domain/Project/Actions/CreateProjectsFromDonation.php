@@ -27,8 +27,7 @@ final readonly class CreateProjectsFromDonation
     public function __construct(
         private ProjectIdGenerator $ids,
         private InitialiseEngineeringStages $engineering,
-    ) {
-    }
+    ) {}
 
     /** @return Collection<int, Project> */
     public function handle(Donation $donation, ?Country $country = null): Collection
@@ -47,10 +46,7 @@ final readonly class CreateProjectsFromDonation
 
             for ($i = 0; $i < max(1, $donation->quantity); $i++) {
                 $project = Project::create([
-                    'project_id' => $this->ids->generate(
-                        $country ?? $donation->preferredCountry,
-                        $item?->wellType,
-                    ),
+                    'project_id' => $this->ids->generate(),
                     'donation_id' => $donation->getKey(),
                     'well_type_id' => $item?->well_type_id,
                     'country_id' => $country?->getKey(),

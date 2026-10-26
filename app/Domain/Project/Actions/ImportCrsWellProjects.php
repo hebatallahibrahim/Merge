@@ -181,7 +181,7 @@ final class ImportCrsWellProjects
                 $year = (int) substr($startDate ?? $endDate ?? now()->toDateString(), 0, 4);
 
                 for ($n = 1; $n <= $wells; $n++) {
-                    $projectId = $this->nextId($country, $wellType, $year);
+                    $projectId = $this->idFor($code, $n, $wells, $year);
 
                     $projects[] = [
                         'project_id' => $projectId,
@@ -370,19 +370,28 @@ final class ImportCrsWellProjects
     }
 
     /**
-     * IDs are handed out here rather than by the importer so documents
-     * can point at them, and so the year follows the CRS dates.
+     * A well keeps its CRS code, so it reads the same in both systems.
+     * A programme with several wells shares one CRS code, and each well
+     * needs its own, so they become CODE-1, CODE-2, ...
+     *
+     * Rows whose code is not in the CRS format get the next WMS code for
+     * the year. IDs are handed out here rather than by the importer so
+     * documents can point at them.
      */
-    private function nextId(Country $country, WellType $type, int $year): string
+    private function idFor(string $code, int $n, int $wells, int $year): string
     {
-        $first = $this->ids->generate($country, $type, $year);
-        $prefix = substr($first, 0, -4);
+        if (ProjectIdGenerator::isCrsCode($code)) {
+            return $wells > 1 ? "{$code}-{$n}" : $code;
+        }
+
+        $first = $this->ids->generate($year);
+        $prefix = substr($first, 0, -5);
 
         $this->sequences[$prefix] = isset($this->sequences[$prefix])
             ? $this->sequences[$prefix] + 1
-            : (int) substr($first, -4);
+            : (int) substr($first, -5);
 
-        return $prefix.str_pad((string) $this->sequences[$prefix], 4, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $this->sequences[$prefix], 5, '0', STR_PAD_LEFT);
     }
 
     // ---- values -------------------------------------------------

@@ -288,7 +288,6 @@ class ProjectsTable
 
                     Notification::make()->success()
                         ->title('Country assigned')
-                        ->body('Project ID rebuilt with the country code.')
                         ->send();
                 }),
 
