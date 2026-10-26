@@ -4,9 +4,20 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Donations\Pages;
 
+use App\Domain\Donation\Models\Donation;
+use App\Domain\Donation\Support\TestGift;
+use App\Domain\Integration\Models\VirtuousWebhookEvent;
+use App\Domain\Project\Models\Project;
+use App\Domain\Sponsorship\Models\SponsorshipItem;
 use App\Filament\Resources\Donations\DonationResource;
+use App\Jobs\ProcessVirtuousGift;
+use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Support\Facades\Auth;
 
 class ListDonations extends ListRecords
 {
@@ -15,7 +26,98 @@ class ListDonations extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            $this->testDonation(),
+            $this->removeTestDonations(),
             CreateAction::make()->label('New donation'),
         ];
+    }
+
+    /**
+     * A pretend Virtuous gift, so the flow from gift to closed well can be
+     * shown without waiting for a real donor. It is processed exactly as a
+     * real gift is, but never reaches the CRM.
+     */
+    private function testDonation(): Action
+    {
+        return Action::make('testDonation')
+            ->label('Test donation')
+            ->icon('heroicon-o-beaker')
+            ->color('gray')
+            ->visible(fn (): bool => Auth::user()?->role?->managesProjects() ?? false)
+            ->modalHeading('Send a test donation')
+            ->modalDescription('Arrives as if Virtuous had sent it: the donation is recorded, its projects open and the team is notified. Nothing is sent to Virtuous. Remove it afterwards with "Remove test donations".')
+            ->modalSubmitActionLabel('Send')
+            ->schema([
+                Select::make('item')
+                    ->label('What the donor chose')
+                    ->options(fn (): array => SponsorshipItem::where('is_active', true)
+                        ->where('creates_project', true)
+                        ->orderBy('external_name')
+                        ->pluck('external_name', 'id')
+                        ->all())
+                    ->default(fn () => TestGift::defaultItem()?->getKey())
+                    ->searchable()
+                    ->required(),
+                TextInput::make('quantity')
+                    ->label('Number of wells')
+                    ->helperText('Each well becomes its own project.')
+                    ->integer()->minValue(1)->maxValue(10)->default(1)->required(),
+                TextInput::make('donor')
+                    ->label('Donor name')
+                    ->helperText('Saved as "DEMO - name", so test donations are easy to tell apart.')
+                    ->default('Test Donor')->maxLength(100)->required(),
+                TextInput::make('dedication')
+                    ->label('Dedication on the plaque')
+                    ->default('In memory of a loved one')->maxLength(255),
+            ])
+            ->action(function (array $data): void {
+                $payload = TestGift::payload(
+                    SponsorshipItem::findOrFail($data['item']),
+                    (int) $data['quantity'],
+                    $data['donor'],
+                    $data['dedication'] ?? null,
+                );
+
+                $event = VirtuousWebhookEvent::create([
+                    'event_id' => $payload['eventId'],
+                    'event_type' => $payload['eventType'],
+                    'payload' => $payload,
+                    'signature_valid' => true,
+                    'received_at' => now(),
+                ]);
+
+                // Handled on the spot: no queue worker is needed to see it.
+                ProcessVirtuousGift::dispatchSync($event);
+
+                $donation = Donation::where('donor_name', $payload['contactName'])->latest('id')->first();
+                $projects = Project::where('donation_id', $donation?->getKey())->pluck('project_id');
+
+                Notification::make()->success()
+                    ->title('Test donation received')
+                    ->body(($donation?->reference ?? '').' opened '.($projects->implode(', ') ?: 'no project')
+                        .'. Assign its country from Projects > Actions.')
+                    ->send();
+            });
+    }
+
+    private function removeTestDonations(): Action
+    {
+        return Action::make('removeTestDonations')
+            ->label('Remove test donations')
+            ->icon('heroicon-o-trash')
+            ->color('danger')
+            ->visible(fn (): bool => (Auth::user()?->role?->managesProjects() ?? false)
+                && TestGift::donations()->exists())
+            ->requiresConfirmation()
+            ->modalHeading('Remove all test donations?')
+            ->modalDescription('Deletes every donation whose donor starts with "DEMO -", and the projects they opened, with their contracts, engineering, documents and payments. Real donations are not touched.')
+            ->modalSubmitActionLabel('Remove')
+            ->action(function (): void {
+                $removed = TestGift::removeAll();
+
+                Notification::make()->success()
+                    ->title("Removed {$removed} test donation(s)")
+                    ->send();
+            });
     }
 }

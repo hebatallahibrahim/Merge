@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Domain\Donation\Models\Donation;
+use App\Domain\Donation\Support\TestGift;
 use App\Domain\Engineering\Actions\ApproveEngineeringStage;
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Project\Models\Project;
@@ -55,6 +56,7 @@ final readonly class TeamNotifier
                 ->iconColor('success')
                 ->actions([$this->open(DonationResource::getUrl('index'), 'View donations')]),
             fn (UserRole $r): bool => $r->managesProjects() || $r === UserRole::DonorCare,
+            TestGift::isTestDonation($donation),
         );
     }
 
@@ -95,6 +97,7 @@ final readonly class TeamNotifier
             fn (UserRole $r): bool => $r->managesProjects()
                 // Donor Care tells the donor when a well is finished or dropped.
                 || ($r === UserRole::DonorCare && ($to instanceof Closed || $to instanceof Cancelled)),
+            $this->isTest($project),
         );
     }
 
@@ -109,6 +112,7 @@ final readonly class TeamNotifier
                 ->iconColor('success')
                 ->actions([$this->openProject($project)]),
             fn (UserRole $r): bool => $r->managesProjects() || $r->managesPayments(),
+            $this->isTest($project),
         );
     }
 
@@ -128,6 +132,7 @@ final readonly class TeamNotifier
             fn (UserRole $r, User $u): bool => ! $r->isReadOnly()
                 && ($r->approvesEngineering() || in_array($r, config('wms.gate_approvers.'.$stage->stage->value, []), true))
                 && $approve->mayApprove($stage, $u),
+            $this->isTest($stage->project),
         );
     }
 
@@ -141,15 +146,25 @@ final readonly class TeamNotifier
                 ->iconColor('danger')
                 ->actions([$this->openProject($stage->project)]),
             fn (UserRole $r): bool => $r->managesProjects() || $r->approvesEngineering(),
+            $this->isTest($stage->project),
         );
     }
 
-    /** @param  callable(UserRole, User): bool  $isFor */
-    private function send(Notification $notification, callable $isFor): void
+    /**
+     * @param  callable(UserRole, User): bool  $isFor
+     * @param  bool  $isTest  A test gift (Donations > Test donation). Marked as such for
+     *                        the team, and sent to the person running the test too,
+     *                        since watching it arrive is the point.
+     */
+    private function send(Notification $notification, callable $isFor, bool $isTest = false): void
     {
         try {
+            if ($isTest) {
+                $notification->title('TEST · '.$notification->getTitle());
+            }
+
             $recipients = User::query()
-                ->whereKeyNot(Auth::id() ?? 0)
+                ->when(! $isTest, fn ($q) => $q->whereKeyNot(Auth::id() ?? 0))
                 ->get()
                 ->filter(fn (User $u): bool => $u->role !== null && $isFor($u->role, $u));
 
@@ -162,6 +177,11 @@ final readonly class TeamNotifier
         } catch (Throwable $e) {
             report($e);
         }
+    }
+
+    private function isTest(?Project $project): bool
+    {
+        return TestGift::isTestDonation($project?->donation);
     }
 
     private function openProject(Project $project): Action

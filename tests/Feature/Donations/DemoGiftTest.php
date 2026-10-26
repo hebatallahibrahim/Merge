@@ -8,16 +8,19 @@ use App\Domain\Donation\Models\Donation;
 use App\Domain\Integration\Client\FakeVirtuousClient;
 use App\Domain\Integration\Contracts\VirtuousClient;
 use App\Domain\Integration\Models\VirtuousWebhookEvent;
+use App\Domain\Project\Actions\AssignCountry;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\WellType;
 use App\Domain\Sponsorship\Models\SponsorshipItem;
 use App\Enums\UserRole;
+use App\Filament\Resources\Donations\Pages\ListDonations;
 use App\Jobs\ProcessVirtuousGift;
 use App\Models\User;
 use Database\Seeders\ReferenceDataSeeder;
 use Database\Seeders\WellTypeStageSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
@@ -118,6 +121,65 @@ class DemoGiftTest extends TestCase
         $this->assertSame(1, Donation::count());
         $this->assertSame($reference, Donation::sole()->reference);
         $this->assertSame(1, Project::count());
+    }
+
+    public function test_the_test_donation_button_opens_projects_and_notifies_the_person_who_sent_it(): void
+    {
+        $this->withoutVite();
+        $colleague = User::factory()->create(['role' => UserRole::Operations]);
+        $this->actingAs($this->operations);
+
+        Livewire::test(ListDonations::class)
+            ->callAction('testDonation', data: [
+                'item' => SponsorshipItem::value('id'),
+                'quantity' => 2,
+                'donor' => 'Fatima Ali',
+                'dedication' => 'For our mother',
+            ])
+            ->assertHasNoActionErrors()
+            ->assertNotified('Test donation received');
+
+        $donation = Donation::sole();
+        $this->assertSame('DEMO - Fatima Ali', $donation->donor_name);
+        $this->assertSame(2, Project::where('donation_id', $donation->id)->count());
+
+        // The sender sees it arrive, and everyone can tell it is a test.
+        foreach ([$this->operations, $colleague] as $user) {
+            $this->assertStringStartsWith('TEST · New gift', $user->notifications()->sole()->data['title']);
+        }
+    }
+
+    public function test_steps_on_a_test_project_are_notified_to_the_person_taking_them(): void
+    {
+        $this->actingAs($this->operations);
+        $this->artisan('wms:demo-gift')->assertSuccessful();
+
+        app(AssignCountry::class)->handle(Project::sole(), Country::where('iso_code', 'PK')->firstOrFail());
+
+        $titles = $this->operations->notifications()->get()->pluck('data.title');
+
+        $this->assertTrue($titles->contains(fn (string $t) => str_starts_with($t, 'TEST · P-IH-WSH-') && str_ends_with($t, ': Country Assigned')));
+    }
+
+    public function test_only_project_managers_see_the_test_buttons_and_removal_clears_them(): void
+    {
+        $this->withoutVite();
+        $this->actingAs(User::factory()->create(['role' => UserRole::Viewer]));
+        Livewire::test(ListDonations::class)->assertActionHidden('testDonation');
+
+        $this->actingAs($this->operations);
+        Livewire::test(ListDonations::class)
+            ->assertActionVisible('testDonation')
+            ->assertActionHidden('removeTestDonations');
+
+        $this->artisan('wms:demo-gift')->assertSuccessful();
+
+        Livewire::test(ListDonations::class)
+            ->callAction('removeTestDonations')
+            ->assertNotified('Removed 1 test donation(s)');
+
+        $this->assertSame(0, Donation::count());
+        $this->assertSame(0, Project::count());
     }
 
     public function test_an_unknown_item_is_refused(): void

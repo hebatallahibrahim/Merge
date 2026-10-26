@@ -5,30 +5,24 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Domain\Donation\Models\Donation;
+use App\Domain\Donation\Support\TestGift;
 use App\Domain\Integration\Models\VirtuousWebhookEvent;
-use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Project;
 use App\Domain\Sponsorship\Models\SponsorshipItem;
 use Illuminate\Console\Command;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Sends the system a gift exactly as Virtuous would, for demonstrating
- * the flow from gift to closed well.
+ * the flow from gift to closed well. Donations > Test donation does the
+ * same from the screen.
  *
- * The gift goes through the real webhook: signed with the shared secret,
- * stored, then processed. It is handled on the spot rather than queued,
- * so it appears straight away even where no queue worker runs.
- *
- * A demo gift carries no Virtuous gift ID, so nothing about it is ever
- * pushed back to the CRM. Its donor name starts with DEMO, which is how
- * --cleanup finds it again.
+ * Unlike the button, this goes through the real webhook: signed with the
+ * shared secret, stored, then processed. It is handled on the spot rather
+ * than queued, so it appears straight away even where no worker runs.
  */
 class DemoGift extends Command
 {
-    public const DONOR_PREFIX = 'DEMO';
-
     protected $signature = 'wms:demo-gift
         {--item= : Name of the Form item the donor chose. Default: a well item covering Pakistan and other countries}
         {--quantity=1 : How many wells the gift pays for}
@@ -54,23 +48,13 @@ class DemoGift extends Command
             return self::FAILURE;
         }
 
-        $quantity = max(1, (int) $this->option('quantity'));
-        $amount = $this->option('amount') !== null
-            ? (float) $this->option('amount')
-            : (float) $item->donor_price * $quantity;
-
-        $payload = [
-            'eventId' => 'demo-'.now()->format('YmdHis').'-'.random_int(1000, 9999),
-            'eventType' => 'Gift.Created',
-            // No gift "id" on purpose: the CRM is never called for a demo.
-            'contactName' => self::DONOR_PREFIX.' - '.$this->option('donor'),
-            'amount' => $amount,
-            'currency' => 'USD',
-            'quantity' => $quantity,
-            'giftDate' => now()->toDateString(),
-            'notes' => $this->option('dedication'),
-            'designation' => ['name' => $item->external_name],
-        ];
+        $payload = TestGift::payload(
+            $item,
+            (int) $this->option('quantity'),
+            (string) $this->option('donor'),
+            $this->option('dedication'),
+            $this->option('amount') !== null ? (float) $this->option('amount') : null,
+        );
 
         $before = VirtuousWebhookEvent::max('id') ?? 0;
 
@@ -100,7 +84,7 @@ class DemoGift extends Command
             ['Form item', $item->external_name],
             ['Donation', $donation?->reference ?? '-'],
             ['Donor', $payload['contactName']],
-            ['Amount', '$'.number_format($amount, 2)],
+            ['Amount', '$'.number_format((float) $payload['amount'], 2)],
             ['Projects', $projects->pluck('project_id')->implode(', ') ?: 'none'],
             ['Country', $projects->first()?->country?->name ?? 'not yet: assign it from Projects > Actions'],
         ]);
@@ -111,41 +95,23 @@ class DemoGift extends Command
 
     private function cleanup(): int
     {
-        $donations = Donation::where('donor_name', 'like', self::DONOR_PREFIX.' - %')
-            ->whereNull('virtuous_gift_id')
-            ->get();
+        $removed = TestGift::removeAll();
 
-        DB::transaction(function () use ($donations) {
-            // Contracts, stages, documents, payments and history go with
-            // their project.
-            Project::whereIn('donation_id', $donations->modelKeys())->delete();
-            Donation::whereKey($donations->modelKeys())->delete();
-            VirtuousWebhookEvent::where('event_id', 'like', 'demo-%')->delete();
-        });
-
-        $this->info("Removed {$donations->count()} demo gift(s) and their projects.");
+        $this->info("Removed {$removed} demo gift(s) and their projects.");
 
         return self::SUCCESS;
     }
 
     private function item(): ?SponsorshipItem
     {
-        $active = SponsorshipItem::where('is_active', true)->where('creates_project', true);
-
         if ($name = $this->option('item')) {
-            return (clone $active)->where('external_name', $name)->first();
+            return SponsorshipItem::where('is_active', true)
+                ->where('creates_project', true)
+                ->where('external_name', $name)
+                ->first();
         }
 
-        // Several countries, so the country is chosen by hand, and one of
-        // them Pakistan, the only country with agreed rates so far.
-        $pakistan = Country::where('iso_code', 'PK')->value('id');
-
-        return (clone $active)
-            ->whereHas('countries', fn ($q) => $q->whereKey($pakistan))
-            ->has('countries', '>', 1)
-            ->orderBy('donor_price')
-            ->first()
-            ?? $active->first();
+        return TestGift::defaultItem();
     }
 
     private function sign(string $raw): ?string
