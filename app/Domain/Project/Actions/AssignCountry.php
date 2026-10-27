@@ -14,7 +14,8 @@ use App\Domain\WaitingList\Models\WaitingListEntry;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Decides where a project will be built.
+ * Decides where a project will be built: the country, and as much of
+ * the exact location as is known (province or city, village, GPS point).
  *
  * Three routes, all recorded so the choice can be explained later:
  * the donor named a country, a programme manager assigned one, or the
@@ -44,16 +45,22 @@ final readonly class AssignCountry
         ?Region $region = null,
         ?string $village = null,
         ?string $note = null,
+        ?float $latitude = null,
+        ?float $longitude = null,
     ): Project {
         return $this->transitioner->transition(
             project: $project,
             target: CountryAssigned::class,
             note: $note,
-            sideEffects: function (Project $project) use ($country, $method, $region, $village) {
+            sideEffects: function (Project $project) use ($country, $method, $region, $village, $latitude, $longitude) {
                 $project->forceFill([
                     'country_id' => $country->getKey(),
                     'region_id' => $region?->getKey(),
                     'village' => $village,
+                    // The GPS point is often only known once the partner has
+                    // surveyed the site, so an empty one keeps what is there.
+                    'latitude' => $latitude ?? $project->latitude,
+                    'longitude' => $longitude ?? $project->longitude,
                     'country_assignment_method' => $method,
                     'country_assigned_by' => Auth::id(),
                     'country_assigned_at' => now(),

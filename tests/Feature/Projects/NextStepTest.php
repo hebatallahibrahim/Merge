@@ -75,7 +75,7 @@ class NextStepTest extends TestCase
         $project = $this->project();
         $step = NextStep::for($project);
 
-        $this->assertSame('Choose the country', $step->title);
+        $this->assertSame('Choose the location', $step->title);
         $this->assertSame('assignCountry', $step->action);
         $this->assertSame(0, NextStep::milestone($project));
     }
@@ -133,7 +133,7 @@ class NextStepTest extends TestCase
 
         Livewire::test(ViewProject::class, ['record' => $project->getRouteKey()])
             ->assertSee('Gift received')
-            ->assertSee('Choose the country')
+            ->assertSee('Choose the location')
             ->assertActionVisible('assignCountry')
             ->callAction('assignCountry', data: [
                 'method' => 'assigned_by_manager',

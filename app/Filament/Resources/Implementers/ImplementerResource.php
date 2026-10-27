@@ -8,6 +8,7 @@ use App\Domain\Implementer\Models\Implementer;
 use App\Filament\Resources\Implementers\Pages\CreateImplementer;
 use App\Filament\Resources\Implementers\Pages\EditImplementer;
 use App\Filament\Resources\Implementers\Pages\ListImplementers;
+use App\Filament\Resources\Implementers\RelationManagers\AgreementsRelationManager;
 use App\Filament\Resources\Implementers\RelationManagers\PricesRelationManager;
 use App\Filament\Resources\Implementers\Schemas\ImplementerForm;
 use App\Filament\Resources\Implementers\Tables\ImplementersTable;
@@ -50,6 +51,7 @@ class ImplementerResource extends Resource
     public static function getRelations(): array
     {
         return [
+            AgreementsRelationManager::class,
             PricesRelationManager::class,
         ];
     }

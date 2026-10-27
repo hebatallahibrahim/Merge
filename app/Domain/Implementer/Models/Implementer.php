@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Implementer\Models;
 
+use App\Domain\Implementer\Support\PartnerCodes;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Region;
 use App\Domain\Project\Models\WellType;
@@ -43,6 +44,26 @@ class Implementer extends Model
     public function prices(): HasMany
     {
         return $this->hasMany(ImplementerPrice::class);
+    }
+
+    public function agreements(): HasMany
+    {
+        return $this->hasMany(ImplementerAgreement::class);
+    }
+
+    /**
+     * Gives the partner its code (PRT-PAK-001) if it has none yet.
+     *
+     * Not on create: the code carries the partner's country, and the
+     * countries are saved after the partner itself. Called once they are.
+     */
+    public function ensureCode(): void
+    {
+        if ($this->code !== null || ! $this->exists) {
+            return;
+        }
+
+        $this->forceFill(['code' => app(PartnerCodes::class)->nextPartnerCode((int) $this->getKey())])->save();
     }
 
     public function worksIn(Country $country): bool

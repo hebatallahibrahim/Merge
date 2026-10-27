@@ -153,7 +153,7 @@ class TeamNotificationsTest extends TestCase
 
         $this->assertSame(0, $this->operations->notifications()->count());
         $this->assertSame(1, $this->colleague->notifications()->count());
-        $this->assertStringEndsWith(': Country Assigned', $this->colleague->notifications()->sole()->data['title']);
+        $this->assertStringEndsWith(': Location Assigned', $this->colleague->notifications()->sole()->data['title']);
         $this->assertSame(0, $this->viewer->notifications()->count());
     }
 

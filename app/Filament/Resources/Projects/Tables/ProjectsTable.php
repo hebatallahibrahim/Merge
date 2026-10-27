@@ -39,6 +39,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Grid;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -246,8 +247,10 @@ class ProjectsTable
     {
         return [
             Action::make('assignCountry')
-                ->label('Assign country')
+                ->label('Choose location')
                 ->icon('heroicon-o-map-pin')
+                ->modalHeading('Choose location')
+                ->modalDescription('Where the well will be built. Only the country is needed now; the rest can be filled in later from Edit.')
                 ->visible(fn (?Project $r): bool => $r !== null && (auth()->user()?->can('manageLifecycle', $r) ?? false) && $r->status instanceof DonationReceived)
                 ->schema([
                     Select::make('method')
@@ -260,19 +263,40 @@ class ProjectsTable
                         ->default(AssignCountry::BY_MANAGER)
                         ->required()
                         ->helperText('Recorded so the choice can be explained later.'),
-                    Select::make('country_id')
-                        ->label('Country')
-                        ->options(fn (): array => Country::where('is_active', true)
-                            ->orderBy('name')->pluck('name', 'id')->all())
-                        ->searchable()->required()->live(),
-                    Select::make('region_id')
-                        ->label('Region')
-                        ->options(fn (callable $get): array => $get('country_id')
-                            ? Region::where('country_id', $get('country_id'))
-                                ->orderBy('name')->pluck('name', 'id')->all()
-                            : [])
-                        ->placeholder('Whole country'),
-                    TextInput::make('village')->maxLength(255),
+                    Grid::make(2)->schema([
+                        Select::make('country_id')
+                            ->label('Country')
+                            ->options(fn (): array => Country::where('is_active', true)
+                                ->orderBy('name')->pluck('name', 'id')->all())
+                            ->searchable()->required()->live()
+                            ->afterStateUpdated(fn (callable $set) => $set('region_id', null)),
+                        // Provinces and cities are not all on file, so a new
+                        // one can be added from here instead of leaving it out.
+                        Select::make('region_id')
+                            ->label('Province / city')
+                            ->options(fn (callable $get): array => $get('country_id')
+                                ? Region::where('country_id', $get('country_id'))
+                                    ->orderBy('name')->pluck('name', 'id')->all()
+                                : [])
+                            ->searchable()
+                            ->placeholder('Whole country')
+                            ->disabled(fn (callable $get): bool => blank($get('country_id')))
+                            ->createOptionForm([TextInput::make('name')->label('Province or city')->required()->maxLength(255)])
+                            ->createOptionUsing(fn (array $data, callable $get): int => Region::firstOrCreate([
+                                'country_id' => $get('country_id'),
+                                'name' => trim($data['name']),
+                            ])->getKey()),
+                        TextInput::make('village')
+                            ->label('Village / site')
+                            ->maxLength(255)
+                            ->columnSpanFull(),
+                        TextInput::make('latitude')
+                            ->numeric()->minValue(-90)->maxValue(90)
+                            ->placeholder('e.g. 25.3960'),
+                        TextInput::make('longitude')
+                            ->numeric()->minValue(-180)->maxValue(180)
+                            ->placeholder('e.g. 68.3578'),
+                    ]),
                     Textarea::make('note')->rows(2),
                 ])
                 ->action(function (Project $record, array $data): void {
@@ -283,6 +307,8 @@ class ProjectsTable
                         region: isset($data['region_id']) ? Region::find($data['region_id']) : null,
                         village: $data['village'] ?? null,
                         note: $data['note'] ?? null,
+                        latitude: filled($data['latitude'] ?? null) ? (float) $data['latitude'] : null,
+                        longitude: filled($data['longitude'] ?? null) ? (float) $data['longitude'] : null,
                     ));
 
                     if (! $done) {
@@ -290,7 +316,7 @@ class ProjectsTable
                     }
 
                     Notification::make()->success()
-                        ->title('Country assigned')
+                        ->title('Location saved')
                         ->send();
                 }),
 

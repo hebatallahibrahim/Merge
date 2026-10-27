@@ -20,6 +20,7 @@ class ImplementersTable
     {
         return $table
             ->columns([
+                TextColumn::make('code')->searchable()->sortable()->weight('bold')->placeholder('—'),
                 TextColumn::make('name')->searchable()->sortable()->wrap(),
 
                 // Partners work across borders, so this is a list.

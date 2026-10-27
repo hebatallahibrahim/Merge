@@ -53,7 +53,7 @@ class ProjectForm
                         ->label('Stage')
                         ->options([
                             'donation_received' => 'Donation Received',
-                            'country_assigned' => 'Country Assigned',
+                            'country_assigned' => 'Location Assigned',
                             'implementer_assigned' => 'Partner Assigned',
                             'contracted' => 'Contracted',
                             'drilling' => 'Drilling',
@@ -96,14 +96,14 @@ class ProjectForm
                         ->live(),
 
                     Select::make('region_id')
-                        ->label('Region')
+                        ->label('Province / city')
                         ->options(fn (callable $get): array => $get('country_id')
                             ? Region::where('country_id', $get('country_id'))
                                 ->orderBy('name')->pluck('name', 'id')->all()
                             : [])
                         ->placeholder('Whole country'),
 
-                    TextInput::make('village')->maxLength(255),
+                    TextInput::make('village')->label('Village / site')->maxLength(255),
 
                     Select::make('implementer_id')
                         ->label('Partner')

@@ -144,6 +144,29 @@ class ProjectEngineeringStage extends Model
     }
 
     /**
+     * Everything the stage asks for and how much is in, for showing on
+     * the Engineering tab under the stage itself.
+     *
+     * @return array<int, array{name: string, type: string, required: bool, have: int, need: int}>
+     */
+    public function checklist(): array
+    {
+        $counts = $this->countableSubmissions();
+
+        return $this->applicableDefinitions()
+            ->map(fn (StageDeliverableDefinition $d): array => [
+                'name' => $d->name,
+                'type' => $d->typeLabel(),
+                // An optional stage owes nothing, whatever the item says.
+                'required' => $d->is_required && ! $this->isOptional(),
+                'have' => $counts[$d->getKey()] ?? 0,
+                'need' => $d->minimum_count,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
      * Held for the life of this instance: the Engineering tab asks for
      * them several times per row, and they do not change mid-request.
      *
@@ -151,11 +174,38 @@ class ProjectEngineeringStage extends Model
      */
     public function applicableDefinitions(): Collection
     {
-        return $this->definitionsCache ??= StageDeliverableDefinition::where('stage', $this->stage->value)
-            ->where(fn ($q) => $q->whereNull('well_type_id')
-                ->orWhere('well_type_id', $this->project?->well_type_id))
+        return $this->definitionsCache ??= $this->templateDefinitions()
+            ?? StageDeliverableDefinition::where('stage', $this->stage->value)
+                ->whereNull('engineering_template_stage_id')
+                ->where(fn ($q) => $q->whereNull('well_type_id')
+                    ->orWhere('well_type_id', $this->project?->well_type_id))
+                ->orderBy('id')
+                ->get();
+    }
+
+    /**
+     * This stage's template's own list. Where it has one, it replaces the
+     * general list: a small well's template can ask for one photograph
+     * where the general list asks for six. Read from the stage, not the
+     * project, so a stage already under way keeps the list it started
+     * with if the project later switches template.
+     *
+     * @return Collection<int, StageDeliverableDefinition>|null
+     */
+    private function templateDefinitions(): ?Collection
+    {
+        $templateId = $this->engineering_template_id;
+
+        if ($templateId === null) {
+            return null;
+        }
+
+        $own = StageDeliverableDefinition::where('stage', $this->stage->value)
+            ->whereHas('templateStage', fn ($q) => $q->where('engineering_template_id', $templateId))
             ->orderBy('id')
             ->get();
+
+        return $own->isEmpty() ? null : $own;
     }
 
     public function refresh()

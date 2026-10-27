@@ -103,10 +103,10 @@ final readonly class NextStep
 
         return match (true) {
             $status instanceof DonationReceived => new self(
-                'Choose the country',
-                'The gift is in. Decide where this well will be built.',
+                'Choose the location',
+                'The gift is in. Decide where this well will be built: country, province or city, village, and the GPS point if known.',
                 action: 'assignCountry',
-                actionLabel: 'Assign country',
+                actionLabel: 'Choose location',
             ),
 
             $status instanceof CountryAssigned, $status instanceof ImplementerAssigned => new self(

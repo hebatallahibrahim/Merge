@@ -8,6 +8,7 @@ use App\Domain\Donation\Models\Donation;
 use App\Domain\Donation\Support\TestGift;
 use App\Domain\Engineering\Actions\ApproveEngineeringStage;
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
+use App\Domain\Implementer\Models\ImplementerAgreement;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\States\Cancelled;
 use App\Domain\Project\States\Closed;
@@ -15,6 +16,7 @@ use App\Domain\Project\States\ImplementerAssigned;
 use App\Domain\Project\States\ProjectState;
 use App\Enums\UserRole;
 use App\Filament\Resources\Donations\DonationResource;
+use App\Filament\Resources\Implementers\ImplementerResource;
 use App\Filament\Resources\Projects\ProjectResource;
 use App\Models\User;
 use Filament\Actions\Action;
@@ -148,6 +150,25 @@ final readonly class TeamNotifier
                 ->actions([$this->openProject($stage->project)]),
             fn (UserRole $r): bool => $r->managesProjects() || $r->approvesEngineering(),
             $this->isTest($stage->project),
+        );
+    }
+
+    /** Two months before an agreement ends: it needs renewing in time. */
+    public function agreementNeedsRenewal(ImplementerAgreement $agreement): void
+    {
+        $partner = $agreement->implementer;
+        $days = (int) today()->diffInDays($agreement->valid_to);
+
+        $this->send(
+            Notification::make()
+                ->title("Agreement {$agreement->code} needs renewing")
+                ->body("{$partner->name}'s agreement".($agreement->title ? " ({$agreement->title})" : '')
+                    ." ends on {$agreement->valid_to->format('d M Y')}, in {$days} days. "
+                    .'Its rates stop applying to new contracts after that.')
+                ->icon('heroicon-o-document-text')
+                ->iconColor('warning')
+                ->actions([$this->open(ImplementerResource::getUrl('edit', ['record' => $partner]), 'Open partner')]),
+            fn (UserRole $r): bool => $r->managesRates() || $r->managesProjects(),
         );
     }
 

@@ -109,4 +109,14 @@ final class InvalidProjectTransition extends DomainException
     {
         return new self("{$stage} is still missing: ".implode('; ', $missing).'. Add them with "Add deliverable".');
     }
+
+    public static function answerRequired(): self
+    {
+        return new self('Write the answer before saving.');
+    }
+
+    public static function projectFinished(): self
+    {
+        return new self('This project is closed or cancelled, so its stages can no longer change.');
+    }
 }

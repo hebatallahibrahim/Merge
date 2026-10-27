@@ -87,6 +87,7 @@ class ReferenceDataSeeder extends Seeder
             $implementer->countries()->syncWithoutDetaching(
                 Country::whereIn('iso_code', $isoCodes)->pluck('id')
             );
+            $implementer->ensureCode();
         }
 
         $this->seedPakistanRates($pakistan);

@@ -30,6 +30,7 @@ final readonly class SubmitStageDeliverable
         'video' => 'video',
         'test_result' => 'test_result',
         'form' => 'other',
+        'link' => 'other',
     ];
 
     public function __construct(private TeamNotifier $notifier) {}
@@ -45,9 +46,14 @@ final readonly class SubmitStageDeliverable
         array $links = [],
         array $uploads = [],
         ?string $note = null,
+        ?string $text = null,
     ): int {
         if ($definition->stage !== $stage->stage) {
             throw InvalidProjectTransition::deliverableWrongStage();
+        }
+
+        if ($definition->isText()) {
+            return $this->answer($stage, $definition, trim((string) $text));
         }
 
         $links = array_values(array_unique(array_filter(
@@ -126,6 +132,42 @@ final readonly class SubmitStageDeliverable
         }
 
         return count($items);
+    }
+
+    /**
+     * An item answered in words (a short report, a reading, a name).
+     * Kept on the stage only: there is no file or link to file under
+     * Documents.
+     */
+    private function answer(ProjectEngineeringStage $stage, StageDeliverableDefinition $definition, string $text): int
+    {
+        if ($text === '') {
+            throw InvalidProjectTransition::answerRequired();
+        }
+
+        $wasOwing = $stage->missingDeliverables() !== [];
+
+        DB::transaction(function () use ($stage, $definition, $text) {
+            StageDeliverableSubmission::create([
+                'project_engineering_stage_id' => $stage->getKey(),
+                'definition_id' => $definition->getKey(),
+                'metadata' => ['source' => 'text', 'text' => $text],
+                'submitted_by' => Auth::id(),
+            ]);
+
+            if ($stage->status === ProjectEngineeringStage::PENDING) {
+                $stage->forceFill([
+                    'status' => ProjectEngineeringStage::IN_PROGRESS,
+                    'started_at' => now(),
+                ])->save();
+            }
+        });
+
+        if ($stage->is_approval_gate && $wasOwing && $stage->missingDeliverables() === []) {
+            $this->notifier->readyForApproval($stage);
+        }
+
+        return 1;
     }
 
     /**

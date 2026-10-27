@@ -160,7 +160,7 @@ class DemoGiftTest extends TestCase
 
         $titles = $this->operations->notifications()->get()->pluck('data.title');
 
-        $this->assertTrue($titles->contains(fn (string $t) => str_starts_with($t, 'TEST · P-IH-WSH-') && str_ends_with($t, ': Country Assigned')));
+        $this->assertTrue($titles->contains(fn (string $t) => str_starts_with($t, 'TEST · P-IH-WSH-') && str_ends_with($t, ': Location Assigned')));
     }
 
     public function test_only_project_managers_see_the_test_buttons_and_removal_clears_them(): void

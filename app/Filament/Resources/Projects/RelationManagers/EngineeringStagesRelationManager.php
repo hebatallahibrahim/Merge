@@ -6,14 +6,20 @@ namespace App\Filament\Resources\Projects\RelationManagers;
 
 use App\Domain\Document\Models\ProjectDocument;
 use App\Domain\Engineering\Actions\ApproveEngineeringStage;
+use App\Domain\Engineering\Actions\ChooseEngineeringStages;
 use App\Domain\Engineering\Actions\SubmitStageDeliverable;
 use App\Domain\Engineering\Models\EngineeringStage;
+use App\Domain\Engineering\Models\EngineeringTemplate;
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Engineering\Models\StageDeliverableDefinition;
+use App\Domain\Project\Models\Project;
+use App\Domain\Project\States\Cancelled;
+use App\Domain\Project\States\Closed;
 use App\Filament\Support\DomainStep;
 use App\Filament\Support\EvidenceUploads;
 use App\Notifications\TeamNotifier;
 use Filament\Actions\Action;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Radio;
@@ -24,13 +30,15 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\HtmlString;
 
 /**
  * The engineering checklist for one project.
  *
- * All sixteen stages exist for every project. Ones that do not apply are
- * marked as such rather than removed, so the decision stays on the
- * record instead of the stage quietly disappearing.
+ * All sixteen stages exist for every project. Which apply comes from the
+ * well's template ("Choose stages"); ones that do not are marked as such
+ * rather than removed, so the decision stays on the record instead of
+ * the stage quietly disappearing.
  */
 class EngineeringStagesRelationManager extends RelationManager
 {
@@ -82,16 +90,144 @@ class EngineeringStagesRelationManager extends RelationManager
         return self::canWork() && app(ApproveEngineeringStage::class)->mayApprove($stage, auth()->user());
     }
 
+    /**
+     * Choosing the stages can take a gate out of a project, which is the
+     * same as waiving it, so it is for those who sign engineering off.
+     */
+    private static function canChooseStages(Project $project): bool
+    {
+        return (auth()->user()?->role?->approvesEngineering() ?? false)
+            && ! $project->status instanceof Closed
+            && ! $project->status instanceof Cancelled;
+    }
+
+    private static function definition(mixed $id): ?StageDeliverableDefinition
+    {
+        return filled($id) ? StageDeliverableDefinition::find($id) : null;
+    }
+
+    /** Photos, documents and the like: a link or an uploaded file. */
+    private static function takesFiles(mixed $definitionId): bool
+    {
+        $definition = self::definition($definitionId);
+
+        return $definition === null || (! $definition->isText() && ! $definition->isLink());
+    }
+
+    private static function wantsLinks(callable $get): bool
+    {
+        return (self::definition($get('definition_id'))?->isLink() ?? false)
+            || (self::takesFiles($get('definition_id')) && $get('source') === ProjectDocument::SOURCE_LINK);
+    }
+
+    /**
+     * Picks a template for this well and ticks stages on or off where it
+     * differs. Stages with work on them are greyed out: they keep what
+     * they have (ChooseEngineeringStages).
+     */
+    private function chooseStagesAction(): Action
+    {
+        $project = fn (): Project => $this->getOwnerRecord();
+
+        $locked = fn (): array => $project()->engineeringStages()->withCount('submissions')->get()
+            ->filter(fn (ProjectEngineeringStage $s): bool => ChooseEngineeringStages::hasWork($s))
+            ->mapWithKeys(fn (ProjectEngineeringStage $s): array => [$s->stage->value => $s->status !== ProjectEngineeringStage::NOT_APPLICABLE])
+            ->all();
+
+        return Action::make('chooseStages')
+            ->label('Choose stages')
+            ->icon('heroicon-o-adjustments-horizontal')
+            ->modalWidth('3xl')
+            ->modalDescription('Pick the template for this well, then tick or untick stages where this well differs. Greyed-out stages have work on them and stay as they are.')
+            ->visible(fn (): bool => self::canChooseStages($project()))
+            ->fillForm(fn (): array => [
+                'template_id' => $project()->engineering_template_id,
+                'stages' => $project()->engineeringStages
+                    ->where('requirement', '!=', 'not_applicable')
+                    ->map(fn (ProjectEngineeringStage $s): string => $s->stage->value)
+                    ->values()->all(),
+            ])
+            ->schema([
+                Select::make('template_id')
+                    ->label('Template')
+                    ->options(fn (): array => EngineeringTemplate::where('is_active', true)->with('stages')->orderBy('name')->get()
+                        ->mapWithKeys(fn (EngineeringTemplate $t): array => [$t->getKey() => "{$t->name} · {$t->summary()}"])
+                        ->all())
+                    ->placeholder('No template (choose by hand)')
+                    ->live()
+                    ->afterStateUpdated(function (mixed $state, callable $set) use ($locked) {
+                        $template = filled($state) ? EngineeringTemplate::with('stages')->find($state) : null;
+
+                        if ($template === null) {
+                            return;
+                        }
+
+                        // Stages with work on them keep their tick whatever the template says.
+                        $keep = $locked();
+                        $stages = array_diff(ChooseEngineeringStages::stagesIn($template), array_keys($keep));
+
+                        $set('stages', array_values([...$stages, ...array_keys(array_filter($keep))]));
+                    })
+                    ->helperText('Templates are set up under Reference data > Stage templates.'),
+
+                CheckboxList::make('stages')
+                    ->label('Stages this well goes through')
+                    ->options(collect(EngineeringStage::cases())
+                        ->mapWithKeys(fn (EngineeringStage $s): array => [$s->value => "{$s->sequence()}. {$s->label()}"])
+                        ->all())
+                    ->descriptions(collect(EngineeringStage::cases())
+                        ->filter(fn (EngineeringStage $s): bool => $s->isApprovalGate() || $s->isRecordedOutcome())
+                        ->mapWithKeys(fn (EngineeringStage $s): array => [$s->value => $s->isApprovalGate() ? 'Approval gate' : 'Recorded before closing'])
+                        ->all())
+                    ->disableOptionWhen(fn (string $value): bool => array_key_exists($value, $locked()))
+                    ->columns(2)
+                    ->bulkToggleable(),
+            ])
+            ->action(function (array $data) use ($project): void {
+                $kept = [];
+
+                $done = DomainStep::attempt(function () use ($project, $data, &$kept) {
+                    $kept = app(ChooseEngineeringStages::class)->handle(
+                        $project(),
+                        filled($data['template_id'] ?? null) ? EngineeringTemplate::find($data['template_id']) : null,
+                        array_values((array) ($data['stages'] ?? [])),
+                    );
+                });
+
+                if (! $done) {
+                    return;
+                }
+
+                $this->dispatch('project-updated');
+
+                Notification::make()->success()
+                    ->title('Stages updated')
+                    ->body($kept === [] ? null : 'Left as they were, because work has started: '.implode('; ', $kept).'.')
+                    ->send();
+            });
+    }
+
     public function table(Table $table): Table
     {
         return $table
             ->modifyQueryUsing(fn ($query) => $query->with('project'))
+            ->headerActions([$this->chooseStagesAction()])
+            ->description(fn (): ?string => ($template = $this->getOwnerRecord()->engineeringTemplate)
+                ? "Template: {$template->name}"
+                : null)
             ->columns([
                 TextColumn::make('sequence')->label('#')->sortable(),
 
+                // What the stage asks for is listed under it, so nobody has to
+                // open anything to see what is still owed.
                 TextColumn::make('stage')
                     ->label('Stage')
                     ->formatStateUsing(fn (?EngineeringStage $state): string => $state?->label() ?? '—')
+                    ->weight('medium')
+                    ->description(fn (ProjectEngineeringStage $record): ?HtmlString => $record->status !== ProjectEngineeringStage::NOT_APPLICABLE
+                        && ($items = $record->checklist()) !== []
+                            ? new HtmlString(view('filament.projects.stage-checklist', ['items' => $items])->render())
+                            : null)
                     ->wrap(),
 
                 TextColumn::make('requirement')
@@ -135,10 +271,7 @@ class EngineeringStagesRelationManager extends RelationManager
                     ->state(fn (ProjectEngineeringStage $record): ?string => $record->deliverableProgress())
                     ->placeholder('—')
                     ->badge()
-                    ->color(fn (ProjectEngineeringStage $record): string => $record->deliverablesComplete() ? 'success' : 'warning')
-                    ->tooltip(fn (ProjectEngineeringStage $record): ?string => ($missing = $record->missingDeliverables()) !== []
-                        ? 'Still needed: '.implode('; ', $missing)
-                        : null),
+                    ->color(fn (ProjectEngineeringStage $record): string => $record->deliverablesComplete() ? 'success' : 'warning'),
 
                 TextColumn::make('approvedBy.name')->label('Approved by')->placeholder('—'),
                 TextColumn::make('approved_at')->label('On')->date('d M Y')->placeholder('—'),
@@ -171,12 +304,17 @@ class EngineeringStagesRelationManager extends RelationManager
                         ->icon('heroicon-o-paper-clip')
                         ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled()
                             && $r->applicableDefinitions()->isNotEmpty())
+                        // The form follows what the item is: a text item is
+                        // written in, a link item takes links only, and the
+                        // rest take links or files.
                         ->schema(fn (ProjectEngineeringStage $record): array => [
                             Select::make('definition_id')
                                 ->label('What is this?')
                                 ->options($record->applicableDefinitions()
-                                    ->mapWithKeys(fn ($d) => [$d->id => $d->name.($d->is_required ? " (needs {$d->minimum_count})" : ' (optional)')])
+                                    ->mapWithKeys(fn (StageDeliverableDefinition $d) => [$d->id => "{$d->name} · {$d->typeLabel()}"
+                                        .($d->is_required ? " (needs {$d->minimum_count})" : ' (optional)')])
                                     ->all())
+                                ->live()
                                 ->required(),
                             Radio::make('source')
                                 ->label('How is it stored?')
@@ -186,12 +324,13 @@ class EngineeringStagesRelationManager extends RelationManager
                                 ])
                                 ->default(ProjectDocument::SOURCE_LINK)
                                 ->live()
-                                ->required(),
+                                ->visible(fn (callable $get): bool => self::takesFiles($get('definition_id')))
+                                ->required(fn (callable $get): bool => self::takesFiles($get('definition_id'))),
                             Textarea::make('links')
                                 ->label('Links, one per line')
                                 ->rows(4)
-                                ->visible(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_LINK)
-                                ->required(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_LINK),
+                                ->visible(fn (callable $get): bool => self::wantsLinks($get))
+                                ->required(fn (callable $get): bool => self::wantsLinks($get)),
                             FileUpload::make('uploads')
                                 ->label('Files')
                                 ->multiple()
@@ -199,22 +338,30 @@ class EngineeringStagesRelationManager extends RelationManager
                                 ->directory('project-documents')
                                 ->acceptedFileTypes(EvidenceUploads::ACCEPTED_TYPES)
                                 ->maxSize(EvidenceUploads::MAX_KILOBYTES)
-                                ->visible(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_UPLOAD)
-                                ->required(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_UPLOAD),
+                                ->visible(fn (callable $get): bool => self::takesFiles($get('definition_id')) && $get('source') === ProjectDocument::SOURCE_UPLOAD)
+                                ->required(fn (callable $get): bool => self::takesFiles($get('definition_id')) && $get('source') === ProjectDocument::SOURCE_UPLOAD),
+                            Textarea::make('text')
+                                ->label('Answer')
+                                ->rows(4)
+                                ->visible(fn (callable $get): bool => self::definition($get('definition_id'))?->isText() ?? false)
+                                ->required(fn (callable $get): bool => self::definition($get('definition_id'))?->isText() ?? false),
                             Textarea::make('note')->rows(2),
                         ])
                         ->action(function (ProjectEngineeringStage $record, array $data): void {
                             $added = 0;
+                            $definition = StageDeliverableDefinition::findOrFail($data['definition_id']);
+                            $source = $definition->isLink() ? ProjectDocument::SOURCE_LINK : ($data['source'] ?? null);
 
-                            $done = DomainStep::attempt(function () use ($record, $data, &$added) {
+                            $done = DomainStep::attempt(function () use ($record, $data, $definition, $source, &$added) {
                                 $added = app(SubmitStageDeliverable::class)->handle(
                                     stage: $record,
-                                    definition: StageDeliverableDefinition::findOrFail($data['definition_id']),
-                                    links: ($data['source'] ?? null) === ProjectDocument::SOURCE_LINK
+                                    definition: $definition,
+                                    links: $source === ProjectDocument::SOURCE_LINK
                                         ? preg_split('/\R/', (string) ($data['links'] ?? '')) : [],
-                                    uploads: ($data['source'] ?? null) === ProjectDocument::SOURCE_UPLOAD
+                                    uploads: $source === ProjectDocument::SOURCE_UPLOAD
                                         ? array_values((array) ($data['uploads'] ?? [])) : [],
                                     note: $data['note'] ?? null,
+                                    text: $data['text'] ?? null,
                                 );
                             });
 
@@ -224,7 +371,7 @@ class EngineeringStagesRelationManager extends RelationManager
 
                             Notification::make()->success()
                                 ->title($added === 1 ? '1 item added' : "{$added} items added")
-                                ->body('Also filed under Documents.')
+                                ->body($definition->isText() ? null : 'Also filed under Documents.')
                                 ->send();
                         }),
 

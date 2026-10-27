@@ -263,7 +263,7 @@ class EdgeCaseTest extends TestCase
         // a button that does nothing when clicked.
         Livewire::test(ViewProject::class, ['record' => $this->project()->getRouteKey()])
             ->assertOk()
-            ->assertSee('Choose the country')
+            ->assertSee('Choose the location')
             ->assertDontSeeHtml("mountAction('assignCountry')");
     }
 
@@ -920,7 +920,7 @@ class EdgeCaseTest extends TestCase
         foreach ([$this->operations, $this->admin] as $user) {
             $title = $user->notifications()->sole()->data['title'];
             $this->assertStringStartsWith('TEST · P-IH-WSH-', $title);
-            $this->assertStringEndsWith(': Country Assigned', $title);
+            $this->assertStringEndsWith(': Location Assigned', $title);
         }
     }
 

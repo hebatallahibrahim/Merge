@@ -413,9 +413,11 @@ final class ImportHistoricalProjects
         }
 
         foreach (ProjectState::all() as $name => $class) {
-            $label = mb_strtolower((new $class(new Project))->label());
+            $state = new $class(new Project);
 
-            if ($wanted === mb_strtolower((string) $name) || $wanted === $label) {
+            // The CRM wording too: sheets made before a stage was renamed
+            // ("Country Assigned", now "Location Assigned") still use it.
+            if (in_array($wanted, [mb_strtolower((string) $name), mb_strtolower($state->label()), mb_strtolower($state->crmLabel())], true)) {
                 return (string) $name;
             }
         }

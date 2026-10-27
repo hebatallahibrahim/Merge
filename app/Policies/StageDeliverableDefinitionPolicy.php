@@ -31,14 +31,20 @@ class StageDeliverableDefinitionPolicy
         return $user->role->managesProjects();
     }
 
+    /**
+     * An item belonging to a template is that template's evidence rule,
+     * so it follows the template's rule: Engineering only.
+     */
     public function update(User $user, StageDeliverableDefinition $definition): bool
     {
-        return $user->role->managesProjects();
+        return $definition->isTemplateItem()
+            ? $user->role->approvesEngineering()
+            : $user->role->managesProjects();
     }
 
     public function delete(User $user, StageDeliverableDefinition $definition): bool
     {
-        return $user->role->managesProjects();
+        return $this->update($user, $definition);
     }
 
     public function deleteAny(User $user): bool

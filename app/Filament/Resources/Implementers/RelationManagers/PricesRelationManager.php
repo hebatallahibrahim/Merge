@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Implementers\RelationManagers;
 
+use App\Domain\Implementer\Models\ImplementerAgreement;
 use App\Domain\Project\Models\Region;
 use App\Domain\Project\Models\WellType;
 use Carbon\Carbon;
@@ -19,10 +20,11 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
 /**
- * Agreed rates, one row per signed arrangement.
+ * Agreed rates, each under one of the partner's agreements.
  *
  * Dates rather than a year, because agreements follow contract terms —
- * the Pakistan MoU runs 6 Jan to 31 Dec 2026. Storing the term means
+ * the Pakistan MoU runs 6 Jan to 31 Dec 2026. The rate takes the
+ * agreement's term, and a project copies its price when contracted, so
  * renegotiating never changes what an existing project already cost.
  */
 class PricesRelationManager extends RelationManager
@@ -67,13 +69,23 @@ class PricesRelationManager extends RelationManager
             TextInput::make('price')->numeric()->prefix('$')->required(),
             TextInput::make('currency')->default('USD')->maxLength(3)->required(),
 
-            DatePicker::make('valid_from')->required(),
-            DatePicker::make('valid_to')->required()->after('valid_from'),
-
-            TextInput::make('agreement_reference')
+            // The rate runs for the agreement's term, so the dates come from
+            // there and are not typed twice.
+            Select::make('agreement_id')
                 ->label('Agreement')
-                ->placeholder('e.g. MoU HIN-PAK Water Access 2026')
-                ->maxLength(255)
+                ->options(fn (): array => $this->getOwnerRecord()->agreements()
+                    ->orderByDesc('valid_to')->get()
+                    ->mapWithKeys(fn (ImplementerAgreement $a): array => [
+                        $a->getKey() => "{$a->displayName()} ({$a->valid_from->format('d M Y')} – {$a->valid_to->format('d M Y')})",
+                    ])->all())
+                ->required()
+                ->createOptionForm([
+                    TextInput::make('title')->label('Agreement')->placeholder('e.g. MoU HIN-PAK Water Access 2026')->maxLength(255),
+                    DatePicker::make('valid_from')->label('Starts')->required(),
+                    DatePicker::make('valid_to')->label('Ends')->required()->after('valid_from'),
+                ])
+                ->createOptionUsing(fn (array $data): int => $this->getOwnerRecord()->agreements()->create($data)->getKey())
+                ->helperText('The rate runs from the agreement\'s start to its end.')
                 ->columnSpanFull(),
         ]);
     }
@@ -98,7 +110,8 @@ class PricesRelationManager extends RelationManager
                     // flag them where they are managed.
                     ->color(fn ($state): string => $state && Carbon::parse($state)->isPast() ? 'danger' : 'gray'),
 
-                TextColumn::make('agreement_reference')->label('Agreement')->placeholder('—')->toggleable(),
+                TextColumn::make('agreement.code')->label('Agreement')->placeholder('—')
+                    ->tooltip(fn ($record): ?string => $record->agreement?->title),
             ])
             // Rates fix what every new contract costs, so only rate managers
             // change them. The policy says the same; this keeps the buttons

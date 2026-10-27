@@ -367,6 +367,7 @@ final class ImportCrsWellProjects
 
         $implementer ??= Implementer::create(['name' => $name, 'is_active' => true]);
         $implementer->countries()->syncWithoutDetaching([$country->getKey() => ['is_active' => true]]);
+        $implementer->ensureCode();
 
         return $created;
     }

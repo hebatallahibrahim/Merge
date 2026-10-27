@@ -8,6 +8,7 @@ use App\Domain\Contract\Models\Contract;
 use App\Domain\Document\Models\ProjectDocument;
 use App\Domain\Donation\Models\Donation;
 use App\Domain\Engineering\Models\EngineeringStage;
+use App\Domain\Engineering\Models\EngineeringTemplate;
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Engineering\Models\TechnicalChange;
 use App\Domain\Implementer\Models\Implementer;
@@ -66,6 +67,12 @@ class Project extends Model
     public function country(): BelongsTo
     {
         return $this->belongsTo(Country::class);
+    }
+
+    /** The template its engineering stages were set from, if any. */
+    public function engineeringTemplate(): BelongsTo
+    {
+        return $this->belongsTo(EngineeringTemplate::class);
     }
 
     public function region(): BelongsTo
