@@ -7,11 +7,13 @@ namespace App\Filament\Resources\Projects\RelationManagers;
 use App\Domain\Document\Models\ProjectDocument;
 use App\Domain\Engineering\Actions\ApproveEngineeringStage;
 use App\Domain\Engineering\Actions\ChooseEngineeringStages;
+use App\Domain\Engineering\Actions\SetStageRequirements;
 use App\Domain\Engineering\Actions\SubmitStageDeliverable;
 use App\Domain\Engineering\Models\EngineeringStage;
 use App\Domain\Engineering\Models\EngineeringTemplate;
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Engineering\Models\StageDeliverableDefinition;
+use App\Domain\Engineering\Models\WellTypeStage;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\States\Cancelled;
 use App\Domain\Project\States\Closed;
@@ -25,8 +27,11 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Fieldset;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -197,6 +202,10 @@ class EngineeringStagesRelationManager extends RelationManager
                         ->filter()
                         ->all())
                     ->disableOptionWhen(fn (string $value): bool => array_key_exists($value, $locked()))
+                    // Greyed-out stages stay ticked, and Filament would reject
+                    // a ticked disabled box. ChooseEngineeringStages leaves
+                    // those stages alone whatever comes back for them.
+                    ->in(array_map(fn (EngineeringStage $s): string => $s->value, EngineeringStage::cases()))
                     ->columns(2)
                     ->bulkToggleable()
                     ->live()
@@ -270,15 +279,18 @@ class EngineeringStagesRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('sequence')->label('#')->sortable(),
 
-                // What the stage asks for is listed under it, so nobody has to
-                // open anything to see what is still owed.
+                // A short summary under the stage; hovering it shows each item,
+                // its kind, and how much is in.
                 TextColumn::make('stage')
                     ->label('Stage')
                     ->formatStateUsing(fn (?EngineeringStage $state): string => $state?->label() ?? '—')
                     ->weight('medium')
                     ->description(fn (ProjectEngineeringStage $record): ?HtmlString => $record->status !== ProjectEngineeringStage::NOT_APPLICABLE
                         && ($items = $record->checklist()) !== []
-                            ? new HtmlString(view('filament.projects.stage-checklist', ['items' => $items])->render())
+                            ? new HtmlString(view('filament.projects.stage-checklist', [
+                                'items' => $items,
+                                'title' => "{$record->sequence}. {$record->stage->label()}",
+                            ])->render())
                             : null)
                     ->wrap(),
 
@@ -425,6 +437,56 @@ class EngineeringStagesRelationManager extends RelationManager
                                 ->title($added === 1 ? '1 item added' : "{$added} items added")
                                 ->body($definition->isText() ? null : 'Also filed under Documents.')
                                 ->send();
+                        }),
+
+                    // This well's own say on what the stage needs: the stage
+                    // required or optional, and each item required or not.
+                    // Engineering's call, as it decides what is enough.
+                    Action::make('requirements')
+                        ->label('Requirements')
+                        ->icon('heroicon-o-adjustments-vertical')
+                        ->color('gray')
+                        ->modalHeading(fn (ProjectEngineeringStage $record): string => "{$record->sequence}. {$record->stage->label()}")
+                        ->modalDescription('For this well only. The template stays as it is for other projects.')
+                        ->modalSubmitActionLabel('Save')
+                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && ! $r->isSettled()
+                            && (auth()->user()?->role?->approvesEngineering() ?? false)
+                            && ! $this->getOwnerRecord()->status instanceof Closed
+                            && ! $this->getOwnerRecord()->status instanceof Cancelled)
+                        ->fillForm(fn (ProjectEngineeringStage $record): array => [
+                            'requirement' => $record->isOptional() ? WellTypeStage::OPTIONAL : WellTypeStage::REQUIRED,
+                            'items' => $record->applicableDefinitions()
+                                ->mapWithKeys(fn (StageDeliverableDefinition $d): array => [(string) $d->getKey() => (bool) $d->is_required])
+                                ->all(),
+                        ])
+                        ->schema(fn (ProjectEngineeringStage $record): array => [
+                            ToggleButtons::make('requirement')
+                                ->label('This stage is')
+                                ->options([WellTypeStage::REQUIRED => 'Required', WellTypeStage::OPTIONAL => 'Optional'])
+                                ->colors([WellTypeStage::REQUIRED => 'danger', WellTypeStage::OPTIONAL => 'info'])
+                                ->helperText('An optional stage owes nothing, whatever its items say.')
+                                ->inline()
+                                ->required(),
+                            Fieldset::make('What it asks for')
+                                ->columns(1)
+                                ->visible($record->applicableDefinitions()->isNotEmpty())
+                                ->schema($record->applicableDefinitions()
+                                    ->map(fn (StageDeliverableDefinition $d) => Toggle::make("items.{$d->getKey()}")
+                                        ->label($d->name)
+                                        ->helperText($d->typeLabel().($d->minimum_count > 1 ? " · {$d->minimum_count} needed" : ''))
+                                        ->onColor('danger'))
+                                    ->all()),
+                        ])
+                        ->action(function (ProjectEngineeringStage $record, array $data): void {
+                            if (! DomainStep::attempt(fn () => app(SetStageRequirements::class)->handle(
+                                $record,
+                                (string) $data['requirement'],
+                                (array) ($data['items'] ?? []),
+                            ))) {
+                                return;
+                            }
+
+                            Notification::make()->success()->title('Requirements saved')->send();
                         }),
 
                     // Stages the system holds until signed off. Approving also

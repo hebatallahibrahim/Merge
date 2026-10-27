@@ -6,6 +6,7 @@ namespace Tests\Feature\Engineering;
 
 use App\Domain\Engineering\Actions\ChooseEngineeringStages;
 use App\Domain\Engineering\Actions\InitialiseEngineeringStages;
+use App\Domain\Engineering\Actions\SetStageRequirements;
 use App\Domain\Engineering\Actions\SubmitStageDeliverable;
 use App\Domain\Engineering\Models\EngineeringStage;
 use App\Domain\Engineering\Models\EngineeringTemplate;
@@ -277,6 +278,73 @@ class EngineeringTemplatesTest extends TestCase
 
         $this->assertNull($project->refresh()->engineering_template_id);
         $this->assertEqualsCanonicalizing(['field_assessment', 'handover'], $this->applying($project));
+    }
+
+    public function test_custom_stages_save_when_a_greyed_out_stage_is_ticked(): void
+    {
+        // The case the client hit: a stage with work is greyed out but
+        // still ticked, and the form refused it as "invalid".
+        $project = $this->project();
+        $this->stage($project, EngineeringStage::FieldAssessment)->update(['status' => ProjectEngineeringStage::APPROVED, 'approved_at' => now()]);
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::Engineering]));
+        Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class])
+            ->callAction(TestAction::make('chooseStages')->table(), data: [
+                'template_id' => 'custom',
+                'stages' => ['field_assessment', 'handover'],
+            ])
+            ->assertHasNoActionErrors()
+            ->assertNotified('Stages updated');
+
+        $this->assertEqualsCanonicalizing(['field_assessment', 'handover'], $this->applying($project));
+    }
+
+    public function test_a_projects_stage_and_items_can_be_made_optional_or_required(): void
+    {
+        $project = $this->project();
+        $stage = $this->stage($project, EngineeringStage::DrillingAndCompletion);
+        $items = $stage->applicableDefinitions();
+        $photos = $items->firstWhere('name', 'Drilling photographs');
+        $this->assertNotNull($photos);
+        $before = $stage->missingDeliverables();
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::Engineering]));
+        Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class])
+            ->callTableAction('requirements', $stage, data: [
+                'requirement' => 'required',
+                'items' => $items->mapWithKeys(fn ($d) => [(string) $d->id => $d->id !== $photos->id])->all(),
+            ])
+            ->assertHasNoTableActionErrors()
+            ->assertNotified('Requirements saved');
+
+        $stage = $stage->fresh();
+        $this->assertCount(count($before) - 1, $stage->missingDeliverables());
+        $this->assertFalse($stage->applicableDefinitions()->firstWhere('id', $photos->id)->is_required);
+        $this->assertTrue((bool) $photos->fresh()->is_required, 'The shared list is untouched.');
+        $this->assertTrue((bool) $this->stage($this->project(), EngineeringStage::DrillingAndCompletion)
+            ->applicableDefinitions()->firstWhere('id', $photos->id)->is_required, 'Other projects keep the template.');
+        $this->assertSame(1, $stage->itemOverrides()->count(), 'Only the item that differs is kept.');
+
+        // Back to the template's word: the override goes, and the stage can be optional.
+        app(SetStageRequirements::class)->handle($stage, 'optional', [$photos->id => true]);
+        $stage = $stage->fresh();
+        $this->assertSame(0, $stage->itemOverrides()->count());
+        $this->assertSame('optional', $stage->requirement);
+        $this->assertSame([], $stage->missingDeliverables());
+    }
+
+    public function test_only_engineering_changes_requirements_and_not_on_a_settled_stage(): void
+    {
+        $project = $this->project();
+        $stage = $this->stage($project, EngineeringStage::DrillingAndCompletion);
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::Operations]));
+        Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class])
+            ->assertTableActionHidden('requirements', $stage);
+
+        $stage->update(['status' => ProjectEngineeringStage::APPROVED]);
+        $this->expectExceptionMessage('already approved or not applicable');
+        app(SetStageRequirements::class)->handle($stage->fresh(), 'optional', []);
     }
 
     public function test_only_the_two_ready_made_templates_stay_on_offer(): void

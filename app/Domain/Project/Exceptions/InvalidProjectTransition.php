@@ -119,4 +119,9 @@ final class InvalidProjectTransition extends DomainException
     {
         return new self('This project is closed or cancelled, so its stages can no longer change.');
     }
+
+    public static function stageSettled(string $stage): self
+    {
+        return new self("{$stage} is already approved or not applicable, so what it asks for can no longer change.");
+    }
 }

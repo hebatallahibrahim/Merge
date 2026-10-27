@@ -174,13 +174,38 @@ class ProjectEngineeringStage extends Model
      */
     public function applicableDefinitions(): Collection
     {
-        return $this->definitionsCache ??= $this->templateDefinitions()
+        if ($this->definitionsCache !== null) {
+            return $this->definitionsCache;
+        }
+
+        $definitions = $this->templateDefinitions()
             ?? StageDeliverableDefinition::where('stage', $this->stage->value)
                 ->whereNull('engineering_template_stage_id')
                 ->where(fn ($q) => $q->whereNull('well_type_id')
                     ->orWhere('well_type_id', $this->project?->well_type_id))
                 ->orderBy('id')
                 ->get();
+
+        // This well's own say on what is required (SetStageRequirements).
+        // Applied to the loaded copies only; the shared list is never saved.
+        $overrides = $this->exists
+            ? $this->itemOverrides()->pluck('is_required', 'definition_id')
+            : collect();
+
+        foreach ($definitions as $definition) {
+            if ($overrides->has($definition->getKey())) {
+                $definition->is_required = (bool) $overrides[$definition->getKey()];
+                $definition->syncOriginalAttribute('is_required');
+            }
+        }
+
+        return $this->definitionsCache = $definitions;
+    }
+
+    /** Items made required or optional on this project only. */
+    public function itemOverrides(): HasMany
+    {
+        return $this->hasMany(StageItemOverride::class, 'project_engineering_stage_id');
     }
 
     /**
