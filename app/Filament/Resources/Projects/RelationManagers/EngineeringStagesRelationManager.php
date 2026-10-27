@@ -21,6 +21,7 @@ use App\Filament\Support\DomainStep;
 use App\Filament\Support\EvidenceUploads;
 use App\Notifications\TeamNotifier;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
@@ -32,7 +33,6 @@ use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Fieldset;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\HtmlString;
@@ -162,7 +162,11 @@ class EngineeringStagesRelationManager extends RelationManager
             ->icon('heroicon-o-adjustments-horizontal')
             ->modalHeading('Engineering stages for this well')
             ->modalDescription('Pick a template, or Custom to tick the stages yourself. Under each stage is what it asks for. Greyed-out stages have work on them and stay as they are.')
-            ->modalWidth('4xl')
+            // Fits the screen: the stage list scrolls between a header and an
+            // Apply button that stay in view.
+            ->modalWidth('5xl')
+            ->stickyModalHeader()
+            ->stickyModalFooter()
             ->modalSubmitActionLabel('Apply')
             ->visible(fn (): bool => self::canChooseStages($project()))
             ->fillForm(fn (): array => [
@@ -212,7 +216,7 @@ class EngineeringStagesRelationManager extends RelationManager
                     // a ticked disabled box. ChooseEngineeringStages leaves
                     // those stages alone whatever comes back for them.
                     ->in(array_map(fn (EngineeringStage $s): string => $s->value, EngineeringStage::cases()))
-                    ->columns(2)
+                    ->columns(['default' => 1, 'md' => 2, 'xl' => 3])
                     ->bulkToggleable()
                     ->live()
                     // Ticking differently from the template is a custom choice.
@@ -240,7 +244,7 @@ class EngineeringStagesRelationManager extends RelationManager
                     ->disableOptionWhen(fn (string $value): bool => array_key_exists($value, $locked()))
                     ->in(array_map(fn (EngineeringStage $s): string => $s->value, EngineeringStage::cases()))
                     ->visible(fn (callable $get): bool => (array) $get('stages') !== [])
-                    ->columns(2)
+                    ->columns(['default' => 1, 'md' => 2, 'xl' => 4])
                     ->live()
                     ->afterStateUpdated(function (callable $get, callable $set) use ($template) {
                         // Marking a stage differently from the template is a custom choice too.
@@ -351,17 +355,14 @@ class EngineeringStagesRelationManager extends RelationManager
                         'required' => 'danger',
                         'optional' => 'gray',
                         default => 'gray',
+                    })
+                    // Gate and outside-decision flags sit under the badge rather
+                    // than in columns of their own, so the table fits a laptop.
+                    ->description(fn (ProjectEngineeringStage $record): ?string => match (true) {
+                        $record->is_approval_gate => 'Approval gate',
+                        $record->is_recorded_outcome => 'Decided outside',
+                        default => null,
                     }),
-
-                IconColumn::make('is_approval_gate')
-                    ->label('Gate')
-                    ->boolean()
-                    ->tooltip('Held by the system until signed off'),
-
-                IconColumn::make('is_recorded_outcome')
-                    ->label('External')
-                    ->boolean()
-                    ->tooltip('Decided outside the system. Recorded here only.'),
 
                 TextColumn::make('status')
                     ->badge()
@@ -382,12 +383,15 @@ class EngineeringStagesRelationManager extends RelationManager
                     ->badge()
                     ->color(fn (ProjectEngineeringStage $record): string => $record->deliverablesComplete() ? 'success' : 'warning'),
 
-                TextColumn::make('approvedBy.name')->label('Approved by')->placeholder('—'),
-                TextColumn::make('approved_at')->label('On')->date('d M Y')->placeholder('—'),
+                TextColumn::make('approvedBy.name')
+                    ->label('Signed off')
+                    ->placeholder('—')
+                    ->description(fn (ProjectEngineeringStage $record): ?string => $record->approved_at?->format('d M Y')),
             ])
-            // The project page shows what is holding the well up, so it is told
-            // whenever a stage changes here.
-            ->recordActions(array_map(
+            // One "Actions" menu per row instead of six links side by side,
+            // so the table fits the screen. The project page shows what is
+            // holding the well up, so it is told whenever a stage changes.
+            ->recordActions([ActionGroup::make(array_map(
                 fn (Action $action): Action => $action->after(fn () => $this->dispatch('project-updated')),
                 [
                     Action::make('start')
@@ -614,6 +618,12 @@ class EngineeringStagesRelationManager extends RelationManager
                             ])->save();
                         }),
                 ]))
+                ->label('Actions')
+                ->icon('heroicon-m-ellipsis-vertical')
+                ->button()
+                ->size('sm')
+                ->color('gray'),
+            ])
             ->defaultSort('sequence')
             ->paginated(false);
     }
