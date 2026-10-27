@@ -73,6 +73,16 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::SIDEBAR_FOOTER,
                 fn (): View => view('filament.partials.sidebar-logout'),
             )
+            // Gmail-style menu: the button before the logo, and the saved
+            // open/closed choice applied before the page paints.
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_LOGO_BEFORE,
+                fn (): View => view('filament.partials.nav-toggle'),
+            )
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn (): string => '<script>try{if(localStorage.getItem("wms-nav-open")==="1")document.documentElement.classList.add("wms-nav-open")}catch(e){}</script>',
+            )
             ->renderHook(
                 PanelsRenderHook::TOPBAR_LOGO_AFTER,
                 fn (): View => view('filament.partials.back-button'),
