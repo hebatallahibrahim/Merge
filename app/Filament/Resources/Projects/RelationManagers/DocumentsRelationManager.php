@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Projects\RelationManagers;
 
 use App\Domain\Document\Models\ProjectDocument;
+use App\Filament\Support\EvidenceUploads;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -33,6 +34,14 @@ class DocumentsRelationManager extends RelationManager
     protected static string $relationship = 'documents';
 
     protected static ?string $title = 'Documents';
+
+    /** Every working role files evidence; a Viewer only reads it. */
+    private static function canChange(): bool
+    {
+        $role = auth()->user()?->role;
+
+        return $role !== null && ! $role->isReadOnly();
+    }
 
     public function form(Schema $schema): Schema
     {
@@ -76,6 +85,9 @@ class DocumentsRelationManager extends RelationManager
             TextInput::make('url')
                 ->label('Link')
                 ->url()
+                // The link is opened from the Documents tab, so javascript:
+                // or file: here would run or leak on whoever clicks it.
+                ->rule('url:http,https')
                 ->maxLength(2048)
                 ->columnSpanFull()
                 ->visible(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_LINK)
@@ -85,7 +97,8 @@ class DocumentsRelationManager extends RelationManager
                 ->label('File')
                 ->disk('public')
                 ->directory('project-documents')
-                ->maxSize(20480)
+                ->acceptedFileTypes(EvidenceUploads::ACCEPTED_TYPES)
+                ->maxSize(EvidenceUploads::MAX_KILOBYTES)
                 ->columnSpanFull()
                 ->visible(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_UPLOAD)
                 ->required(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_UPLOAD),
@@ -126,6 +139,7 @@ class DocumentsRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->label('Add document')
+                    ->visible(fn (): bool => self::canChange())
                     ->mutateDataUsing(function (array $data): array {
                         $data['added_by'] = Auth::id();
 
@@ -147,8 +161,8 @@ class DocumentsRelationManager extends RelationManager
                     ->url(fn (?ProjectDocument $record): ?string => $record?->openUrl())
                     ->openUrlInNewTab(),
 
-                EditAction::make(),
-                DeleteAction::make(),
+                EditAction::make()->visible(fn (): bool => self::canChange()),
+                DeleteAction::make()->visible(fn (): bool => self::canChange()),
             ])
             ->defaultSort('document_date', 'desc');
     }

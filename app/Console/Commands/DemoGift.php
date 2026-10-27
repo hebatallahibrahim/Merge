@@ -95,9 +95,13 @@ class DemoGift extends Command
 
     private function cleanup(): int
     {
-        $removed = TestGift::removeAll();
+        $result = TestGift::remove();
 
-        $this->info("Removed {$removed} demo gift(s) and their projects.");
+        $this->info("Removed {$result['donations']} demo gift(s) and their projects.");
+
+        if ($result['skipped_projects'] !== []) {
+            $this->warn('Kept because real records point at them: '.implode(', ', $result['skipped_projects']).'.');
+        }
 
         return self::SUCCESS;
     }

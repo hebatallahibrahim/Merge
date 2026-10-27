@@ -152,6 +152,9 @@ class ProjectsTable
                     ->label('Import historical projects')
                     ->icon('heroicon-o-arrow-up-tray')
                     ->color('gray')
+                    // Creates projects in bulk, so it belongs to whoever runs
+                    // projects. Hidden actions cannot be called either.
+                    ->visible(fn (): bool => auth()->user()?->role?->managesProjects() ?? false)
                     ->modalDescription('A workbook with four sheets: Projects, Payments, Engineering and Documents. Nothing is saved unless every sheet checks out.')
                     ->schema([
                         FileUpload::make('file')
@@ -431,8 +434,11 @@ class ProjectsTable
                         ->helperText('E.g. hydrogeological survey did not recommend drilling.'),
                     Select::make('reallocated_to_project_id')
                         ->label('Reallocate funds to')
+                        // A closed or cancelled well cannot spend the money, so
+                        // it is never offered as the destination.
                         ->options(fn (?Project $record): array => Project::query()
                             ->whereKeyNot($record?->getKey() ?? 0)
+                            ->whereNotIn('status', ['closed', 'cancelled'])
                             ->orderByDesc('id')->limit(50)
                             ->pluck('project_id', 'id')->all())
                         ->searchable()

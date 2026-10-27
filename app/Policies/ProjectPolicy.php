@@ -39,6 +39,12 @@ class ProjectPolicy
         return $user->role === UserRole::Administrator;
     }
 
+    /** Bulk delete removes many wells and their history in one click. */
+    public function deleteAny(User $user): bool
+    {
+        return $user->role === UserRole::Administrator;
+    }
+
     /** Assign country, assign partner, advance stages. */
     public function manageLifecycle(User $user, Project $project): bool
     {

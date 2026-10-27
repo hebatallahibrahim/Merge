@@ -296,8 +296,10 @@ final class ImportCrsWellProjects
             return false;
         }
 
+        // A count that is not a number is let through, so it is reported
+        // as an error rather than skipped as "not a well programme".
         if (array_key_exists('wells', $row) && $this->text($row['wells']) !== null) {
-            return (float) $row['wells'] > 0;
+            return ! is_numeric($this->text($row['wells'])) || (float) $row['wells'] > 0;
         }
 
         return true;
@@ -429,7 +431,20 @@ final class ImportCrsWellProjects
     {
         $text = $this->text($value);
 
-        if ($text === null || (float) $text <= 0) {
+        if ($text === null) {
+            return 1;
+        }
+
+        // "three" or "2 wells" read as 0 and became one well without a
+        // word; a count that is not a number is reported instead.
+        $clean = str_replace([',', ' '], '', $text);
+        if (! is_numeric($clean)) {
+            return null;
+        }
+
+        $text = $clean;
+
+        if ((float) $text <= 0) {
             return 1;
         }
 

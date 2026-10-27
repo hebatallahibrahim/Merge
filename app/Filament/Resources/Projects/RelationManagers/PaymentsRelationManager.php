@@ -38,7 +38,8 @@ class PaymentsRelationManager extends RelationManager
                 ])
                 ->required()->live(),
 
-            TextInput::make('amount')->numeric()->prefix('$')->required(),
+            // A negative "payment" would quietly cut the funds on record.
+            TextInput::make('amount')->numeric()->prefix('$')->minValue(0.01)->required(),
 
             Select::make('installment_percentage')
                 ->label('Installment')
@@ -73,6 +74,8 @@ class PaymentsRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
+                    // Money in and out is Finance's record to keep.
+                    ->visible(fn (): bool => auth()->user()?->role?->managesPayments() ?? false)
                     ->mutateDataUsing(function (array $data): array {
                         $data['recorded_by'] = Auth::id();
                         $data['currency'] = $this->getOwnerRecord()->currency;

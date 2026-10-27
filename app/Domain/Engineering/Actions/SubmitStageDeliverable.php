@@ -55,16 +55,20 @@ final readonly class SubmitStageDeliverable
             fn (string $l) => $l !== '',
         )));
 
-        $bad = array_values(array_filter($links, fn (string $l) => ! filter_var($l, FILTER_VALIDATE_URL)));
+        $bad = array_values(array_filter($links, fn (string $l) => ! self::isWebLink($l)));
 
         if ($bad !== []) {
             throw InvalidProjectTransition::deliverableInvalid($bad);
         }
 
         // The same link handed in twice is one piece of evidence, not two.
+        // Links too long for file_url are only kept whole in metadata, so
+        // that is where they are compared.
         $already = $stage->submissions()
             ->where('definition_id', $definition->getKey())
-            ->pluck('file_url')
+            ->get(['file_url', 'metadata'])
+            ->map(fn (StageDeliverableSubmission $s) => $s->metadata['location'] ?? $s->file_url)
+            ->filter()
             ->all();
 
         $items = [
@@ -122,5 +126,21 @@ final readonly class SubmitStageDeliverable
         }
 
         return count($items);
+    }
+
+    /**
+     * Only http and https. The link is opened from the project page, so a
+     * javascript: or file: link would run or leak on whoever clicks it.
+     */
+    private static function isWebLink(string $link): bool
+    {
+        if (filter_var($link, FILTER_VALIDATE_URL) === false) {
+            return false;
+        }
+
+        $scheme = strtolower((string) parse_url($link, PHP_URL_SCHEME));
+
+        return in_array($scheme, ['http', 'https'], true)
+            && (string) parse_url($link, PHP_URL_HOST) !== '';
     }
 }

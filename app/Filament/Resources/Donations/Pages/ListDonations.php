@@ -18,6 +18,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Support\Facades\Auth;
+use Throwable;
 
 class ListDonations extends ListRecords
 {
@@ -110,14 +111,42 @@ class ListDonations extends ListRecords
                 && TestGift::donations()->exists())
             ->requiresConfirmation()
             ->modalHeading('Remove all test donations?')
-            ->modalDescription('Deletes every donation whose donor starts with "DEMO -", and the projects they opened, with their contracts, engineering, documents and payments. Real donations are not touched.')
+            ->modalDescription(function (): string {
+                $count = TestGift::donations()->count();
+
+                return "Deletes {$count} test donation(s) (donor starting with \"DEMO -\"), the projects they opened, with their contracts, engineering, documents and payments, and their TEST notifications. Real donations are not touched; a test project that real records point at is kept and listed.";
+            })
             ->modalSubmitActionLabel('Remove')
             ->action(function (): void {
-                $removed = TestGift::removeAll();
+                // A failure here must reach the person as a message, not
+                // an error page, and must leave everything as it was (the
+                // removal runs in one transaction).
+                try {
+                    $result = TestGift::remove();
+                } catch (Throwable $e) {
+                    report($e);
 
-                Notification::make()->success()
-                    ->title("Removed {$removed} test donation(s)")
-                    ->send();
+                    Notification::make()->danger()
+                        ->title('Test donations could not be removed')
+                        ->body('Nothing was deleted. '.$e->getMessage())
+                        ->persistent()
+                        ->send();
+
+                    return;
+                }
+
+                $notification = Notification::make()->success()
+                    ->title("Removed {$result['donations']} test donation(s)")
+                    ->body("{$result['projects']} project(s) and {$result['notifications']} notification(s) removed.");
+
+                if ($result['skipped_projects'] !== []) {
+                    $notification->warning()->persistent()->body(
+                        "{$result['projects']} project(s) removed. Kept {$result['skipped_donations']} test donation(s) because real records point at their projects: "
+                        .implode(', ', $result['skipped_projects']).'.'
+                    );
+                }
+
+                $notification->send();
             });
     }
 }

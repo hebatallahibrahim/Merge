@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Projects\Pages;
 
+use App\Domain\Project\States\Cancelled;
 use App\Domain\Project\Support\NextStep;
 use App\Filament\Resources\Projects\ProjectResource;
 use App\Filament\Resources\Projects\Tables\ProjectsTable;
@@ -14,6 +15,7 @@ use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Livewire\Attributes\On;
+use Throwable;
 
 /**
  * Everything about one well in one place: where it is in its journey,
@@ -49,14 +51,38 @@ class ViewProject extends ViewRecord
 
         return $content->components([
             View::make('filament.projects.next-step')
-                ->viewData(fn (): array => [
-                    'step' => NextStep::for($this->getRecord()),
-                    'milestone' => NextStep::milestone($this->getRecord()),
-                    'cancelled' => $this->getRecord()->status->isTerminal()
-                        && NextStep::for($this->getRecord())->title === 'Cancelled',
-                ]),
+                ->viewData(function (): array {
+                    $step = NextStep::for($this->getRecord());
+
+                    return [
+                        'step' => $step,
+                        'milestone' => NextStep::milestone($this->getRecord()),
+                        'cancelled' => $this->getRecord()->status instanceof Cancelled,
+                        'canRunAction' => $this->canRun($step->action),
+                    ];
+                }),
             ...$content->getComponents(),
         ]);
+    }
+
+    /**
+     * Whether the Next step button would do anything for this user.
+     *
+     * The page's own action carries the role and stage rules, so asking
+     * it keeps the panel from offering a Viewer (or Finance, for a stage
+     * move) a button that silently does nothing when clicked.
+     */
+    private function canRun(?string $action): bool
+    {
+        if ($action === null) {
+            return false;
+        }
+
+        try {
+            return $this->getAction($action, isMounting: false)?->isVisible() ?? false;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     /**

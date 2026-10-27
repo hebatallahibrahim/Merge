@@ -59,21 +59,30 @@ class Implementer extends Model
      * A region-specific rate wins over a country-wide one, so an
      * agreement can set a national default and override it per province.
      * Returns null when no agreement covers the request, which blocks
-     * assignment rather than inventing a figure.
+     * assignment rather than inventing a figure, as does a project with
+     * no well type yet (gifts for items covering several types).
+     *
+     * Compared by date: the columns are dates and an agreement runs to the
+     * end of its last day, but against a timestamp "2026-12-31" sorts
+     * before "2026-12-31 11:00", so the rate lapsed at midnight.
      */
     public function currentPriceFor(
-        WellType $wellType,
+        ?WellType $wellType,
         Country $country,
         ?Region $region = null,
         ?CarbonInterface $on = null,
     ): ?ImplementerPrice {
-        $on ??= now();
+        if ($wellType === null) {
+            return null;
+        }
+
+        $day = ($on ?? now())->toDateString();
 
         return $this->prices()
             ->where('well_type_id', $wellType->getKey())
             ->where('country_id', $country->getKey())
-            ->where('valid_from', '<=', $on)
-            ->where('valid_to', '>=', $on)
+            ->whereDate('valid_from', '<=', $day)
+            ->whereDate('valid_to', '>=', $day)
             ->when(
                 $region !== null,
                 fn ($query) => $query->where(fn ($q) => $q

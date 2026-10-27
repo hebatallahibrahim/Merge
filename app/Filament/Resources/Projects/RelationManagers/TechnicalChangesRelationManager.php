@@ -33,6 +33,23 @@ class TechnicalChangesRelationManager extends RelationManager
 
     protected static ?string $title = 'Technical changes';
 
+    /**
+     * Operations or Engineering may raise a change, since either can be the
+     * one who finds the site differs from the plan.
+     */
+    private static function requests(): bool
+    {
+        $role = auth()->user()?->role;
+
+        return $role !== null && ($role->managesProjects() || $role->approvesEngineering());
+    }
+
+    /** Deciding on a deviation from the contracted specification is an engineering sign-off. */
+    private static function approves(): bool
+    {
+        return auth()->user()?->role?->approvesEngineering() ?? false;
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema->components([
@@ -91,6 +108,7 @@ class TechnicalChangesRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->label('Request change')
+                    ->visible(fn (): bool => self::requests())
                     ->mutateDataUsing(function (array $data): array {
                         $data['status'] = TechnicalChange::PENDING;
                         $data['requested_by'] = Auth::id();
@@ -104,7 +122,7 @@ class TechnicalChangesRelationManager extends RelationManager
                     ->label('Approve')
                     ->icon('heroicon-o-check')
                     ->color('success')
-                    ->visible(fn (?TechnicalChange $r): bool => $r !== null && $r->status === TechnicalChange::PENDING)
+                    ->visible(fn (?TechnicalChange $r): bool => $r !== null && self::approves() && $r->status === TechnicalChange::PENDING)
                     ->schema([Textarea::make('decision_note')->label('Note')->rows(2)])
                     ->action(function (TechnicalChange $record, array $data): void {
                         $record->forceFill([
@@ -121,7 +139,7 @@ class TechnicalChangesRelationManager extends RelationManager
                     ->label('Reject')
                     ->icon('heroicon-o-x-mark')
                     ->color('danger')
-                    ->visible(fn (?TechnicalChange $r): bool => $r !== null && $r->status === TechnicalChange::PENDING)
+                    ->visible(fn (?TechnicalChange $r): bool => $r !== null && self::approves() && $r->status === TechnicalChange::PENDING)
                     ->schema([Textarea::make('decision_note')->label('Reason')->required()->rows(2)])
                     ->action(function (TechnicalChange $record, array $data): void {
                         $record->forceFill([

@@ -44,11 +44,23 @@ final class ProjectIdGenerator
             // "P-XX-XXX-2026-" is 14 characters; the five digits follow.
             // Wells sharing one CRS programme code end in -1, -2, ... and
             // still hold that programme's number, so they count too.
+            // Only five digits count: a hand-typed code such as
+            // "P-PK-OLD-2026-X_TMP" fits the LIKE shape, and as text it
+            // sorts above every number, so MAX read it as 0 and the
+            // sequence restarted on codes already in use. Filtered here
+            // rather than in SQL because SQLite and MySQL have no common
+            // "is a number" test.
             $last = Project::where('project_id', 'like', "P-__-___-{$year}-_____%")
                 ->lockForUpdate()
-                ->max(DB::raw('SUBSTR(project_id, 15, 5)'));
+                ->pluck('project_id')
+                ->map(fn (string $code): int => preg_match(
+                    '/^P-[^-]{2}-[^-]{3}-'.$year.'-(\d{5})(?!\d)/',
+                    $code,
+                    $m,
+                ) === 1 ? (int) $m[1] : 0)
+                ->max() ?? 0;
 
-            return sprintf('P-%s-%s-%d-%05d', self::OFFICE, self::PROGRAM, $year, ((int) $last) + 1);
+            return sprintf('P-%s-%s-%d-%05d', self::OFFICE, self::PROGRAM, $year, $last + 1);
         });
     }
 }

@@ -11,6 +11,7 @@ use App\Domain\Engineering\Models\EngineeringStage;
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Engineering\Models\StageDeliverableDefinition;
 use App\Filament\Support\DomainStep;
+use App\Filament\Support\EvidenceUploads;
 use App\Notifications\TeamNotifier;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -47,6 +48,38 @@ class EngineeringStagesRelationManager extends RelationManager
         $role = auth()->user()?->role;
 
         return $role !== null && ($role->approvesEngineering() || $role->managesProjects());
+    }
+
+    /**
+     * Waving a gate through as "not applicable" opens the next phase just
+     * as approving it would, so only someone who may sign that gate, and
+     * who signs engineering at all, may do it. Ordinary stages stay open
+     * to anyone who works the checklist.
+     */
+    private static function canWaive(ProjectEngineeringStage $stage): bool
+    {
+        if (! self::canWork()) {
+            return false;
+        }
+
+        if (! $stage->is_approval_gate) {
+            return true;
+        }
+
+        $user = auth()->user();
+
+        return ($user?->role?->approvesEngineering() ?? false)
+            && app(ApproveEngineeringStage::class)->mayApprove($stage, $user);
+    }
+
+    /**
+     * Recorded outcomes such as technical acceptance and engineering
+     * closure follow the same approver mapping in config/wms.php when the
+     * stage has one. An unmapped stage stays open, as it does for gates.
+     */
+    private static function canRecord(ProjectEngineeringStage $stage): bool
+    {
+        return self::canWork() && app(ApproveEngineeringStage::class)->mayApprove($stage, auth()->user());
     }
 
     public function table(Table $table): Table
@@ -164,7 +197,8 @@ class EngineeringStagesRelationManager extends RelationManager
                                 ->multiple()
                                 ->disk('public')
                                 ->directory('project-documents')
-                                ->maxSize(20480)
+                                ->acceptedFileTypes(EvidenceUploads::ACCEPTED_TYPES)
+                                ->maxSize(EvidenceUploads::MAX_KILOBYTES)
                                 ->visible(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_UPLOAD)
                                 ->required(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_UPLOAD),
                             Textarea::make('note')->rows(2),
@@ -217,7 +251,7 @@ class EngineeringStagesRelationManager extends RelationManager
                         ->label('Mark as done')
                         ->icon('heroicon-o-pencil-square')
                         ->color('success')
-                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled()
+                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canRecord($r) && ! $r->isSettled()
                             && (bool) $r?->is_recorded_outcome)
                         ->schema([
                             DatePicker::make('completed_at')->label('Date')->default(now())->required(),
@@ -260,7 +294,7 @@ class EngineeringStagesRelationManager extends RelationManager
                         ->label('Not applicable')
                         ->icon('heroicon-o-minus-circle')
                         ->color('gray')
-                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled())
+                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWaive($r) && ! $r->isSettled())
                         ->schema([
                             Textarea::make('note')
                                 ->label('Why does this stage not apply?')

@@ -23,6 +23,42 @@ final class InvalidProjectTransition extends DomainException
         return new self("{$implementer} has no agreement in force covering {$type} at this location.");
     }
 
+    /**
+     * The state machine's own error names classes and config methods,
+     * which means nothing to the team, so the move is restated in stage
+     * names.
+     */
+    public static function notAllowed(string $from, string $to): self
+    {
+        return $from === $to
+            ? new self("This project is already at {$from}.")
+            : new self("A project at {$from} cannot move to {$to}.");
+    }
+
+    /**
+     * Gifts for items that cover several well types arrive with none, so
+     * there is no agreed rate to look up until someone picks the type.
+     */
+    public static function wellTypeRequired(): self
+    {
+        return new self('This project has no well type yet, so there is no agreed rate to use. Set the well type, or type in the contract price.');
+    }
+
+    public static function implementerInactive(string $implementer): self
+    {
+        return new self("{$implementer} is marked inactive and cannot be given new contracts.");
+    }
+
+    public static function cannotReallocateTo(string $reason): self
+    {
+        return new self("The funds cannot be moved there: {$reason}.");
+    }
+
+    public static function fundingMustBePositive(): self
+    {
+        return new self('The amount received must be more than zero. Corrections and refunds are recorded on the Payments tab.');
+    }
+
     public static function notFinanciallyReady(string $status): self
     {
         return new self("Execution requires funding to reach the agreed threshold. Current status: {$status}.");

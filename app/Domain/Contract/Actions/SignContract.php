@@ -45,6 +45,12 @@ final readonly class SignContract
             throw InvalidProjectTransition::locationRequired();
         }
 
+        // An inactive partner is one the charity has stopped working with;
+        // its country registrations may still read active.
+        if (! $implementer->is_active) {
+            throw InvalidProjectTransition::implementerInactive($implementer->name);
+        }
+
         if (! $implementer->worksIn($project->country)) {
             throw InvalidProjectTransition::notActiveInCountry($implementer->name, $project->country->name);
         }
@@ -56,6 +62,12 @@ final readonly class SignContract
         );
 
         $amount = $overridePrice ?? ($price?->price !== null ? (float) $price->price : null);
+
+        // Without a well type there is no rate to look up. A typed-in
+        // price is still a valid contract, so only its absence is refused.
+        if ($amount === null && $project->wellType === null) {
+            throw InvalidProjectTransition::wellTypeRequired();
+        }
 
         if ($amount === null) {
             throw InvalidProjectTransition::noPriceAgreement(
@@ -129,11 +141,24 @@ final readonly class SignContract
         return $contract;
     }
 
+    /**
+     * One running number per year. Continues after the highest number
+     * held rather than counting rows: once a contract is removed (test
+     * gifts are) the count lands on a reference already taken and the
+     * unique index refuses the next contract. Runs inside the signing
+     * transaction, so the lock holds until the new contract is written.
+     */
     private function nextReference(): string
     {
-        $year = now()->year;
-        $count = Contract::whereYear('signed_at', $year)->count() + 1;
+        $prefix = sprintf('CON-%d-', now()->year);
+        $pattern = '/^'.preg_quote($prefix, '/').'(\d{5})$/';
 
-        return sprintf('CON-%d-%05d', $year, $count);
+        $last = Contract::where('reference', 'like', $prefix.'%')
+            ->lockForUpdate()
+            ->pluck('reference')
+            ->map(fn (string $reference): int => preg_match($pattern, $reference, $m) === 1 ? (int) $m[1] : 0)
+            ->max() ?? 0;
+
+        return sprintf('%s%05d', $prefix, $last + 1);
     }
 }

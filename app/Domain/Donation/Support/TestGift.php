@@ -6,10 +6,12 @@ namespace App\Domain\Donation\Support;
 
 use App\Domain\Donation\Models\Donation;
 use App\Domain\Integration\Models\VirtuousWebhookEvent;
+use App\Domain\Payment\Models\ProjectPayment;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Project;
 use App\Domain\Sponsorship\Models\SponsorshipItem;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -82,26 +84,144 @@ final class TestGift
             && str_starts_with((string) $donation->donor_name, self::DONOR_PREFIX.' - ');
     }
 
-    /** @return Builder<Donation> */
-    public static function donations()
+    /**
+     * Exactly the donations isTestDonation() accepts.
+     *
+     * LIKE narrows the search, but it ignores case on SQLite and on
+     * MySQL's usual collations, so "demo - Charity Run" matched here while
+     * every other screen treated it as real. The exact, case-sensitive
+     * test is applied in PHP so both databases agree with isTestDonation().
+     *
+     * @return Builder<Donation>
+     */
+    public static function donations(): Builder
     {
-        return Donation::where('donor_name', 'like', self::DONOR_PREFIX.' - %')
-            ->whereNull('virtuous_gift_id');
+        return Donation::whereKey(self::testDonationIds());
     }
 
-    /** Removes every test gift and the projects it opened. Returns how many gifts. */
+    /** @return Collection<int, int> */
+    private static function testDonationIds(): Collection
+    {
+        return Donation::where('donor_name', 'like', self::DONOR_PREFIX.' - %')
+            ->whereNull('virtuous_gift_id')
+            ->get(['id', 'donor_name', 'virtuous_gift_id'])
+            ->filter(fn (Donation $donation): bool => self::isTestDonation($donation))
+            ->pluck('id')
+            ->values();
+    }
+
+    /** Removes every test gift it safely can, with the projects it opened. Returns how many gifts. */
     public static function removeAll(): int
     {
-        $ids = self::donations()->pluck('id');
+        return self::remove()['donations'];
+    }
 
-        DB::transaction(function () use ($ids) {
+    /**
+     * Removes test gifts, their projects and the notifications about them.
+     *
+     * A test project that real data now points at is left in place rather
+     * than erased from under it: a real project's funds reallocated to it,
+     * or a real payment recorded against its gift. Deleting those would
+     * either fail on the foreign key or (for reallocations) silently blank
+     * where a real gift's money went. They are reported so someone can
+     * untangle them by hand.
+     *
+     * @return array{donations: int, projects: int, notifications: int, skipped_donations: int, skipped_projects: list<string>}
+     */
+    public static function remove(): array
+    {
+        return DB::transaction(function (): array {
+            $donationIds = self::testDonationIds();
+            $skipped = collect();
+
+            // Keeping one gift keeps its projects, which can in turn hold
+            // another test project in place, so repeat until nothing changes.
+            do {
+                $projectIds = Project::whereIn('donation_id', $donationIds)->pluck('id');
+
+                $heldByReallocation = Project::whereNotIn('id', $projectIds)
+                    ->whereIn('reallocated_to_project_id', $projectIds)
+                    ->pluck('reallocated_to_project_id');
+
+                $blocked = Project::whereIn('id', $heldByReallocation)->pluck('donation_id')
+                    ->merge(ProjectPayment::whereNotIn('project_id', $projectIds)
+                        ->whereIn('donation_id', $donationIds)
+                        ->pluck('donation_id'))
+                    ->filter()
+                    ->unique();
+
+                $skipped = $skipped->merge($blocked);
+                $donationIds = $donationIds->diff($blocked)->values();
+            } while ($blocked->isNotEmpty());
+
+            $projects = Project::whereIn('donation_id', $donationIds)->get(['id', 'project_id']);
+            $removedKeys = $projects->map(fn (Project $p): string => (string) $p->getRouteKey())->all();
+            $keptKeys = Project::whereIn('donation_id', $skipped)->get()
+                ->map(fn (Project $p): string => (string) $p->getRouteKey())->all();
+
+            $notifications = self::removeNotifications($removedKeys, $keptKeys);
+
             // Contracts, stages, documents, payments and history go with
             // their project.
-            Project::whereIn('donation_id', $ids)->delete();
-            Donation::whereKey($ids)->delete();
-            VirtuousWebhookEvent::where('event_id', 'like', self::EVENT_PREFIX.'%')->delete();
-        });
+            Project::whereKey($projects->modelKeys())->delete();
+            Donation::whereKey($donationIds)->delete();
 
-        return $ids->count();
+            // Case-sensitive for the same reason as the donations.
+            $events = VirtuousWebhookEvent::where('event_id', 'like', self::EVENT_PREFIX.'%')->get(['id', 'event_id'])
+                ->filter(fn (VirtuousWebhookEvent $e): bool => str_starts_with((string) $e->event_id, self::EVENT_PREFIX));
+            VirtuousWebhookEvent::whereKey($events->modelKeys())->delete();
+
+            return [
+                'donations' => $donationIds->count(),
+                'projects' => $projects->count(),
+                'notifications' => $notifications,
+                'skipped_donations' => $skipped->unique()->count(),
+                'skipped_projects' => Project::whereIn('donation_id', $skipped)->pluck('project_id')->all(),
+            ];
+        });
+    }
+
+    /**
+     * The bell would otherwise keep "TEST ·" entries whose button opens a
+     * project that no longer exists. Notifications about a test project
+     * that had to be kept stay, since that project is still there.
+     *
+     * @param  list<string>  $removedKeys  Route keys of the projects being removed.
+     * @param  list<string>  $keptKeys  Route keys of test projects being kept.
+     */
+    private static function removeNotifications(array $removedKeys, array $keptKeys): int
+    {
+        $doomed = [];
+
+        DB::table('notifications')
+            ->where(fn ($q) => $q->where('data', 'like', '%TEST%')->orWhere('data', 'like', '%projects%'))
+            ->orderBy('id')
+            ->select(['id', 'data'])
+            ->chunk(500, function ($rows) use (&$doomed, $removedKeys, $keptKeys) {
+                foreach ($rows as $row) {
+                    $data = json_decode((string) $row->data, true);
+                    if (! is_array($data)) {
+                        continue;
+                    }
+
+                    $targets = collect($data['actions'] ?? [])
+                        ->map(fn ($action): ?string => is_array($action) && is_string($action['url'] ?? null)
+                            && preg_match('#/projects/([^/?\#]+)#', $action['url'], $m) === 1 ? $m[1] : null)
+                        ->filter();
+
+                    $isTest = str_starts_with((string) ($data['title'] ?? ''), 'TEST · ');
+
+                    if ($targets->intersect($removedKeys)->isNotEmpty()
+                        || ($isTest && $targets->intersect($keptKeys)->isEmpty())) {
+                        $doomed[] = $row->id;
+                    }
+                }
+            });
+
+        foreach (array_chunk($doomed, 500) as $ids) {
+            DB::table('notifications')->whereIn('id', $ids)->delete();
+        }
+
+        return count($doomed);
     }
 }

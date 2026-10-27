@@ -30,11 +30,30 @@ class ProcessVirtuousGift implements ShouldQueue
 
     public int $tries = 3;
 
+    /** The most wells one gift line can open. */
+    public const MAX_QUANTITY = 50;
+
     public function __construct(public VirtuousWebhookEvent $event) {}
 
     public function handle(CreateProjectsFromDonation $createProjects, TeamNotifier $notifier): void
     {
         $payload = $this->event->payload;
+
+        // An empty or blank ID is no ID: matched as "" it made every
+        // such gift overwrite the previous one.
+        $giftId = $payload['id'] ?? $payload['Id'] ?? null;
+        if (is_string($giftId) && trim($giftId) === '') {
+            $giftId = null;
+        }
+
+        // A retry ($tries = 3) or a second dispatch after the work has
+        // committed must not run it again for a gift without an ID: there
+        // is nothing to match on, so it would open its projects twice. A
+        // gift with an ID is matched on it, so running again only
+        // refreshes the donation.
+        if ($giftId === null && $this->event->fresh()?->processing_status === VirtuousWebhookEvent::PROCESSED) {
+            return;
+        }
 
         if (! str_contains(strtolower($this->event->event_type), 'gift')) {
             $this->event->markIgnored('Not a gift event.');
@@ -46,7 +65,14 @@ class ProcessVirtuousGift implements ShouldQueue
         $announce = null;
 
         try {
-            DB::transaction(function () use ($payload, $createProjects, $notifier, &$announce) {
+            DB::transaction(function () use ($payload, $giftId, $createProjects, $notifier, &$announce) {
+                // Re-read under a lock so two workers holding the same
+                // event cannot both get past the check above.
+                $current = VirtuousWebhookEvent::whereKey($this->event->getKey())->lockForUpdate()->first();
+                if ($giftId === null && $current?->processing_status === VirtuousWebhookEvent::PROCESSED) {
+                    return;
+                }
+
                 $designation = $this->designationName($payload);
                 $item = $designation !== null
                     ? SponsorshipItem::where('external_name', $designation)->first()
@@ -72,14 +98,15 @@ class ProcessVirtuousGift implements ShouldQueue
                 // Matched on the gift ID so a redelivery updates rather than
                 // duplicates. A gift without one is always new: matching on
                 // a null ID would overwrite a donation entered by hand.
-                $giftId = $payload['id'] ?? $payload['Id'] ?? null;
                 $donation = ($giftId !== null
                     ? Donation::firstOrNew(['virtuous_gift_id' => $giftId])
                     : new Donation)->fill([
                         'virtuous_contact_id' => $payload['contactId'] ?? $payload['ContactId'] ?? null,
                         'donor_name' => $payload['contactName'] ?? $payload['ContactName'] ?? null,
                         'sponsorship_item_id' => $item->getKey(),
-                        'quantity' => max(1, (int) ($payload['quantity'] ?? 1)),
+                        // Each unit opens a project, so a mistyped quantity
+                        // must not open hundreds; anything unreadable is one.
+                        'quantity' => min(self::MAX_QUANTITY, max(1, (int) ($payload['quantity'] ?? 1))),
                         'amount' => (float) ($payload['amount'] ?? $payload['Amount'] ?? 0),
                         'currency' => $payload['currency'] ?? 'USD',
                         'is_recurring' => (bool) ($payload['isRecurring'] ?? false),
@@ -88,10 +115,7 @@ class ProcessVirtuousGift implements ShouldQueue
                     ]);
 
                 // A redelivered gift keeps the reference it was given.
-                $donation->reference ??= 'DON-'.now()->year.'-'.str_pad(
-                    (string) (Donation::whereYear('received_at', now()->year)->count() + 1),
-                    5, '0', STR_PAD_LEFT
-                );
+                $donation->reference ??= $this->nextReference();
                 $donation->save();
 
                 // Virtuous can deliver the same gift again. Only the first
@@ -123,6 +147,27 @@ class ProcessVirtuousGift implements ShouldQueue
 
             throw $e;
         }
+    }
+
+    /**
+     * DON-{year}-{sequence}, continuing after the highest number held for
+     * this year. Counting rows broke twice: removing test donations made
+     * the count land on a reference still in use, and counting by gift
+     * date put a late-December gift's number back in play in January.
+     * Called inside the transaction, so the lock holds until the save.
+     */
+    private function nextReference(): string
+    {
+        $prefix = sprintf('DON-%d-', now()->year);
+        $pattern = '/^'.preg_quote($prefix, '/').'(\d{5})$/';
+
+        $last = Donation::where('reference', 'like', $prefix.'%')
+            ->lockForUpdate()
+            ->pluck('reference')
+            ->map(fn (string $reference): int => preg_match($pattern, $reference, $m) === 1 ? (int) $m[1] : 0)
+            ->max() ?? 0;
+
+        return sprintf('%s%05d', $prefix, $last + 1);
     }
 
     private function designationName(array $payload): ?string

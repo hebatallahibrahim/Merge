@@ -44,7 +44,14 @@ final readonly class CreateProjectsFromDonation
             $projects = collect();
             $amountEach = $donation->amountPerProject();
 
-            for ($i = 0; $i < max(1, $donation->quantity); $i++) {
+            // Only the wells still missing: "Create projects" can be pressed
+            // again on a donation that already opened some, and a gift for
+            // two wells must stay two projects. Cancelled ones count, since
+            // their funds were moved on rather than freed for a new well.
+            $existing = Project::where('donation_id', $donation->getKey())->lockForUpdate()->count();
+            $missing = max(1, (int) $donation->quantity) - $existing;
+
+            for ($i = 0; $i < $missing; $i++) {
                 $project = Project::create([
                     'project_id' => $this->ids->generate(),
                     'donation_id' => $donation->getKey(),

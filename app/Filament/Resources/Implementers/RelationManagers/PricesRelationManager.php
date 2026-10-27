@@ -33,6 +33,11 @@ class PricesRelationManager extends RelationManager
 
     protected static ?string $modelLabel = 'agreed rate';
 
+    private static function managesRates(): bool
+    {
+        return auth()->user()?->role?->managesRates() ?? false;
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema->components([
@@ -95,8 +100,14 @@ class PricesRelationManager extends RelationManager
 
                 TextColumn::make('agreement_reference')->label('Agreement')->placeholder('—')->toggleable(),
             ])
-            ->headerActions([CreateAction::make()])
-            ->recordActions([EditAction::make(), DeleteAction::make()])
+            // Rates fix what every new contract costs, so only rate managers
+            // change them. The policy says the same; this keeps the buttons
+            // honest even on pages that skip policy checks.
+            ->headerActions([CreateAction::make()->visible(fn (): bool => self::managesRates())])
+            ->recordActions([
+                EditAction::make()->visible(fn (): bool => self::managesRates()),
+                DeleteAction::make()->visible(fn (): bool => self::managesRates()),
+            ])
             ->defaultSort('valid_to', 'desc');
     }
 }

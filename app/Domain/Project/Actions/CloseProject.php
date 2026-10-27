@@ -19,9 +19,7 @@ use App\Domain\Project\Support\ProjectTransitioner;
  */
 final readonly class CloseProject
 {
-    public function __construct(private ProjectTransitioner $transitioner)
-    {
-    }
+    public function __construct(private ProjectTransitioner $transitioner) {}
 
     public function handle(Project $project, ?string $note = null): Project
     {
@@ -35,6 +33,17 @@ final readonly class CloseProject
             throw InvalidProjectTransition::outcomesUnrecorded($unrecorded->implode(' and '));
         }
 
-        return $this->transitioner->transition($project, Closed::class, $note);
+        return $this->transitioner->transition(
+            project: $project,
+            target: Closed::class,
+            note: $note,
+            // Reports and the "finished since" line read closed_at, as they
+            // do for a cancelled project. completed_at is kept if the works
+            // were dated earlier (for example from an import).
+            sideEffects: fn (Project $project) => $project->forceFill([
+                'closed_at' => now()->toDateString(),
+                'completed_at' => $project->completed_at ?? now()->toDateString(),
+            ])->save(),
+        );
     }
 }

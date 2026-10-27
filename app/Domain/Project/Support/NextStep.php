@@ -17,6 +17,8 @@ use App\Domain\Project\States\DonationReceived;
 use App\Domain\Project\States\Drilling;
 use App\Domain\Project\States\ImplementerAssigned;
 use App\Domain\Project\States\Inauguration;
+use App\Domain\Project\States\ProjectState;
+use Throwable;
 
 /**
  * What a project needs next, in the words of the person who has to do it.
@@ -57,17 +59,40 @@ final readonly class NextStep
         return collect($this->checks)->every(fn (array $check): bool => $check['done']);
     }
 
-    /** Index into MILESTONES of the stage the project is at. */
+    /**
+     * Index into MILESTONES of the stage the project is at.
+     *
+     * A cancelled project answers with the stage it had reached when it
+     * was cancelled, read from its history, so the tracker does not tick
+     * off milestones it never got to.
+     */
     public static function milestone(Project $project): int
     {
+        $status = $project->status;
+
+        if ($status instanceof Cancelled) {
+            $from = $project->statusHistory()->where('to_status', Cancelled::getMorphClass())->value('from_status');
+
+            if ($from === null) {
+                return 0;
+            }
+
+            try {
+                $status = ProjectState::make($from, $project);
+            } catch (Throwable) {
+                return 0;
+            }
+        }
+
         return match (true) {
-            $project->status instanceof DonationReceived => 0,
-            $project->status instanceof CountryAssigned,
-            $project->status instanceof ImplementerAssigned => 1,
-            $project->status instanceof Contracted => 2,
-            $project->status instanceof Drilling => 3,
-            $project->status instanceof Construction => 4,
-            $project->status instanceof Inauguration => 5,
+            $status instanceof DonationReceived => 0,
+            $status instanceof CountryAssigned,
+            $status instanceof ImplementerAssigned => 1,
+            $status instanceof Contracted => 2,
+            $status instanceof Drilling => 3,
+            $status instanceof Construction => 4,
+            $status instanceof Inauguration => 5,
+            $status instanceof Cancelled => 0,
             default => 6,
         };
     }
@@ -101,6 +126,10 @@ final readonly class NextStep
                 EngineeringStage::gatesBeforeConstruction(),
                 'toConstruction',
                 'Move to construction',
+                // Mirrors AdvanceProjectStage: a well brought in from earlier
+                // records never had its review kept here, and the button
+                // moves it on regardless.
+                exempt: $project->isHistorical(),
             ),
 
             $status instanceof Construction => new self(
@@ -197,19 +226,21 @@ final readonly class NextStep
         string $action,
         string $actionLabel,
         array $extra = [],
+        bool $exempt = false,
     ): self {
         $gates = $project->engineeringStages()
             ->where('is_approval_gate', true)
             ->whereBetween('sequence', [$from, $to])
             ->get()
-            ->map(function (ProjectEngineeringStage $gate): array {
+            ->map(function (ProjectEngineeringStage $gate) use ($exempt): array {
                 $missing = $gate->missingDeliverables();
 
                 return [
                     'label' => 'Approval: '.$gate->stage->label(),
-                    'done' => $gate->isSettled(),
+                    'done' => $exempt || $gate->isSettled(),
                     'detail' => match (true) {
                         $gate->isSettled() => null,
+                        $exempt => 'Not needed: this well was brought in from earlier records.',
                         $missing !== [] => 'Engineering tab, stage '.$gate->sequence.': still needs '.implode('; ', $missing).'. Use "Add deliverable".',
                         default => 'Engineering tab, stage '.$gate->sequence.': ready for "Approve".',
                     },

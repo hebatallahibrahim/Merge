@@ -67,7 +67,11 @@ class DonationsTable
                     ->icon('heroicon-o-squares-plus')
                     ->requiresConfirmation()
                     ->modalDescription(fn (?Donation $record): string => 'This will create '.($record?->quantity ?? 1).' independent project(s), each with its own permanent identifier.')
-                    ->visible(fn (?Donation $record): bool => $record !== null && $record->projects()->count() < $record->quantity)
+                    // Opening projects is a project manager's call, not something
+                    // every reader of the gift list may trigger.
+                    ->visible(fn (?Donation $record): bool => $record !== null
+                        && (auth()->user()?->role?->managesProjects() ?? false)
+                        && $record->projects()->count() < $record->quantity)
                     ->action(function (Donation $record): void {
                         $created = app(CreateProjectsFromDonation::class)->handle($record);
 

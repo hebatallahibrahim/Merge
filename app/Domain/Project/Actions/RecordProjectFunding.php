@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Project\Actions;
 
 use App\Domain\Payment\Models\ProjectPayment;
+use App\Domain\Project\Exceptions\InvalidProjectTransition;
 use App\Domain\Project\Models\PaymentStatus;
 use App\Domain\Project\Models\Project;
 use App\Notifications\TeamNotifier;
@@ -29,6 +30,13 @@ final class RecordProjectFunding
         ?int $donationId = null,
         ?string $note = null,
     ): Project {
+        // The form already refuses these, but the action is also called
+        // from imports and code: a negative "payment" would quietly cut
+        // the funds held and could drop a project out of execution.
+        if (! is_finite($amount) || $amount <= 0) {
+            throw InvalidProjectTransition::fundingMustBePositive();
+        }
+
         $couldExecute = $project->payment_status->allowsExecution();
 
         DB::transaction(function () use ($project, $amount, $donationId, $note) {

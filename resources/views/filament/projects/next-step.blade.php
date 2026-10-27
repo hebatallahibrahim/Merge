@@ -48,7 +48,8 @@
         @foreach (NextStep::MILESTONES as $i => $label)
             @php
                 $state = match (true) {
-                    $cancelled => $i < $milestone ? 'done' : 'off',
+                    // The stage it had reached counts as done; nothing after it was.
+                    $cancelled => $i <= $milestone ? 'done' : 'off',
                     $i < $milestone || ($i === $milestone && $step->finished) => 'done',
                     $i === $milestone => 'current',
                     default => 'todo',
@@ -77,7 +78,7 @@
                 @endif
             </div>
 
-            @if ($step->action && ! $step->finished)
+            @if ($step->action && ! $step->finished && ($canRunAction ?? false))
                 <x-filament::button
                     wire:click="mountAction('{{ $step->action }}')"
                     :color="$step->isReady() ? 'primary' : 'gray'"

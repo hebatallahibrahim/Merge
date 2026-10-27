@@ -21,6 +21,12 @@ use Filament\Schemas\Schema;
  * A gift-driven project fills most of this in as it progresses. A
  * historical one is typed in, so the fields a gift would have supplied —
  * the donor, the stage, the completion date — are all editable here.
+ *
+ * Stage, funding, money and partner are only settable on create. On a
+ * live project they move through the stage and funding actions, which
+ * check each step and write the history; editing them here bypassed
+ * both. Disabled fields are not dehydrated, so saving leaves them as
+ * they are rather than blanking them.
  */
 class ProjectForm
 {
@@ -58,7 +64,11 @@ class ProjectForm
                         ])
                         ->default('donation_received')
                         ->required()
-                        ->helperText('Editable here because historical work arrives already finished.'),
+                        ->disabledOn('edit')
+                        ->dehydrated(fn (string $operation): bool => $operation !== 'edit')
+                        ->helperText(fn (string $operation): string => $operation === 'edit'
+                            ? 'Changed with the stage actions, which check each move and record it.'
+                            : 'Set here only because historical work arrives already finished.'),
 
                     Select::make('payment_status')
                         ->label('Funding')
@@ -69,6 +79,8 @@ class ProjectForm
                             'fully_funded' => 'Fully funded',
                         ])
                         ->default('not_funded')
+                        ->disabledOn('edit')
+                        ->dehydrated(fn (string $operation): bool => $operation !== 'edit')
                         ->required(),
                 ]),
 
@@ -99,7 +111,12 @@ class ProjectForm
                             ? Implementer::whereHas('countries', fn ($q) => $q->whereKey($get('country_id')))
                                 ->orderBy('name')->pluck('name', 'implementers.id')->all()
                             : Implementer::orderBy('name')->pluck('name', 'id')->all())
-                        ->searchable(),
+                        ->searchable()
+                        // On a live project the partner comes from the signed
+                        // contract; changing it here would leave the contract
+                        // naming someone else.
+                        ->disabledOn('edit')
+                        ->dehydrated(fn (string $operation): bool => $operation !== 'edit'),
 
                     TextInput::make('latitude')->numeric(),
                     TextInput::make('longitude')->numeric(),
@@ -109,8 +126,10 @@ class ProjectForm
                 ->columnSpanFull()
                 ->columns(2)
                 ->schema([
-                    TextInput::make('contracted_amount')->label('Cost')->numeric()->prefix('$'),
-                    TextInput::make('amount_received')->label('Funds received')->numeric()->prefix('$'),
+                    TextInput::make('contracted_amount')->label('Cost')->numeric()->prefix('$')
+                        ->disabledOn('edit')->dehydrated(fn (string $operation): bool => $operation !== 'edit'),
+                    TextInput::make('amount_received')->label('Funds received')->numeric()->prefix('$')
+                        ->disabledOn('edit')->dehydrated(fn (string $operation): bool => $operation !== 'edit'),
                     TextInput::make('actual_depth')->label('Actual depth (m)')->numeric(),
                     DatePicker::make('completed_at')->label('Completion date'),
                     DatePicker::make('closed_at')->label('Closed on'),
