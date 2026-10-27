@@ -27,9 +27,10 @@ final readonly class ChooseEngineeringStages
 {
     /**
      * @param  array<int, string>  $stages  Stage values that apply; the rest become not applicable.
+     * @param  array<int, string>|null  $optional  Of those, the ones that are optional. Null takes the template's word.
      * @return array<int, string> Labels of the stages left as they were because work had begun.
      */
-    public function handle(Project $project, ?EngineeringTemplate $template, array $stages): array
+    public function handle(Project $project, ?EngineeringTemplate $template, array $stages, ?array $optional = null): array
     {
         if ($project->status instanceof Closed || $project->status instanceof Cancelled) {
             throw InvalidProjectTransition::projectFinished();
@@ -37,20 +38,23 @@ final readonly class ChooseEngineeringStages
 
         $kept = [];
 
-        DB::transaction(function () use ($project, $template, $stages, &$kept) {
+        DB::transaction(function () use ($project, $template, $stages, $optional, &$kept) {
             $project->forceFill(['engineering_template_id' => $template?->getKey()])->save();
 
             foreach ($project->engineeringStages()->withCount('submissions')->get() as $row) {
                 /** @var ProjectEngineeringStage $row */
                 $applies = in_array($row->stage->value, $stages, true);
 
-                // Required unless the template says optional; a stage the
-                // template leaves out but the team ticks is required.
+                // As the team marked it; failing that, required unless the
+                // template says optional (a stage the template leaves out
+                // but the team ticks is required).
+                $isOptional = $optional !== null
+                    ? in_array($row->stage->value, $optional, true)
+                    : $template?->requirementFor($row->stage) === WellTypeStage::OPTIONAL;
+
                 $requirement = ! $applies
                     ? WellTypeStage::NOT_APPLICABLE
-                    : ($template?->requirementFor($row->stage) === WellTypeStage::OPTIONAL
-                        ? WellTypeStage::OPTIONAL
-                        : WellTypeStage::REQUIRED);
+                    : ($isOptional ? WellTypeStage::OPTIONAL : WellTypeStage::REQUIRED);
 
                 // A stage with work keeps everything, including the template
                 // its checklist came from: what it asks for must not change

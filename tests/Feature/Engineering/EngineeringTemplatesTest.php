@@ -299,6 +299,31 @@ class EngineeringTemplatesTest extends TestCase
         $this->assertEqualsCanonicalizing(['field_assessment', 'handover'], $this->applying($project));
     }
 
+    public function test_the_tab_shows_only_the_chosen_stages_and_marks_optional_ones(): void
+    {
+        $project = $this->project();
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::Engineering]));
+        Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class])
+            ->callAction(TestAction::make('chooseStages')->table(), data: [
+                'template_id' => $this->small()->id,
+                'stages' => ChooseEngineeringStages::stagesIn($this->small()),
+                'optional' => ['water_quality_testing'],
+            ])
+            ->assertHasNoActionErrors();
+
+        $this->assertSame('optional', $this->stage($project, EngineeringStage::WaterQualityTesting)->requirement);
+        $this->assertSame('required', $this->stage($project, EngineeringStage::Handover)->requirement);
+
+        $shown = $project->engineeringStages()->whereIn('stage', ['field_assessment', 'drilling_and_completion', 'water_quality_testing', 'handover'])->get();
+        $hidden = $this->stage($project, EngineeringStage::FeasibilityDecision);
+
+        Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $project->refresh(), 'pageClass' => ViewProject::class])
+            ->assertCanSeeTableRecords($shown)
+            ->assertCanNotSeeTableRecords([$hidden])
+            ->assertSee('4 of 16 stages');
+    }
+
     public function test_a_projects_stage_and_items_can_be_made_optional_or_required(): void
     {
         $project = $this->project();

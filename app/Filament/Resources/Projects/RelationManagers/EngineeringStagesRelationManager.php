@@ -171,6 +171,10 @@ class EngineeringStagesRelationManager extends RelationManager
                     ->where('requirement', '!=', 'not_applicable')
                     ->map(fn (ProjectEngineeringStage $s): string => $s->stage->value)
                     ->values()->all(),
+                'optional' => $project()->engineeringStages
+                    ->where('requirement', 'optional')
+                    ->map(fn (ProjectEngineeringStage $s): string => $s->stage->value)
+                    ->values()->all(),
             ])
             ->schema([
                 Radio::make('template_id')
@@ -186,7 +190,9 @@ class EngineeringStagesRelationManager extends RelationManager
                     ->live()
                     ->afterStateUpdated(function (mixed $state, callable $set) use ($template, $ticksFor) {
                         if (($chosen = $template($state)) !== null) {
-                            $set('stages', $ticksFor($chosen));
+                            $set('stages', $ticks = $ticksFor($chosen));
+                            $set('optional', array_values(array_filter($ticks,
+                                fn (string $s): bool => $chosen->requirementFor(EngineeringStage::from($s)) === WellTypeStage::OPTIONAL)));
                         }
                     }),
 
@@ -217,6 +223,35 @@ class EngineeringStagesRelationManager extends RelationManager
                         if ($chosen !== null && collect($ticksFor($chosen))->sort()->values()->all() !== $ticked) {
                             $set('template_id', self::CUSTOM);
                         }
+
+                        // An unticked stage cannot stay marked optional.
+                        $set('optional', array_values(array_intersect((array) $get('optional'), (array) $state)));
+                    }),
+
+                // The client's "required or not" for each chosen stage, set in
+                // the same window. Unticked here means required.
+                CheckboxList::make('optional')
+                    ->label('Which of these are optional?')
+                    ->helperText('Leave unticked for required. An optional stage owes nothing and does not hold the well up.')
+                    ->options(fn (callable $get): array => collect(EngineeringStage::cases())
+                        ->filter(fn (EngineeringStage $s): bool => in_array($s->value, (array) $get('stages'), true))
+                        ->mapWithKeys(fn (EngineeringStage $s): array => [$s->value => "{$s->sequence()}. {$s->label()}"])
+                        ->all())
+                    ->disableOptionWhen(fn (string $value): bool => array_key_exists($value, $locked()))
+                    ->in(array_map(fn (EngineeringStage $s): string => $s->value, EngineeringStage::cases()))
+                    ->visible(fn (callable $get): bool => (array) $get('stages') !== [])
+                    ->columns(2)
+                    ->live()
+                    ->afterStateUpdated(function (callable $get, callable $set) use ($template) {
+                        // Marking a stage differently from the template is a custom choice too.
+                        if (($chosen = $template($get('template_id'))) !== null) {
+                            $differs = collect((array) $get('stages'))->contains(fn (string $s): bool => in_array($s, (array) $get('optional'), true)
+                                !== ($chosen->requirementFor(EngineeringStage::from($s)) === WellTypeStage::OPTIONAL));
+
+                            if ($differs) {
+                                $set('template_id', self::CUSTOM);
+                            }
+                        }
                     }),
             ])
             ->action(function (array $data) use ($project, $template): void {
@@ -227,6 +262,7 @@ class EngineeringStagesRelationManager extends RelationManager
                         $project(),
                         $template($data['template_id'] ?? null),
                         array_values((array) ($data['stages'] ?? [])),
+                        array_values((array) ($data['optional'] ?? [])),
                     );
                 });
 
@@ -271,11 +307,20 @@ class EngineeringStagesRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn ($query) => $query->with('project'))
+            // Only the stages this well goes through: the client wants a small
+            // well to show its four, not sixteen with twelve marked N/A. The
+            // others stay on the record (Choose stages ticks them back on). A
+            // stage waived by hand keeps its requirement, so it still shows.
+            ->modifyQueryUsing(fn ($query) => $query->with('project')
+                ->where('requirement', '!=', WellTypeStage::NOT_APPLICABLE))
             ->headerActions([$this->chooseStagesAction()])
-            ->description(fn (): string => ($template = $this->getOwnerRecord()->engineeringTemplate)
-                ? "Template: {$template->name}"
-                : 'Template: custom stages')
+            ->description(function (): string {
+                $project = $this->getOwnerRecord();
+                $used = $project->engineeringStages()->where('requirement', '!=', WellTypeStage::NOT_APPLICABLE)->count();
+
+                return ($project->engineeringTemplate ? "Template: {$project->engineeringTemplate->name}" : 'Custom stages')
+                    ." · {$used} of ".count(EngineeringStage::cases()).' stages';
+            })
             ->columns([
                 TextColumn::make('sequence')->label('#')->sortable(),
 
