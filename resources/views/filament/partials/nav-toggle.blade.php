@@ -2,7 +2,7 @@
 <button
     type="button"
     class="wms-nav-toggle"
-    x-data="{ open: document.documentElement.classList.contains('wms-nav-open') }"
+    x-data="{ open: (() => { try { return localStorage.getItem('wms-nav-open') === '1' } catch (e) { return false } })() }"
     x-on:click="
         open = ! open;
         document.documentElement.classList.toggle('wms-nav-open', open);

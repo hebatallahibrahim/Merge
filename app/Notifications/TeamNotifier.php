@@ -108,7 +108,7 @@ final readonly class TeamNotifier
         $this->send(
             Notification::make()
                 ->title("{$project->project_id} is funded")
-                ->body("{$project->payment_status->label()}: ready for Start execution once the gates are signed.")
+                ->body("{$project->payment_status->label()}. Drilling can start once the feasibility and permits approvals are signed.")
                 ->icon('heroicon-o-banknotes')
                 ->iconColor('success')
                 ->actions([$this->openProject($project)]),

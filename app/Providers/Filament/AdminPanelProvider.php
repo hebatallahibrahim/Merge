@@ -81,7 +81,9 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
-                fn (): string => '<script>try{if(localStorage.getItem("wms-nav-open")==="1")document.documentElement.classList.add("wms-nav-open")}catch(e){}</script>',
+                // Again after each in-app navigation, which swaps the page
+                // without a reload and drops the class.
+                fn (): string => '<script>(function(){function a(){try{document.documentElement.classList.toggle("wms-nav-open",localStorage.getItem("wms-nav-open")==="1")}catch(e){}}a();document.addEventListener("livewire:navigated",a)})();</script>',
             )
             ->renderHook(
                 PanelsRenderHook::TOPBAR_LOGO_AFTER,
