@@ -263,6 +263,39 @@ class EngineeringTemplatesTest extends TestCase
         $this->assertSame('required', $this->stage($project, EngineeringStage::PermitsAndApprovals)->requirement);
     }
 
+    public function test_custom_stages_apply_without_a_template(): void
+    {
+        $project = $this->project();
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::Engineering]));
+        Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class])
+            ->callAction(TestAction::make('chooseStages')->table(), data: [
+                'template_id' => 'custom',
+                'stages' => ['field_assessment', 'handover'],
+            ])
+            ->assertHasNoActionErrors();
+
+        $this->assertNull($project->refresh()->engineering_template_id);
+        $this->assertEqualsCanonicalizing(['field_assessment', 'handover'], $this->applying($project));
+    }
+
+    public function test_only_the_two_ready_made_templates_stay_on_offer(): void
+    {
+        $this->assertEqualsCanonicalizing(
+            ['Full well (all 16 stages)', 'Small well (4 stages)'],
+            EngineeringTemplate::where('is_active', true)->pluck('name')->all(),
+        );
+        $this->assertFalse(WellType::whereHas('engineeringTemplate', fn ($q) => $q->where('is_active', false))->exists());
+    }
+
+    public function test_templates_and_deliverables_are_not_in_the_side_menu(): void
+    {
+        $this->get('/admin')
+            ->assertOk()
+            ->assertDontSee('Stage templates')
+            ->assertDontSee('Stage deliverables');
+    }
+
     public function test_a_template_is_created_with_its_stages_items_and_well_types(): void
     {
         $type = WellType::where('slug', 'shallow-solar')->firstOrFail();

@@ -46,6 +46,9 @@ class EngineeringStagesRelationManager extends RelationManager
 
     protected static ?string $title = 'Engineering';
 
+    /** "Custom stages" in the stage chooser: no template, ticked by hand. */
+    private const CUSTOM = 'custom';
+
     /**
      * Engineering signs off the stages; Operations runs the project and
      * hands in what the partner sends. Everyone else reads. Which role
@@ -121,9 +124,12 @@ class EngineeringStagesRelationManager extends RelationManager
     }
 
     /**
-     * Picks a template for this well and ticks stages on or off where it
-     * differs. Stages with work on them are greyed out: they keep what
-     * they have (ChooseEngineeringStages).
+     * The well's stages, picked in one window: one of the two ready-made
+     * templates (large well, all sixteen; small well, four) or "Custom",
+     * ticking stages by hand. Under each stage is what it asks for, so
+     * the choice is made knowing what the partner will owe. Stages with
+     * work on them are greyed out: they keep what they have
+     * (ChooseEngineeringStages).
      */
     private function chooseStagesAction(): Action
     {
@@ -134,62 +140,83 @@ class EngineeringStagesRelationManager extends RelationManager
             ->mapWithKeys(fn (ProjectEngineeringStage $s): array => [$s->stage->value => $s->status !== ProjectEngineeringStage::NOT_APPLICABLE])
             ->all();
 
+        // What a template would tick, with stages that have work keeping theirs.
+        $ticksFor = function (EngineeringTemplate $template) use ($locked): array {
+            $keep = $locked();
+            $stages = array_diff(ChooseEngineeringStages::stagesIn($template), array_keys($keep));
+
+            return array_values([...$stages, ...array_keys(array_filter($keep))]);
+        };
+
+        $template = fn (mixed $id): ?EngineeringTemplate => filled($id) && $id !== self::CUSTOM
+            ? EngineeringTemplate::with('stages')->find($id)
+            : null;
+
         return Action::make('chooseStages')
             ->label('Choose stages')
             ->icon('heroicon-o-adjustments-horizontal')
-            ->modalWidth('3xl')
-            ->modalDescription('Pick the template for this well, then tick or untick stages where this well differs. Greyed-out stages have work on them and stay as they are.')
+            ->modalHeading('Engineering stages for this well')
+            ->modalDescription('Pick a template, or Custom to tick the stages yourself. Under each stage is what it asks for. Greyed-out stages have work on them and stay as they are.')
+            ->modalWidth('4xl')
+            ->modalSubmitActionLabel('Apply')
             ->visible(fn (): bool => self::canChooseStages($project()))
             ->fillForm(fn (): array => [
-                'template_id' => $project()->engineering_template_id,
+                'template_id' => $project()->engineering_template_id ?? self::CUSTOM,
                 'stages' => $project()->engineeringStages
                     ->where('requirement', '!=', 'not_applicable')
                     ->map(fn (ProjectEngineeringStage $s): string => $s->stage->value)
                     ->values()->all(),
             ])
             ->schema([
-                Select::make('template_id')
+                Radio::make('template_id')
                     ->label('Template')
-                    ->options(fn (): array => EngineeringTemplate::where('is_active', true)->with('stages')->orderBy('name')->get()
-                        ->mapWithKeys(fn (EngineeringTemplate $t): array => [$t->getKey() => "{$t->name} · {$t->summary()}"])
-                        ->all())
-                    ->placeholder('No template (choose by hand)')
+                    ->options(fn (): array => EngineeringTemplate::where('is_active', true)->orderBy('id')->pluck('name', 'id')->all()
+                        + [self::CUSTOM => 'Custom stages'])
+                    ->descriptions(fn (): array => EngineeringTemplate::where('is_active', true)->with('stages')->orderBy('id')->get()
+                        ->mapWithKeys(fn (EngineeringTemplate $t): array => [$t->getKey() => $t->summary()])
+                        ->all()
+                        + [self::CUSTOM => 'Tick the stages this well goes through'])
+                    ->columns(3)
+                    ->required()
                     ->live()
-                    ->afterStateUpdated(function (mixed $state, callable $set) use ($locked) {
-                        $template = filled($state) ? EngineeringTemplate::with('stages')->find($state) : null;
-
-                        if ($template === null) {
-                            return;
+                    ->afterStateUpdated(function (mixed $state, callable $set) use ($template, $ticksFor) {
+                        if (($chosen = $template($state)) !== null) {
+                            $set('stages', $ticksFor($chosen));
                         }
-
-                        // Stages with work on them keep their tick whatever the template says.
-                        $keep = $locked();
-                        $stages = array_diff(ChooseEngineeringStages::stagesIn($template), array_keys($keep));
-
-                        $set('stages', array_values([...$stages, ...array_keys(array_filter($keep))]));
-                    })
-                    ->helperText('Templates are set up under Reference data > Stage templates.'),
+                    }),
 
                 CheckboxList::make('stages')
                     ->label('Stages this well goes through')
                     ->options(collect(EngineeringStage::cases())
                         ->mapWithKeys(fn (EngineeringStage $s): array => [$s->value => "{$s->sequence()}. {$s->label()}"])
                         ->all())
-                    ->descriptions(collect(EngineeringStage::cases())
-                        ->filter(fn (EngineeringStage $s): bool => $s->isApprovalGate() || $s->isRecordedOutcome())
-                        ->mapWithKeys(fn (EngineeringStage $s): array => [$s->value => $s->isApprovalGate() ? 'Approval gate' : 'Recorded before closing'])
+                    ->descriptions(fn (callable $get): array => collect(EngineeringStage::cases())
+                        ->mapWithKeys(fn (EngineeringStage $s): array => [
+                            $s->value => self::asksFor($s, $template($get('template_id')), $project()->well_type_id),
+                        ])
+                        ->filter()
                         ->all())
                     ->disableOptionWhen(fn (string $value): bool => array_key_exists($value, $locked()))
                     ->columns(2)
-                    ->bulkToggleable(),
+                    ->bulkToggleable()
+                    ->live()
+                    // Ticking differently from the template is a custom choice.
+                    ->afterStateUpdated(function (mixed $state, callable $get, callable $set) use ($template, $ticksFor) {
+                        $chosen = $template($get('template_id'));
+                        $ticked = collect((array) $state)->sort()->values()->all();
+
+                        if ($chosen !== null && collect($ticksFor($chosen))->sort()->values()->all() !== $ticked) {
+                            $set('template_id', self::CUSTOM);
+                        }
+                    }),
             ])
-            ->action(function (array $data) use ($project): void {
+            ->action(function (array $data) use ($project, $template): void {
                 $kept = [];
 
-                $done = DomainStep::attempt(function () use ($project, $data, &$kept) {
+                $done = DomainStep::attempt(function () use ($project, $data, $template, &$kept) {
                     $kept = app(ChooseEngineeringStages::class)->handle(
                         $project(),
-                        filled($data['template_id'] ?? null) ? EngineeringTemplate::find($data['template_id']) : null,
+                        $template($data['template_id'] ?? null),
                         array_values((array) ($data['stages'] ?? [])),
                     );
                 });
@@ -207,14 +234,39 @@ class EngineeringStagesRelationManager extends RelationManager
             });
     }
 
+    /**
+     * "Approval gate · Site photographs (Photo, 4) · Survey report (Link)":
+     * what a stage asks for under the chosen template, or the general list
+     * where the template sets none (and for custom stages).
+     */
+    private static function asksFor(EngineeringStage $stage, ?EngineeringTemplate $template, ?int $wellTypeId): string
+    {
+        $own = $template === null ? collect() : StageDeliverableDefinition::where('stage', $stage->value)
+            ->whereHas('templateStage', fn ($q) => $q->where('engineering_template_id', $template->getKey()))
+            ->orderBy('id')->get();
+
+        $items = $own->isNotEmpty() ? $own : StageDeliverableDefinition::where('stage', $stage->value)
+            ->whereNull('engineering_template_stage_id')
+            ->where(fn ($q) => $q->whereNull('well_type_id')->orWhere('well_type_id', $wellTypeId))
+            ->orderBy('id')->get();
+
+        return collect([
+            $stage->isApprovalGate() ? 'Approval gate' : null,
+            $stage->isRecordedOutcome() ? 'Recorded before closing' : null,
+            ...$items->map(fn (StageDeliverableDefinition $d): string => $d->name.' ('.$d->typeLabel()
+                .($d->minimum_count > 1 ? ", {$d->minimum_count}" : '')
+                .($d->is_required ? '' : ', optional').')')->all(),
+        ])->filter()->implode(' · ');
+    }
+
     public function table(Table $table): Table
     {
         return $table
             ->modifyQueryUsing(fn ($query) => $query->with('project'))
             ->headerActions([$this->chooseStagesAction()])
-            ->description(fn (): ?string => ($template = $this->getOwnerRecord()->engineeringTemplate)
+            ->description(fn (): string => ($template = $this->getOwnerRecord()->engineeringTemplate)
                 ? "Template: {$template->name}"
-                : null)
+                : 'Template: custom stages')
             ->columns([
                 TextColumn::make('sequence')->label('#')->sortable(),
 

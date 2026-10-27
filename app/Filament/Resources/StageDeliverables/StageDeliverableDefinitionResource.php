@@ -35,6 +35,10 @@ class StageDeliverableDefinitionResource extends Resource
 
     protected static ?int $navigationSort = 11;
 
+    // Shown under each stage on the project's Engineering tab instead;
+    // the client does not want it in the side menu.
+    protected static bool $shouldRegisterNavigation = false;
+
     /** The general list only. Template items are edited with their template. */
     public static function getEloquentQuery(): Builder
     {

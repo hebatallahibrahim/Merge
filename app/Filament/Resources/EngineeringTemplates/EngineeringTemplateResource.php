@@ -37,6 +37,10 @@ class EngineeringTemplateResource extends Resource
 
     protected static ?int $navigationSort = 10;
 
+    // The client wants templates picked on the project's Engineering tab,
+    // not kept as a page in the side menu.
+    protected static bool $shouldRegisterNavigation = false;
+
     public static function form(Schema $schema): Schema
     {
         return EngineeringTemplateForm::configure($schema);
