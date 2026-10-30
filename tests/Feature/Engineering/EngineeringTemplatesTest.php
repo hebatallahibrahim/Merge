@@ -6,6 +6,7 @@ namespace Tests\Feature\Engineering;
 
 use App\Domain\Engineering\Actions\ChooseEngineeringStages;
 use App\Domain\Engineering\Actions\InitialiseEngineeringStages;
+use App\Domain\Engineering\Actions\SaveStagesAsTemplate;
 use App\Domain\Engineering\Actions\SetStageRequirements;
 use App\Domain\Engineering\Actions\SubmitStageDeliverable;
 use App\Domain\Engineering\Models\EngineeringStage;
@@ -369,6 +370,70 @@ class EngineeringTemplatesTest extends TestCase
             ])
             ->assertHasActionErrors(['template_name' => 'unique']);
         $this->assertCount(4, $this->applying($second));
+    }
+
+    public function test_a_template_can_be_renamed_and_its_stages_changed(): void
+    {
+        $project = $this->project();
+        app(ChooseEngineeringStages::class)->handle($project, $this->small(), ChooseEngineeringStages::stagesIn($this->small()));
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::Engineering]));
+        Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $project->refresh(), 'pageClass' => ViewProject::class])
+            ->callAction(TestAction::make('editTemplate')->table(), data: [
+                'template_id' => $this->small()->id,
+                'name' => 'Small well (3 stages)',
+                'stages' => ['field_assessment', 'drilling_and_completion', 'handover'],
+                'optional' => ['handover'],
+            ])
+            ->assertHasNoActionErrors()
+            ->assertNotified('Template "Small well (3 stages)" saved');
+
+        $template = EngineeringTemplate::where('name', 'Small well (3 stages)')->firstOrFail();
+        $this->assertSame('not_applicable', $template->requirementFor(EngineeringStage::WaterQualityTesting));
+        $this->assertSame('optional', $template->requirementFor(EngineeringStage::Handover));
+
+        // The well already on it keeps its four stages.
+        $this->assertCount(4, $this->applying($project));
+
+        // Another template's name is refused.
+        Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class])
+            ->callAction(TestAction::make('editTemplate')->table(), data: [
+                'template_id' => $template->id,
+                'name' => 'Full well (all 16 stages)',
+                'stages' => ['handover'],
+            ])
+            ->assertHasActionErrors(['name' => 'unique']);
+    }
+
+    public function test_an_unused_template_is_deleted_and_one_in_use_is_hidden(): void
+    {
+        $unused = app(SaveStagesAsTemplate::class)->handle('Spare template', ['handover']);
+        $used = app(SaveStagesAsTemplate::class)->handle('Medium well', ['field_assessment', 'handover']);
+        WellType::where('slug', 'solar-well')->update(['engineering_template_id' => $used->id]);
+        $project = $this->project();
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::Operations]));
+        Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class])
+            ->assertActionHidden(TestAction::make('deleteTemplate')->table());
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::Engineering]));
+        Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class])
+            ->callAction(TestAction::make('deleteTemplate')->table(), data: ['template_id' => $unused->id])
+            ->assertNotified('Template "Spare template" deleted')
+            ->callAction(TestAction::make('deleteTemplate')->table(), data: ['template_id' => $used->id])
+            ->assertNotified('Template "Medium well" deleted');
+
+        $this->assertNull(EngineeringTemplate::find($unused->id));
+
+        $used->refresh();
+        $this->assertFalse($used->is_active);
+        $this->assertStringStartsWith('Medium well (removed', $used->name);
+        $this->assertSame($used->id, $project->refresh()->engineering_template_id, 'The well keeps its stages.');
+        $this->assertCount(2, $this->applying($project));
+        $this->assertNull(WellType::where('slug', 'solar-well')->value('engineering_template_id'), 'New wells no longer start from it.');
+
+        // The name is free again.
+        $this->assertSame('Medium well', app(SaveStagesAsTemplate::class)->handle('Medium well', ['handover'])->name);
     }
 
     public function test_a_projects_stage_and_items_can_be_made_optional_or_required(): void

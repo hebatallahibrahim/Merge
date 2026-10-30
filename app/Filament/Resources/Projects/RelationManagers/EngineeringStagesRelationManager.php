@@ -7,9 +7,11 @@ namespace App\Filament\Resources\Projects\RelationManagers;
 use App\Domain\Document\Models\ProjectDocument;
 use App\Domain\Engineering\Actions\ApproveEngineeringStage;
 use App\Domain\Engineering\Actions\ChooseEngineeringStages;
+use App\Domain\Engineering\Actions\RemoveEngineeringTemplate;
 use App\Domain\Engineering\Actions\SaveStagesAsTemplate;
 use App\Domain\Engineering\Actions\SetStageRequirements;
 use App\Domain\Engineering\Actions\SubmitStageDeliverable;
+use App\Domain\Engineering\Actions\UpdateEngineeringTemplate;
 use App\Domain\Engineering\Models\EngineeringStage;
 use App\Domain\Engineering\Models\EngineeringTemplate;
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
@@ -309,6 +311,147 @@ class EngineeringStagesRelationManager extends RelationManager
             });
     }
 
+    /** The templates on offer, for picking one to edit or remove. */
+    private static function templateOptions(): array
+    {
+        return EngineeringTemplate::where('is_active', true)->orderBy('id')->pluck('name', 'id')->all();
+    }
+
+    private static function stageOptions(): array
+    {
+        return collect(EngineeringStage::cases())
+            ->mapWithKeys(fn (EngineeringStage $s): array => [$s->value => "{$s->sequence()}. {$s->label()}"])
+            ->all();
+    }
+
+    /**
+     * Renames a template and changes its stages, here on the Engineering
+     * tab where templates are picked (the client does not want them in
+     * the side menu). Wells already on it keep their stages.
+     */
+    private function editTemplateAction(): Action
+    {
+        $fill = function (mixed $id, callable $set): void {
+            $template = filled($id) ? EngineeringTemplate::with('stages')->find($id) : null;
+
+            if ($template === null) {
+                return;
+            }
+
+            $stages = ChooseEngineeringStages::stagesIn($template);
+            $set('name', $template->name);
+            $set('stages', $stages);
+            $set('optional', array_values(array_filter($stages,
+                fn (string $s): bool => $template->requirementFor(EngineeringStage::from($s)) === WellTypeStage::OPTIONAL)));
+        };
+
+        return Action::make('editTemplate')
+            ->label('Edit a template')
+            ->icon('heroicon-o-pencil-square')
+            ->modalHeading('Edit a template')
+            ->modalDescription('Wells that pick this template from now on get the new stages. Wells already on it keep theirs.')
+            ->modalWidth('5xl')
+            ->stickyModalHeader()
+            ->stickyModalFooter()
+            ->modalSubmitActionLabel('Save template')
+            ->visible(fn (): bool => auth()->user()?->role?->approvesEngineering() ?? false)
+            ->fillForm(function (): array {
+                $template = $this->getOwnerRecord()->engineeringTemplate;
+
+                return ['template_id' => $template?->is_active ? $template->getKey() : null];
+            })
+            ->schema([
+                Select::make('template_id')
+                    ->label('Template')
+                    ->options(fn (): array => self::templateOptions())
+                    ->required()
+                    ->live()
+                    ->afterStateHydrated(fn (mixed $state, callable $set) => $fill($state, $set))
+                    ->afterStateUpdated(fn (mixed $state, callable $set) => $fill($state, $set)),
+
+                TextInput::make('name')
+                    ->label('Name')
+                    ->required()
+                    ->maxLength(255)
+                    ->unique(EngineeringTemplate::class, 'name', ignorable: fn (callable $get) => filled($get('template_id')) ? EngineeringTemplate::find($get('template_id')) : null)
+                    ->validationMessages(['unique' => 'There is already a template with this name.'])
+                    ->visible(fn (callable $get): bool => filled($get('template_id'))),
+
+                CheckboxList::make('stages')
+                    ->label('Stages in this template')
+                    ->options(self::stageOptions())
+                    ->required()
+                    ->columns(['default' => 1, 'md' => 2, 'xl' => 3])
+                    ->bulkToggleable()
+                    ->live()
+                    ->afterStateUpdated(fn (mixed $state, callable $get, callable $set) => $set('optional', array_values(array_intersect((array) $get('optional'), (array) $state))))
+                    ->visible(fn (callable $get): bool => filled($get('template_id'))),
+
+                CheckboxList::make('optional')
+                    ->label('Which of these are optional?')
+                    ->helperText('Leave unticked for required.')
+                    ->options(fn (callable $get): array => array_intersect_key(self::stageOptions(), array_flip((array) $get('stages'))))
+                    ->columns(['default' => 1, 'md' => 2, 'xl' => 4])
+                    ->visible(fn (callable $get): bool => filled($get('template_id')) && (array) $get('stages') !== []),
+            ])
+            ->action(function (array $data): void {
+                $template = EngineeringTemplate::findOrFail($data['template_id']);
+
+                app(UpdateEngineeringTemplate::class)->handle(
+                    $template,
+                    (string) $data['name'],
+                    array_values((array) ($data['stages'] ?? [])),
+                    array_values((array) ($data['optional'] ?? [])),
+                );
+
+                Notification::make()->success()->title("Template \"{$data['name']}\" saved")->send();
+            });
+    }
+
+    /**
+     * Takes a template off the list. One no well has used is deleted; one
+     * in use is only hidden, so those wells keep their stages
+     * (RemoveEngineeringTemplate).
+     */
+    private function deleteTemplateAction(): Action
+    {
+        return Action::make('deleteTemplate')
+            ->label('Delete a template')
+            ->icon('heroicon-o-trash')
+            ->color('danger')
+            ->modalHeading('Delete a template')
+            ->modalDescription('It will no longer be offered. Wells already on it keep their stages.')
+            ->modalSubmitActionLabel('Delete')
+            ->visible(fn (): bool => auth()->user()?->role?->approvesEngineering() ?? false)
+            ->schema([
+                Select::make('template_id')
+                    ->label('Template')
+                    ->options(fn (): array => self::templateOptions())
+                    ->required()
+                    ->live()
+                    ->helperText(function (callable $get): ?string {
+                        $template = filled($get('template_id')) ? EngineeringTemplate::withCount('projects')->find($get('template_id')) : null;
+
+                        return match (true) {
+                            $template === null => null,
+                            $template->projects_count === 1 => '1 well uses this template and will keep its stages.',
+                            $template->projects_count > 1 => "{$template->projects_count} wells use this template and will keep their stages.",
+                            default => 'No well uses this template.',
+                        };
+                    }),
+            ])
+            ->action(function (array $data): void {
+                $template = EngineeringTemplate::findOrFail($data['template_id']);
+                $name = $template->name;
+
+                app(RemoveEngineeringTemplate::class)->handle($template);
+
+                $this->dispatch('project-updated');
+
+                Notification::make()->success()->title("Template \"{$name}\" deleted")->send();
+            });
+    }
+
     /**
      * "Approval gate · Site photographs (Photo, 4) · Survey report (Link)":
      * what a stage asks for under the chosen template, or the general list
@@ -343,7 +486,14 @@ class EngineeringStagesRelationManager extends RelationManager
             // stage waived by hand keeps its requirement, so it still shows.
             ->modifyQueryUsing(fn ($query) => $query->with('project')
                 ->where('requirement', '!=', WellTypeStage::NOT_APPLICABLE))
-            ->headerActions([$this->chooseStagesAction()])
+            ->headerActions([
+                ActionGroup::make([$this->editTemplateAction(), $this->deleteTemplateAction()])
+                    ->label('Templates')
+                    ->icon('heroicon-m-rectangle-stack')
+                    ->button()
+                    ->color('gray'),
+                $this->chooseStagesAction(),
+            ])
             ->description(function (): string {
                 $project = $this->getOwnerRecord();
                 $used = $project->engineeringStages()->where('requirement', '!=', WellTypeStage::NOT_APPLICABLE)->count();
