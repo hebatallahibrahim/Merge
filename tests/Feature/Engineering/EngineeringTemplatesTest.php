@@ -324,6 +324,53 @@ class EngineeringTemplatesTest extends TestCase
             ->assertSee('4 of 16 stages');
     }
 
+    public function test_custom_stages_can_be_saved_as_a_named_template_and_used_again(): void
+    {
+        $first = $this->project();
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::Engineering]));
+        Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $first, 'pageClass' => ViewProject::class])
+            ->callAction(TestAction::make('chooseStages')->table(), data: [
+                'template_id' => 'custom',
+                'stages' => ['field_assessment', 'drilling_and_completion', 'development_and_pumping_test', 'handover'],
+                'optional' => ['development_and_pumping_test'],
+                'save_template' => true,
+                'template_name' => 'Medium well (4 stages)',
+            ])
+            ->assertHasNoActionErrors()
+            ->assertNotified('Stages updated and saved as "Medium well (4 stages)"');
+
+        $saved = EngineeringTemplate::where('name', 'Medium well (4 stages)')->firstOrFail();
+        $this->assertTrue($saved->is_active);
+        $this->assertSame($saved->id, $first->refresh()->engineering_template_id);
+        $this->assertSame('optional', $saved->requirementFor(EngineeringStage::DevelopmentAndPumpingTest));
+        $this->assertSame('not_applicable', $saved->requirementFor(EngineeringStage::FeasibilityDecision));
+
+        // The next well picks it like any other template.
+        $second = $this->project();
+        Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $second, 'pageClass' => ViewProject::class])
+            ->callAction(TestAction::make('chooseStages')->table(), data: [
+                'template_id' => $saved->id,
+                'stages' => ChooseEngineeringStages::stagesIn($saved),
+                'optional' => ['development_and_pumping_test'],
+            ])
+            ->assertHasNoActionErrors();
+
+        $this->assertEqualsCanonicalizing(['field_assessment', 'drilling_and_completion', 'development_and_pumping_test', 'handover'], $this->applying($second));
+        $this->assertSame('optional', $this->stage($second, EngineeringStage::DevelopmentAndPumpingTest)->requirement);
+
+        // A name already taken is refused, and nothing is changed.
+        Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $second, 'pageClass' => ViewProject::class])
+            ->callAction(TestAction::make('chooseStages')->table(), data: [
+                'template_id' => 'custom',
+                'stages' => ['handover'],
+                'save_template' => true,
+                'template_name' => 'Small well (4 stages)',
+            ])
+            ->assertHasActionErrors(['template_name' => 'unique']);
+        $this->assertCount(4, $this->applying($second));
+    }
+
     public function test_a_projects_stage_and_items_can_be_made_optional_or_required(): void
     {
         $project = $this->project();

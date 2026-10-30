@@ -7,6 +7,7 @@ namespace App\Filament\Resources\Projects\RelationManagers;
 use App\Domain\Document\Models\ProjectDocument;
 use App\Domain\Engineering\Actions\ApproveEngineeringStage;
 use App\Domain\Engineering\Actions\ChooseEngineeringStages;
+use App\Domain\Engineering\Actions\SaveStagesAsTemplate;
 use App\Domain\Engineering\Actions\SetStageRequirements;
 use App\Domain\Engineering\Actions\SubmitStageDeliverable;
 use App\Domain\Engineering\Models\EngineeringStage;
@@ -28,6 +29,7 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
@@ -35,6 +37,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
 
 /**
@@ -257,17 +260,40 @@ class EngineeringStagesRelationManager extends RelationManager
                             }
                         }
                     }),
+
+                // A custom set can be kept under a name and picked again for
+                // the next well like it (SaveStagesAsTemplate).
+                Toggle::make('save_template')
+                    ->label('Save these stages as a template')
+                    ->helperText('It will appear next to Full well and Small well for every project.')
+                    ->visible(fn (callable $get): bool => $get('template_id') === self::CUSTOM && (array) $get('stages') !== [])
+                    ->live(),
+
+                TextInput::make('template_name')
+                    ->label('Template name')
+                    ->placeholder('e.g. Medium well (8 stages)')
+                    ->maxLength(255)
+                    ->unique(EngineeringTemplate::class, 'name')
+                    ->validationMessages(['unique' => 'There is already a template with this name.'])
+                    ->visible(fn (callable $get): bool => $get('template_id') === self::CUSTOM && (bool) $get('save_template'))
+                    ->required(fn (callable $get): bool => $get('template_id') === self::CUSTOM && (bool) $get('save_template')),
             ])
             ->action(function (array $data) use ($project, $template): void {
                 $kept = [];
+                $saved = null;
+                $stages = array_values((array) ($data['stages'] ?? []));
+                $optional = array_values((array) ($data['optional'] ?? []));
 
-                $done = DomainStep::attempt(function () use ($project, $data, $template, &$kept) {
-                    $kept = app(ChooseEngineeringStages::class)->handle(
-                        $project(),
-                        $template($data['template_id'] ?? null),
-                        array_values((array) ($data['stages'] ?? [])),
-                        array_values((array) ($data['optional'] ?? [])),
-                    );
+                $done = DomainStep::attempt(function () use ($project, $data, $template, $stages, $optional, &$kept, &$saved) {
+                    DB::transaction(function () use ($project, $data, $template, $stages, $optional, &$kept, &$saved) {
+                        $chosen = $template($data['template_id'] ?? null);
+
+                        if ($chosen === null && ($data['save_template'] ?? false) && filled($data['template_name'] ?? null)) {
+                            $chosen = $saved = app(SaveStagesAsTemplate::class)->handle($data['template_name'], $stages, $optional);
+                        }
+
+                        $kept = app(ChooseEngineeringStages::class)->handle($project(), $chosen, $stages, $optional);
+                    });
                 });
 
                 if (! $done) {
@@ -277,7 +303,7 @@ class EngineeringStagesRelationManager extends RelationManager
                 $this->dispatch('project-updated');
 
                 Notification::make()->success()
-                    ->title('Stages updated')
+                    ->title($saved ? "Stages updated and saved as \"{$saved->name}\"" : 'Stages updated')
                     ->body($kept === [] ? null : 'Left as they were, because work has started: '.implode('; ', $kept).'.')
                     ->send();
             });
