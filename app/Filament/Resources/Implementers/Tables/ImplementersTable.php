@@ -25,13 +25,13 @@ class ImplementersTable
 
                 // Partners work across borders, so this is a list.
                 TextColumn::make('countries.name')
-                    ->label('Countries')->badge()->separator(',')->wrap(),
+                    ->label('Countries')->badge()->color('gray')->separator(',')->wrap(),
 
                 TextColumn::make('rates')
                     ->label('Rates set')
                     ->state(fn (?Implementer $record): int => $record?->prices()->count() ?? 0)
                     ->badge()
-                    ->color(fn (?int $state): string => ($state ?? 0) > 0 ? 'success' : 'danger')
+                    ->color(fn (?int $state): string => ($state ?? 0) > 0 ? 'success' : 'warning')
                     ->tooltip(fn (?int $state): ?string => ($state ?? 0) === 0
                         ? 'No agreed rate on file. Contracting will need an override price.'
                         : null),

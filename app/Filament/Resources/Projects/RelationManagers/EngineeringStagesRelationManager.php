@@ -528,7 +528,7 @@ class EngineeringStagesRelationManager extends RelationManager
                         default => 'N/A',
                     })
                     ->color(fn (?string $state): string => match ($state) {
-                        'required' => 'danger',
+                        'required' => 'info',
                         'optional' => 'gray',
                         default => 'gray',
                     })
@@ -688,7 +688,7 @@ class EngineeringStagesRelationManager extends RelationManager
                             ToggleButtons::make('requirement')
                                 ->label('This stage is')
                                 ->options([WellTypeStage::REQUIRED => 'Required', WellTypeStage::OPTIONAL => 'Optional'])
-                                ->colors([WellTypeStage::REQUIRED => 'danger', WellTypeStage::OPTIONAL => 'info'])
+                                ->colors([WellTypeStage::REQUIRED => 'info', WellTypeStage::OPTIONAL => 'gray'])
                                 ->helperText('An optional stage owes nothing, whatever its items say.')
                                 ->inline()
                                 ->required(),
@@ -699,7 +699,7 @@ class EngineeringStagesRelationManager extends RelationManager
                                     ->map(fn (StageDeliverableDefinition $d) => Toggle::make("items.{$d->getKey()}")
                                         ->label($d->name)
                                         ->helperText($d->typeLabel().($d->minimum_count > 1 ? " · {$d->minimum_count} needed" : ''))
-                                        ->onColor('danger'))
+                                        ->onColor('primary'))
                                     ->all()),
                         ])
                         ->action(function (ProjectEngineeringStage $record, array $data): void {

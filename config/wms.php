@@ -56,4 +56,13 @@ return [
      */
     'media_upload_url' => env('WMS_MEDIA_UPLOAD_URL'),
 
+    /*
+     * The Donations page's Testing menu (send and remove test donations).
+     *
+     * OPEN: whether the live site should offer it at all. Off in
+     * production unless WMS_TEST_TOOLS=true, so a stray click on the live
+     * site cannot add or delete records.
+     */
+    'test_tools' => (bool) env('WMS_TEST_TOOLS', env('APP_ENV') !== 'production'),
+
 ];

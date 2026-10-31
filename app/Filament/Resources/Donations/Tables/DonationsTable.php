@@ -48,7 +48,10 @@ class DonationsTable
                     ->color(fn (?int $state, ?Donation $record): string => ($state ?? 0) >= ($record?->quantity ?? 1)
                         ? 'success' : 'danger'),
 
-                IconColumn::make('is_recurring')->label('Recurring')->boolean()->toggleable(),
+                // A one-off gift is normal, so "no" is a grey dash, not a red cross.
+                IconColumn::make('is_recurring')->label('Recurring')->boolean()
+                    ->falseIcon('heroicon-o-minus')->falseColor('gray')
+                    ->toggleable(),
 
                 TextColumn::make('received_at')->date('d M Y')->sortable(),
             ])

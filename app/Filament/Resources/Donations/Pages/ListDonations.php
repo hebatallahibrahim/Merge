@@ -12,6 +12,7 @@ use App\Domain\Sponsorship\Models\SponsorshipItem;
 use App\Filament\Resources\Donations\DonationResource;
 use App\Jobs\ProcessVirtuousGift;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -27,10 +28,25 @@ class ListDonations extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            $this->testDonation(),
-            $this->removeTestDonations(),
+            // Kept in a menu: a solid red "Remove" beside "New donation" was
+            // one wrong click from deleting records.
+            ActionGroup::make([
+                $this->testDonation(),
+                $this->removeTestDonations(),
+            ])
+                ->label('Testing')
+                ->icon('heroicon-o-beaker')
+                ->button()
+                ->color('gray')
+                ->visible(fn (): bool => self::testToolsEnabled()),
             CreateAction::make()->label('New donation'),
         ];
+    }
+
+    private static function testToolsEnabled(): bool
+    {
+        return (bool) config('wms.test_tools')
+            && (Auth::user()?->role?->managesProjects() ?? false);
     }
 
     /**
@@ -44,7 +60,7 @@ class ListDonations extends ListRecords
             ->label('Test donation')
             ->icon('heroicon-o-beaker')
             ->color('gray')
-            ->visible(fn (): bool => Auth::user()?->role?->managesProjects() ?? false)
+            ->visible(fn (): bool => self::testToolsEnabled())
             ->modalHeading('Send a test donation')
             ->modalDescription('Arrives as if Virtuous had sent it: the donation is recorded, its projects open and the team is notified. Nothing is sent to Virtuous. Remove it afterwards with "Remove test donations".')
             ->modalSubmitActionLabel('Send')
@@ -107,7 +123,7 @@ class ListDonations extends ListRecords
             ->label('Remove test donations')
             ->icon('heroicon-o-trash')
             ->color('danger')
-            ->visible(fn (): bool => (Auth::user()?->role?->managesProjects() ?? false)
+            ->visible(fn (): bool => self::testToolsEnabled()
                 && TestGift::donations()->exists())
             ->requiresConfirmation()
             ->modalHeading('Remove all test donations?')

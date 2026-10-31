@@ -27,6 +27,7 @@ use App\Enums\UserRole;
 use App\Filament\Resources\Projects\Pages\ListProjects;
 use App\Filament\Resources\Projects\Pages\ViewProject;
 use App\Filament\Resources\Projects\RelationManagers\EngineeringStagesRelationManager;
+use App\Filament\Widgets\ProjectOverview;
 use App\Models\User;
 use Database\Seeders\ReferenceDataSeeder;
 use Database\Seeders\StageDeliverableSeeder;
@@ -299,15 +300,66 @@ class ProjectFlowTest extends TestCase
 
     // ---- The buttons --------------------------------------------------
 
-    public function test_a_refused_button_shows_the_reason_instead_of_an_error_page(): void
+    public function test_start_drilling_is_greyed_out_with_the_reason_until_it_can_run(): void
     {
         $project = $this->contracted(price: 1000, received: 100);
 
         Livewire::test(ListProjects::class)
-            ->callTableAction('startExecution', $project)
-            ->assertNotified('Not possible yet');
+            ->assertTableActionDisabled('startExecution', $project)
+            ->callTableAction('startExecution', $project);
 
         $this->assertSame('contracted', $project->refresh()->status->getValue());
+
+        $this->settle($project, EngineeringStage::FeasibilityDecision);
+        $this->settle($project, EngineeringStage::PermitsAndApprovals);
+        app(RecordProjectFunding::class)->handle($project, 900);
+
+        Livewire::test(ListProjects::class)
+            ->assertTableActionEnabled('startExecution', $project->refresh());
+    }
+
+    public function test_the_project_page_shows_the_stage_move_once_greyed_out_while_blocked(): void
+    {
+        $project = $this->contracted(price: 1000, received: 1000);
+
+        Livewire::test(ViewProject::class, ['record' => $project->getRouteKey()])
+            ->assertSee('Start drilling')
+            ->assertSee('2 of 3 things still missing')
+            // The panel's button is disabled, so it never mounts the action.
+            ->assertDontSeeHtml("mountAction('startExecution')")
+            ->assertDontSee('Start execution');
+    }
+
+    public function test_the_project_page_button_runs_the_stage_move_when_ready(): void
+    {
+        $project = $this->contracted(price: 1000, received: 1000);
+        $this->settle($project, EngineeringStage::FeasibilityDecision);
+        $this->settle($project, EngineeringStage::PermitsAndApprovals);
+
+        Livewire::test(ViewProject::class, ['record' => $project->getRouteKey()])
+            ->assertSeeHtml("mountAction('startExecution')")
+            ->callAction('startExecution');
+
+        $this->assertSame('drilling', $project->refresh()->status->getValue());
+    }
+
+    public function test_the_dashboard_counts_only_open_wells_as_funded_and_ready(): void
+    {
+        $this->contracted(price: 1000, received: 1000);
+        $closed = $this->contracted(price: 1000, received: 1000);
+        $closed->forceFill(['status' => 'closed'])->save();
+
+        Livewire::withoutLazyLoading()->test(ProjectOverview::class)
+            ->assertSeeInOrder(['Funded, ready to proceed', '1', 'Open wells past the funding threshold']);
+    }
+
+    public function test_a_finished_well_shows_no_funding_status_in_the_list(): void
+    {
+        $project = $this->contracted(price: 1000, received: 1000);
+        $project->forceFill(['status' => 'closed'])->save();
+
+        Livewire::test(ListProjects::class)
+            ->assertTableColumnFormattedStateSet('payment_status', '—', $project);
     }
 
     public function test_the_engineering_tab_adds_deliverables_and_approves(): void

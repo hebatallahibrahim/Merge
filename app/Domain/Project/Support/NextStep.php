@@ -60,6 +60,21 @@ final readonly class NextStep
     }
 
     /**
+     * Whether the button would only be refused. "Record funds received"
+     * is the fix for an open check, so it stays usable; a stage move with
+     * a check still open is greyed out instead of answering with an error.
+     */
+    public function isBlocked(): bool
+    {
+        return ! $this->isReady() && $this->action !== 'recordFunding';
+    }
+
+    public function openChecks(): int
+    {
+        return collect($this->checks)->reject(fn (array $check): bool => $check['done'])->count();
+    }
+
+    /**
      * Index into MILESTONES of the stage the project is at.
      *
      * A cancelled project answers with the stage it had reached when it
@@ -179,7 +194,7 @@ final readonly class NextStep
             1,
             EngineeringStage::gatesBeforeDrilling(),
             'startExecution',
-            'Start execution',
+            'Start drilling',
             [$funding],
         );
 

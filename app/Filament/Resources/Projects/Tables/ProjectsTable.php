@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Projects\Tables;
 
 use App\Domain\Contract\Actions\SignContract;
+use App\Domain\Engineering\Models\EngineeringStage;
 use App\Domain\Implementer\Models\Implementer;
 use App\Domain\Project\Actions\AdvanceProjectStage;
 use App\Domain\Project\Actions\AssignCountry;
@@ -87,8 +88,12 @@ class ProjectsTable
                 TextColumn::make('payment_status')
                     ->label('Funding')
                     ->badge()
-                    ->formatStateUsing(fn (?PaymentStatus $state): string => $state?->label() ?? '—')
-                    ->color(fn (?PaymentStatus $state): string => $state?->color() ?? 'gray'),
+                    // A finished well keeps its last funding status, which read
+                    // "70% funded — ready for execution" on a closed project.
+                    ->formatStateUsing(fn (?PaymentStatus $state, ?Project $record): string => $record?->status->isTerminal()
+                        ? '—' : ($state?->label() ?? '—'))
+                    ->color(fn (?PaymentStatus $state, ?Project $record): string => $record?->status->isTerminal()
+                        ? 'gray' : ($state?->color() ?? 'gray')),
 
                 TextColumn::make('engineering_progress')
                     ->label('Engineering')
@@ -208,6 +213,25 @@ class ProjectsTable
      * query. Filament evaluates this on a model instance that is not
      * always attached to a query builder.
      */
+    /**
+     * What still stands between a contracted well and drilling, in the
+     * same terms StartExecution refuses it with.
+     *
+     * @return list<string>
+     */
+    private static function drillingBlockers(Project $project): array
+    {
+        $blockers = $project->isFinanciallyReady()
+            ? []
+            : [round(PaymentStatus::threshold() * 100).'% of the contract funded'];
+
+        foreach ($project->outstandingGates(EngineeringStage::gatesBeforeDrilling()) as $gate) {
+            $blockers[] = "{$gate} approval";
+        }
+
+        return $blockers;
+    }
+
     private static function engineeringSummary(?Project $project): string
     {
         if ($project === null || ! $project->exists) {
@@ -392,12 +416,19 @@ class ProjectsTable
                         ->send();
                 }),
 
+            // Greyed out, with the reason on hover, until drilling may start:
+            // a bright button that only answered with an error was the most
+            // confusing thing on the project page.
             Action::make('startExecution')
-                ->label('Start execution')
+                ->label('Start drilling')
                 ->icon('heroicon-o-play')
-                ->color('success')
+                ->color(fn (?Project $r): string => $r !== null && self::drillingBlockers($r) === [] ? 'success' : 'gray')
+                ->disabled(fn (?Project $r): bool => $r === null || self::drillingBlockers($r) !== [])
+                ->tooltip(fn (?Project $r): ?string => $r !== null && ($blockers = self::drillingBlockers($r)) !== []
+                    ? 'Still needed: '.implode('; ', $blockers)
+                    : null)
                 ->requiresConfirmation()
-                ->modalDescription('Drilling needs at least 70% of the contract funded, and the feasibility and permits approvals signed off. The system will say which is missing.')
+                ->modalDescription('The money is in and the feasibility and permits approvals are signed off.')
                 ->visible(fn (?Project $r): bool => $r !== null && (auth()->user()?->can('manageLifecycle', $r) ?? false) && $r->status instanceof Contracted)
                 ->action(function (Project $record): void {
                     if (! DomainStep::attempt(fn () => app(StartExecution::class)->handle($record))) {

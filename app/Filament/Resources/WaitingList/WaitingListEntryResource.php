@@ -24,6 +24,11 @@ class WaitingListEntryResource extends Resource
 
     protected static ?string $navigationLabel = 'Waiting list';
 
+    // The page said "Waiting List Entries" under a menu item called "Waiting list".
+    protected static ?string $pluralModelLabel = 'waiting list';
+
+    protected static ?string $modelLabel = 'waiting list entry';
+
     protected static ?int $navigationSort = 4;
 
     public static function form(Schema $schema): Schema

@@ -30,7 +30,7 @@ enum PaymentStatus: string
     public function color(): string
     {
         return match ($this) {
-            self::NotFunded => 'danger',
+            self::NotFunded => 'gray',
             self::PartiallyFunded => 'warning',
             self::ReadyForExecution => 'info',
             self::FullyFunded => 'success',

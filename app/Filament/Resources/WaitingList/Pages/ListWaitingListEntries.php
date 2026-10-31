@@ -12,6 +12,8 @@ class ListWaitingListEntries extends ListRecords
 {
     protected static string $resource = WaitingListEntryResource::class;
 
+    protected static ?string $title = 'Waiting list';
+
     protected function getHeaderActions(): array
     {
         return [

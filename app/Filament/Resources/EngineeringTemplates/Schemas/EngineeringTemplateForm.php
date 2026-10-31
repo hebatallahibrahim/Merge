@@ -93,8 +93,8 @@ class EngineeringTemplateForm
                                 ->hiddenLabel()
                                 ->options(self::REQUIREMENTS)
                                 ->colors([
-                                    WellTypeStage::REQUIRED => 'danger',
-                                    WellTypeStage::OPTIONAL => 'info',
+                                    WellTypeStage::REQUIRED => 'info',
+                                    WellTypeStage::OPTIONAL => 'gray',
                                     WellTypeStage::NOT_APPLICABLE => 'gray',
                                 ])
                                 ->inline()

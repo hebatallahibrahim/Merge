@@ -34,6 +34,8 @@
     .wms-next__eyebrow { margin: 0; font-size: .75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #6b7280; }
     .wms-next__title { margin: .125rem 0 0; font-size: 1.125rem; font-weight: 700; color: #111827; }
     .wms-next__text { margin: .25rem 0 0; font-size: .875rem; color: #4b5563; max-width: 48rem; }
+    .wms-next__action { display: flex; flex-direction: column; align-items: flex-end; gap: .25rem; }
+    .wms-next__hint { margin: 0; font-size: .8125rem; color: #6b7280; }
     .wms-next__checks { display: grid; gap: .625rem; margin: 1rem 0 0; padding: .875rem 0 0; list-style: none; border-top: 1px solid #f3f4f6; }
     .wms-check { display: flex; gap: .625rem; align-items: flex-start; }
     .wms-check__icon { flex: none; margin-top: .0625rem; color: #9ca3af; }
@@ -79,14 +81,26 @@
             </div>
 
             @if ($step->action && ! $step->finished && ($canRunAction ?? false))
-                <x-filament::button
-                    wire:click="mountAction('{{ $step->action }}')"
-                    :color="$step->isReady() ? 'primary' : 'gray'"
-                    :icon="$step->isReady() ? 'heroicon-m-arrow-right' : null"
-                    icon-position="after"
-                >
-                    {{ $step->actionLabel }}
-                </x-filament::button>
+                {{-- Greyed out while a check is open, so it never looks ready and then refuses. --}}
+                <div class="wms-next__action">
+                    @if ($step->isBlocked())
+                        <x-filament::button color="gray" disabled>
+                            {{ $step->actionLabel }}
+                        </x-filament::button>
+                        <p class="wms-next__hint">
+                            {{ $step->openChecks() }} of {{ count($step->checks) }} {{ count($step->checks) === 1 ? 'thing' : 'things' }} still missing
+                        </p>
+                    @else
+                        <x-filament::button
+                            wire:click="mountAction('{{ $step->action }}')"
+                            :color="$step->isReady() ? 'primary' : 'gray'"
+                            :icon="$step->isReady() ? 'heroicon-m-arrow-right' : null"
+                            icon-position="after"
+                        >
+                            {{ $step->actionLabel }}
+                        </x-filament::button>
+                    @endif
+                </div>
             @endif
         </div>
 

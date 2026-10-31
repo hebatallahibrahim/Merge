@@ -163,6 +163,19 @@ class DemoGiftTest extends TestCase
         $this->assertTrue($titles->contains(fn (string $t) => str_starts_with($t, 'TEST · P-IH-WSH-') && str_ends_with($t, ': Location Assigned')));
     }
 
+    public function test_the_testing_menu_is_off_when_test_tools_are_switched_off(): void
+    {
+        $this->withoutVite();
+        config(['wms.test_tools' => false]);
+        $this->actingAs($this->operations);
+        $this->artisan('wms:demo-gift')->assertSuccessful();
+
+        Livewire::test(ListDonations::class)
+            ->assertActionHidden('testDonation')
+            ->assertActionHidden('removeTestDonations')
+            ->assertDontSee('Testing');
+    }
+
     public function test_only_project_managers_see_the_test_buttons_and_removal_clears_them(): void
     {
         $this->withoutVite();

@@ -21,10 +21,14 @@ class ProjectOverview extends StatsOverviewWidget
     {
         $awaitingCountry = Project::whereNull('country_id')->count();
 
+        // Open wells only: a closed well keeps its funding status, and
+        // counting the 693 closed ones made this read 696.
         $readyToExecute = Project::whereIn('payment_status', [
             PaymentStatus::ReadyForExecution->value,
             PaymentStatus::FullyFunded->value,
-        ])->whereNotNull('country_id')->count();
+        ])->whereNotNull('country_id')
+            ->whereNotIn('status', ['closed', 'cancelled'])
+            ->count();
 
         $active = Project::whereNotIn('status', ['closed', 'cancelled'])->count();
 
@@ -36,7 +40,7 @@ class ProjectOverview extends StatsOverviewWidget
                 ->color($awaitingCountry > 0 ? 'warning' : 'success'),
 
             Stat::make('Funded, ready to proceed', (string) $readyToExecute)
-                ->description('Funding threshold met')
+                ->description('Open wells past the funding threshold')
                 ->color('info'),
 
             Stat::make('Active projects', (string) $active)

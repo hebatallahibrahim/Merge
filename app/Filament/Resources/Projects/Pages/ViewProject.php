@@ -14,6 +14,7 @@ use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Collection;
 use Livewire\Attributes\On;
 use Throwable;
 
@@ -28,21 +29,50 @@ class ViewProject extends ViewRecord
 {
     protected static string $resource = ProjectResource::class;
 
-    /** Run from the Next step panel; never shown in the header themselves. */
+    /** Kept in the header's More menu as well as the Next step panel. */
     private const SECONDARY = ['recordFunding', 'cancel'];
 
+    /**
+     * The page title is the project ID alone, not "View PAK-SW-2026-0002".
+     */
+    public function getTitle(): string
+    {
+        return (string) $this->getRecord()->project_id;
+    }
+
+    /**
+     * Only the More menu sits in the header. The stage move itself is the
+     * Next step panel's button: showing it in both places put two
+     * different-looking buttons for the same step on one screen.
+     */
     protected function getHeaderActions(): array
     {
-        $actions = collect(ProjectsTable::stageActions())
-            ->map(fn (Action $action): Action => $action->after(fn () => $this->refreshProject()));
-
         return [
-            ...$actions->reject(fn (Action $a): bool => in_array($a->getName(), self::SECONDARY, true))->values()->all(),
             ActionGroup::make([
-                ...$actions->filter(fn (Action $a): bool => in_array($a->getName(), self::SECONDARY, true))->values()->all(),
+                ...$this->stageActions()->filter(fn (Action $a): bool => in_array($a->getName(), self::SECONDARY, true))->values()->all(),
                 EditAction::make(),
             ])->label('More')->icon('heroicon-m-ellipsis-vertical')->button()->color('gray'),
         ];
+    }
+
+    /**
+     * Registers the stage moves left out of the header, so the Next step
+     * panel can still mount them by name with all their rules.
+     */
+    public function cacheInteractsWithHeaderActions(): void
+    {
+        parent::cacheInteractsWithHeaderActions();
+
+        $this->stageActions()
+            ->reject(fn (Action $a): bool => in_array($a->getName(), self::SECONDARY, true))
+            ->each(fn (Action $a) => $this->cacheAction($a));
+    }
+
+    /** @return Collection<int, Action> */
+    private function stageActions(): Collection
+    {
+        return collect(ProjectsTable::stageActions())
+            ->map(fn (Action $action): Action => $action->after(fn () => $this->refreshProject()));
     }
 
     public function content(Schema $schema): Schema
