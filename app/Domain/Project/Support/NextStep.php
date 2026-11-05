@@ -6,7 +6,6 @@ namespace App\Domain\Project\Support;
 
 use App\Domain\Engineering\Models\EngineeringStage;
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
-use App\Domain\Project\Models\PaymentStatus;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\States\Cancelled;
 use App\Domain\Project\States\Closed;
@@ -60,13 +59,12 @@ final readonly class NextStep
     }
 
     /**
-     * Whether the button would only be refused. "Record funds received"
-     * is the fix for an open check, so it stays usable; a stage move with
-     * a check still open is greyed out instead of answering with an error.
+     * Whether the button would only be refused. A stage move with a check
+     * still open is greyed out instead of answering with an error.
      */
     public function isBlocked(): bool
     {
-        return ! $this->isReady() && $this->action !== 'recordFunding';
+        return ! $this->isReady();
     }
 
     public function openChecks(): int
@@ -131,7 +129,17 @@ final readonly class NextStep
                 actionLabel: 'Contract partner',
             ),
 
-            $status instanceof Contracted => self::beforeDrilling($project),
+            // Funding no longer holds drilling (5 November 2026), so only
+            // the approvals before it count.
+            $status instanceof Contracted => self::gated(
+                $project,
+                'Start drilling',
+                'Drilling starts once the engineer has signed the feasibility and permits approvals.',
+                1,
+                EngineeringStage::gatesBeforeDrilling(),
+                'startExecution',
+                'Start drilling',
+            ),
 
             $status instanceof Drilling => self::gated(
                 $project,
@@ -170,38 +178,6 @@ final readonly class NextStep
 
             default => new self($status->label(), ''),
         };
-    }
-
-    private static function beforeDrilling(Project $project): self
-    {
-        $threshold = PaymentStatus::threshold();
-        $contracted = (float) $project->contracted_amount;
-        $received = (float) $project->amount_received;
-        $share = $contracted > 0 ? (int) floor($received / $contracted * 100) : 0;
-        $needed = max(0, $contracted * $threshold - $received);
-
-        $funding = [
-            'label' => 'At least '.round($threshold * 100).'% of the contract funded',
-            'done' => $project->isFinanciallyReady(),
-            'detail' => '$'.number_format($received, 2).' of $'.number_format($contracted, 2)." received ({$share}%)"
-                .($needed > 0 ? ', $'.number_format($needed, 2).' more needed. Use "Record funds received".' : '.'),
-        ];
-
-        $step = self::gated(
-            $project,
-            'Start drilling',
-            'Drilling starts once the money is in and the engineer has signed the feasibility and permits approvals.',
-            1,
-            EngineeringStage::gatesBeforeDrilling(),
-            'startExecution',
-            'Start drilling',
-            [$funding],
-        );
-
-        // Money is the one thing the stage buttons can fix from here.
-        return $step->isReady() || $funding['done']
-            ? $step
-            : new self($step->title, $step->explanation, $step->checks, 'recordFunding', 'Record funds received');
     }
 
     private static function beforeClosing(Project $project): self

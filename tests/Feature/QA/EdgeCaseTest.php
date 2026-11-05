@@ -458,9 +458,9 @@ class EdgeCaseTest extends TestCase
 
             $step = NextStep::for($project);
             $this->assertSame('Start drilling', $step->title);
-            $this->assertFalse($step->checks[0]['done']);
-            $this->assertStringContainsString('(0%)', $step->checks[0]['detail']);
-            $this->assertSame('recordFunding', $step->action);
+            // No contract price no longer matters: only the gates hold drilling.
+            $this->assertSame('startExecution', $step->action);
+            $this->assertTrue($step->isBlocked());
 
             Livewire::test(ViewProject::class, ['record' => $project->getRouteKey()])
                 ->assertOk()

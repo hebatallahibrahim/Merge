@@ -59,11 +59,6 @@ final class InvalidProjectTransition extends DomainException
         return new self('The amount received must be more than zero. Corrections and refunds are recorded on the Payments tab.');
     }
 
-    public static function notFinanciallyReady(string $status): self
-    {
-        return new self("Execution requires funding to reach the agreed threshold. Current status: {$status}.");
-    }
-
     /**
      * Names the gates still open, so whoever reads it knows which tab to
      * go to rather than hunting through sixteen stages.

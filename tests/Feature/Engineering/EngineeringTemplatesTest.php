@@ -49,12 +49,12 @@ class EngineeringTemplatesTest extends TestCase
 
     private function small(): EngineeringTemplate
     {
-        return EngineeringTemplate::where('name', 'Small well (4 stages)')->firstOrFail();
+        return EngineeringTemplate::where('name', 'Small well (5 stages)')->firstOrFail();
     }
 
     private function full(): EngineeringTemplate
     {
-        return EngineeringTemplate::where('name', 'Full well (all 16 stages)')->firstOrFail();
+        return EngineeringTemplate::where('name', 'Full well (all 17 stages)')->firstOrFail();
     }
 
     private function project(string $slug = 'solar-well'): Project
@@ -93,7 +93,7 @@ class EngineeringTemplatesTest extends TestCase
 
         $this->assertSame($this->small()->id, $project->engineering_template_id);
         $this->assertEqualsCanonicalizing(
-            ['field_assessment', 'drilling_and_completion', 'water_quality_testing', 'handover'],
+            ['project_design', 'field_assessment', 'drilling_and_completion', 'water_quality_testing', 'handover'],
             $this->applying($project),
         );
         $this->assertSame(ProjectEngineeringStage::NOT_APPLICABLE, $this->stage($project, EngineeringStage::FeasibilityDecision)->status);
@@ -118,11 +118,11 @@ class EngineeringTemplatesTest extends TestCase
             ChooseEngineeringStages::stagesIn($this->small()),
         );
 
-        $this->assertSame(['5. Permits & Regulatory Approvals'], $kept);
+        $this->assertSame(['6. Permits & Regulatory Approvals'], $kept);
         $this->assertSame($this->small()->id, $project->refresh()->engineering_template_id);
         $this->assertSame(ProjectEngineeringStage::IN_PROGRESS, $this->stage($project, EngineeringStage::PermitsAndApprovals)->status);
         $this->assertSame(ProjectEngineeringStage::NOT_APPLICABLE, $this->stage($project, EngineeringStage::FeasibilityDecision)->status);
-        $this->assertCount(5, $this->applying($project), 'The four template stages plus the one already under way.');
+        $this->assertCount(6, $this->applying($project), 'The five template stages plus the one already under way.');
 
         // And back: a stage ticked on again is pending, ready to start.
         app(ChooseEngineeringStages::class)->handle($project, $this->full(), ChooseEngineeringStages::stagesIn($this->full()));
@@ -186,7 +186,7 @@ class EngineeringTemplatesTest extends TestCase
         $gate = $this->stage($project, EngineeringStage::FeasibilityDecision);
         $this->assertSame(ProjectEngineeringStage::NOT_APPLICABLE, $gate->status);
         $this->assertSame('Existing borehole, no new study needed', $gate->note);
-        $this->assertSame(['4. Technical Feasibility Decision'], $kept);
+        $this->assertSame(['5. Technical Feasibility Decision'], $kept);
     }
 
     public function test_evidence_and_templates_in_use_cannot_be_deleted(): void
@@ -322,7 +322,7 @@ class EngineeringTemplatesTest extends TestCase
         Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $project->refresh(), 'pageClass' => ViewProject::class])
             ->assertCanSeeTableRecords($shown)
             ->assertCanNotSeeTableRecords([$hidden])
-            ->assertSee('4 of 16 stages');
+            ->assertSee('5 of 17 stages');
     }
 
     public function test_custom_stages_can_be_saved_as_a_named_template_and_used_again(): void
@@ -366,7 +366,7 @@ class EngineeringTemplatesTest extends TestCase
                 'template_id' => 'custom',
                 'stages' => ['handover'],
                 'save_template' => true,
-                'template_name' => 'Small well (4 stages)',
+                'template_name' => 'Small well (5 stages)',
             ])
             ->assertHasActionErrors(['template_name' => 'unique']);
         $this->assertCount(4, $this->applying($second));
@@ -392,14 +392,14 @@ class EngineeringTemplatesTest extends TestCase
         $this->assertSame('not_applicable', $template->requirementFor(EngineeringStage::WaterQualityTesting));
         $this->assertSame('optional', $template->requirementFor(EngineeringStage::Handover));
 
-        // The well already on it keeps its four stages.
-        $this->assertCount(4, $this->applying($project));
+        // The well already on it keeps its five stages.
+        $this->assertCount(5, $this->applying($project));
 
         // Another template's name is refused.
         Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class])
             ->callAction(TestAction::make('editTemplate')->table(), data: [
                 'template_id' => $template->id,
-                'name' => 'Full well (all 16 stages)',
+                'name' => 'Full well (all 17 stages)',
                 'stages' => ['handover'],
             ])
             ->assertHasActionErrors(['name' => 'unique']);
@@ -487,7 +487,7 @@ class EngineeringTemplatesTest extends TestCase
     public function test_only_the_two_ready_made_templates_stay_on_offer(): void
     {
         $this->assertEqualsCanonicalizing(
-            ['Full well (all 16 stages)', 'Small well (4 stages)'],
+            ['Full well (all 17 stages)', 'Small well (5 stages)'],
             EngineeringTemplate::where('is_active', true)->pluck('name')->all(),
         );
         $this->assertFalse(WellType::whereHas('engineeringTemplate', fn ($q) => $q->where('is_active', false))->exists());
@@ -524,7 +524,7 @@ class EngineeringTemplatesTest extends TestCase
             ->assertHasNoFormErrors();
 
         $template = EngineeringTemplate::where('name', 'Handover only')->with('stages')->sole();
-        $this->assertSame('1 of 16 stages', $template->summary());
+        $this->assertSame('1 of 17 stages', $template->summary());
         $this->assertSame($template->id, $type->refresh()->engineering_template_id);
         $this->assertSame(
             'handover',

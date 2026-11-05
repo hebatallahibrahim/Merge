@@ -10,8 +10,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Which of the sixteen stages a kind of well goes through, and what
- * each stage asks for: "Full well (all 16 stages)", "Small well (4 stages)".
+ * Which of the seventeen stages a kind of well goes through, and what
+ * each stage asks for: "Full well (all 17 stages)", "Small well (5 stages)".
  *
  * Each well type has a default template, which a new project starts
  * from. A project can switch to another while its stages are untouched.
@@ -48,7 +48,7 @@ class EngineeringTemplate extends Model
             ?? WellTypeStage::NOT_APPLICABLE;
     }
 
-    /** "4 of 16 stages", "16 of 16 stages, 9 optional" */
+    /** "5 of 17 stages", "17 of 17 stages, 9 optional" */
     public function summary(): string
     {
         $applies = $this->stages->where('requirement', '!=', WellTypeStage::NOT_APPLICABLE)->count();

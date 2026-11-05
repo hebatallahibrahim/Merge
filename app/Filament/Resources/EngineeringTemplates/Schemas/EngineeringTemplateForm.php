@@ -44,7 +44,7 @@ class EngineeringTemplateForm
                         ->required()
                         ->maxLength(255)
                         ->unique(ignoreRecord: true)
-                        ->placeholder('e.g. Small well (4 stages)'),
+                        ->placeholder('e.g. Small well (5 stages)'),
 
                     Toggle::make('is_active')
                         ->label('In use')

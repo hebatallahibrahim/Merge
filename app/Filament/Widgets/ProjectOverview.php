@@ -39,7 +39,7 @@ class ProjectOverview extends StatsOverviewWidget
                 ->description('Gifts received, destination not yet decided')
                 ->color($awaitingCountry > 0 ? 'warning' : 'success'),
 
-            Stat::make('Funded, ready to proceed', (string) $readyToExecute)
+            Stat::make('Funded 70% or more', (string) $readyToExecute)
                 ->description('Open wells past the funding threshold')
                 ->color('info'),
 

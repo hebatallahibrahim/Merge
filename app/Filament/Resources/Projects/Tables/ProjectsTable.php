@@ -89,7 +89,7 @@ class ProjectsTable
                     ->label('Funding')
                     ->badge()
                     // A finished well keeps its last funding status, which read
-                    // "70% funded — ready for execution" on a closed project.
+                    // "70% funded" on a closed project.
                     ->formatStateUsing(fn (?PaymentStatus $state, ?Project $record): string => $record?->status->isTerminal()
                         ? '—' : ($state?->label() ?? '—'))
                     ->color(fn (?PaymentStatus $state, ?Project $record): string => $record?->status->isTerminal()
@@ -142,7 +142,7 @@ class ProjectsTable
                     ->query(fn (Builder $q) => $q->whereNull('country_id')),
 
                 Filter::make('ready_for_execution')
-                    ->label('Ready for execution')
+                    ->label('70% or more funded')
                     ->query(fn (Builder $q) => $q->whereIn('payment_status', [
                         PaymentStatus::ReadyForExecution->value,
                         PaymentStatus::FullyFunded->value,
@@ -221,15 +221,10 @@ class ProjectsTable
      */
     private static function drillingBlockers(Project $project): array
     {
-        $blockers = $project->isFinanciallyReady()
-            ? []
-            : [round(PaymentStatus::threshold() * 100).'% of the contract funded'];
-
-        foreach ($project->outstandingGates(EngineeringStage::gatesBeforeDrilling()) as $gate) {
-            $blockers[] = "{$gate} approval";
-        }
-
-        return $blockers;
+        return array_map(
+            fn (string $gate): string => "{$gate} approval",
+            $project->outstandingGates(EngineeringStage::gatesBeforeDrilling()),
+        );
     }
 
     private static function engineeringSummary(?Project $project): string

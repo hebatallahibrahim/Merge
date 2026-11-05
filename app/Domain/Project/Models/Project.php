@@ -177,8 +177,8 @@ class Project extends Model
     }
 
     /**
-     * The client's rule: financially ready plus technically approved
-     * equals ready for execution. Neither alone is sufficient.
+     * Technically approved is ready for execution. Funding used to count
+     * too, until the client dropped the 70% rule (5 November 2026).
      *
      * Only the gates that come before drilling count here. The
      * post-drilling review judges a well that exists, so it gates
@@ -186,7 +186,6 @@ class Project extends Model
      */
     public function isReadyForExecution(): bool
     {
-        return $this->isFinanciallyReady()
-            && $this->isTechnicallyApproved(EngineeringStage::gatesBeforeDrilling());
+        return $this->isTechnicallyApproved(EngineeringStage::gatesBeforeDrilling());
     }
 }

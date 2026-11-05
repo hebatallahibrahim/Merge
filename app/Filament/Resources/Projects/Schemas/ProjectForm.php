@@ -75,7 +75,7 @@ class ProjectForm
                         ->options([
                             'not_funded' => 'Not funded',
                             'partially_funded' => 'Partially funded',
-                            'ready_for_execution' => 'Ready for execution',
+                            'ready_for_execution' => '70% funded',
                             'fully_funded' => 'Fully funded',
                         ])
                         ->default('not_funded')

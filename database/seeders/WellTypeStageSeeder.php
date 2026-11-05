@@ -24,12 +24,15 @@ use Illuminate\Database\Seeder;
 class WellTypeStageSeeder extends Seeder
 {
     private const R = WellTypeStage::REQUIRED;
+
     private const O = WellTypeStage::OPTIONAL;
 
     /**
      * [stage, shallow, semi-artesian, artesian]
      */
     private const MATRIX = [
+        // Put in front of the sheet's stages by the client, 5 November 2026.
+        [EngineeringStage::ProjectDesign,            self::R, self::R, self::R],
         [EngineeringStage::FieldAssessment,          self::R, self::R, self::R],
         [EngineeringStage::ExistingSourcesReview,    self::O, self::R, self::R],
 

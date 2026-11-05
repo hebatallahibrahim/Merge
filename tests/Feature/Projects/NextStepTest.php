@@ -80,29 +80,28 @@ class NextStepTest extends TestCase
         $this->assertSame(0, NextStep::milestone($project));
     }
 
-    public function test_before_drilling_it_lists_money_and_both_gates_and_offers_funding_first(): void
+    public function test_before_drilling_it_lists_only_the_two_gates(): void
     {
         $project = $this->contracted(price: 5000, received: 2996.50);
         $step = NextStep::for($project);
 
         $this->assertSame('Start drilling', $step->title);
         $this->assertSame(2, NextStep::milestone($project));
+        // The 70% funding rule was dropped (5 November 2026).
         $this->assertSame(
-            ['At least 70% of the contract funded', 'Approval: Technical Feasibility Decision', 'Approval: Permits & Regulatory Approvals'],
+            ['Approval: Technical Feasibility Decision', 'Approval: Permits & Regulatory Approvals'],
             array_column($step->checks, 'label'),
         );
-        $this->assertFalse($step->checks[0]['done']);
-        $this->assertStringContainsString('$503.50 more needed', $step->checks[0]['detail']);
-        $this->assertStringContainsString('Government or local permit', $step->checks[2]['detail']);
+        $this->assertStringContainsString('Government or local permit', $step->checks[1]['detail']);
+        $this->assertStringContainsString('Permit photographs', $step->checks[1]['detail']);
 
-        // Money is what the stage buttons can fix, so that is the button offered.
-        $this->assertSame('recordFunding', $step->action);
-        $this->assertFalse($step->isReady());
+        $this->assertSame('startExecution', $step->action);
+        $this->assertTrue($step->isBlocked());
     }
 
-    public function test_once_everything_is_in_it_offers_start_execution(): void
+    public function test_once_the_gates_are_signed_it_offers_start_execution_whatever_the_funding(): void
     {
-        $project = $this->contracted(price: 1000, received: 1000);
+        $project = $this->contracted(price: 1000, received: 100);
         $this->settle($project, EngineeringStage::FeasibilityDecision);
         $this->settle($project, EngineeringStage::PermitsAndApprovals);
 
@@ -150,11 +149,11 @@ class NextStepTest extends TestCase
         $project = $this->contracted(price: 1000, received: 1000);
 
         $page = Livewire::test(ViewProject::class, ['record' => $project->getRouteKey()])
-            ->assertSee('Engineering tab, stage 4: ready for');
+            ->assertSee('Engineering tab, stage 5: ready for');
 
         $this->settle($project, EngineeringStage::FeasibilityDecision);
 
         $page->dispatch('project-updated')
-            ->assertDontSee('Engineering tab, stage 4: ready for');
+            ->assertDontSee('Engineering tab, stage 5: ready for');
     }
 }

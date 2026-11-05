@@ -104,13 +104,13 @@ final readonly class TeamNotifier
         );
     }
 
-    /** Funding has crossed the execution threshold, so drilling can start. */
+    /** Funding has crossed the threshold. It no longer holds drilling (5 November 2026). */
     public function fundedForExecution(Project $project): void
     {
         $this->send(
             Notification::make()
                 ->title("{$project->project_id} is funded")
-                ->body("{$project->payment_status->label()}. Drilling can start once the feasibility and permits approvals are signed.")
+                ->body("{$project->payment_status->label()}.")
                 ->icon('heroicon-o-banknotes')
                 ->iconColor('success')
                 ->actions([$this->openProject($project)]),

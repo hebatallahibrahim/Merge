@@ -22,7 +22,7 @@ enum PaymentStatus: string
         return match ($this) {
             self::NotFunded => 'Not funded',
             self::PartiallyFunded => 'Partially funded',
-            self::ReadyForExecution => round(self::threshold() * 100).'% funded — ready for execution',
+            self::ReadyForExecution => round(self::threshold() * 100).'% funded',
             self::FullyFunded => '100% funded',
         };
     }

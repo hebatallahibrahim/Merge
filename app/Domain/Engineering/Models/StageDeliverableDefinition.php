@@ -19,12 +19,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class StageDeliverableDefinition extends Model
 {
-    /** What the item is, and so how it is handed in. */
+    /**
+     * What the item is, and so how it is handed in.
+     *
+     * No "test result": the client has test results handed in as
+     * documents (5 November 2026).
+     */
     public const TYPES = [
         'photo' => 'Photo',
         'video' => 'Video',
         'document' => 'Document',
-        'test_result' => 'Test result',
         'form' => 'Form',
         'link' => 'Link',
         'text' => 'Text',

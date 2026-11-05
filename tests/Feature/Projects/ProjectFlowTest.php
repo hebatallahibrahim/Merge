@@ -192,16 +192,16 @@ class ProjectFlowTest extends TestCase
         app(StartExecution::class)->handle($project);
     }
 
-    public function test_execution_still_needs_seventy_percent_funding(): void
+    public function test_execution_no_longer_waits_for_seventy_percent_funding(): void
     {
-        $project = $this->contracted(price: 1000, received: 500);
+        // The client dropped the funding rule (5 November 2026).
+        $project = $this->contracted(price: 1000, received: 100);
         $this->settle($project, EngineeringStage::FeasibilityDecision);
         $this->settle($project, EngineeringStage::PermitsAndApprovals);
 
-        $this->expectException(InvalidProjectTransition::class);
-        $this->expectExceptionMessage('Partially funded');
-
         app(StartExecution::class)->handle($project);
+
+        $this->assertSame('drilling', $project->refresh()->status->getValue());
     }
 
     public function test_construction_waits_for_the_post_drilling_review(): void
@@ -310,9 +310,9 @@ class ProjectFlowTest extends TestCase
 
         $this->assertSame('contracted', $project->refresh()->status->getValue());
 
+        // The gates alone; funding no longer holds drilling.
         $this->settle($project, EngineeringStage::FeasibilityDecision);
         $this->settle($project, EngineeringStage::PermitsAndApprovals);
-        app(RecordProjectFunding::class)->handle($project, 900);
 
         Livewire::test(ListProjects::class)
             ->assertTableActionEnabled('startExecution', $project->refresh());
@@ -324,7 +324,7 @@ class ProjectFlowTest extends TestCase
 
         Livewire::test(ViewProject::class, ['record' => $project->getRouteKey()])
             ->assertSee('Start drilling')
-            ->assertSee('2 of 3 things still missing')
+            ->assertSee('2 of 2 things still missing')
             // The panel's button is disabled, so it never mounts the action.
             ->assertDontSeeHtml("mountAction('startExecution')")
             ->assertDontSee('Start execution');
@@ -350,7 +350,7 @@ class ProjectFlowTest extends TestCase
         $closed->forceFill(['status' => 'closed'])->save();
 
         Livewire::withoutLazyLoading()->test(ProjectOverview::class)
-            ->assertSeeInOrder(['Funded, ready to proceed', '1', 'Open wells past the funding threshold']);
+            ->assertSeeInOrder(['Funded 70% or more', '1', 'Open wells past the funding threshold']);
     }
 
     public function test_a_finished_well_shows_no_funding_status_in_the_list(): void

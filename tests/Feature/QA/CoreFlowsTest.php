@@ -986,10 +986,12 @@ class CoreFlowsTest extends TestCase
         $tab()->callTableAction('reject', $stage, data: ['rejection_reason' => 'Yield too low'])->assertNotified('Stage rejected');
         $this->assertSame(ProjectEngineeringStage::REJECTED, $stage->refresh()->status);
 
-        $definition = StageDeliverableDefinition::where('stage', 'post_drilling_review')->firstOrFail();
-        $tab()->callTableAction('addDeliverable', $stage, data: [
-            'definition_id' => $definition->id, 'source' => 'link', 'links' => 'https://drive.example.com/review-v2',
-        ])->assertHasNoTableActionErrors();
+        // The review and, since 5 November 2026, a photograph.
+        foreach (StageDeliverableDefinition::where('stage', 'post_drilling_review')->get() as $definition) {
+            $tab()->callTableAction('addDeliverable', $stage, data: [
+                'definition_id' => $definition->id, 'source' => 'link', 'links' => "https://drive.example.com/review-v2/{$definition->id}",
+            ])->assertHasNoTableActionErrors();
+        }
         $tab()->callTableAction('approve', $stage, data: ['note' => 'Fixed'])->assertNotified('Stage approved');
 
         $this->assertSame(ProjectEngineeringStage::APPROVED, $stage->refresh()->status);
