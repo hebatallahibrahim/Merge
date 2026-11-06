@@ -142,6 +142,33 @@ class ChooseLocationByEmailTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    public function test_while_testing_the_emails_link_opens_from_the_project(): void
+    {
+        config(['wms.test_tools' => true]);
+        $project = $this->gift();
+        $request = $this->send($project);
+
+        Livewire::test(ViewProject::class, ['record' => $project->getRouteKey()])
+            ->assertActionVisible('openLocationLink')
+            ->assertActionHasUrl('openLocationLink', route('choose-location.show', $request->token));
+
+        // Once answered, the link is closed and the button goes.
+        $this->post(route('choose-location.store', $request->token), ['country_id' => $this->buildable()->id]);
+
+        Livewire::test(ViewProject::class, ['record' => $project->refresh()->getRouteKey()])
+            ->assertActionHidden('openLocationLink');
+    }
+
+    public function test_the_test_link_button_is_off_on_a_real_site(): void
+    {
+        config(['wms.test_tools' => false]);
+        $project = $this->gift();
+        $this->send($project);
+
+        Livewire::test(ViewProject::class, ['record' => $project->getRouteKey()])
+            ->assertActionHidden('openLocationLink');
+    }
+
     public function test_the_email_has_a_button_and_nothing_about_the_donor(): void
     {
         $request = $this->send($this->gift());

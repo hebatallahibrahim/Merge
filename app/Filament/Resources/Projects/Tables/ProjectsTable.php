@@ -304,12 +304,27 @@ class ProjectsTable
             return;
         }
 
-        if ($done) {
-            Notification::make()->success()
-                ->title('Email sent to '.$data['email'])
-                ->body('The project moves on by itself when they choose.')
-                ->send();
+        if (! $done) {
+            return;
         }
+
+        $sent = Notification::make()->success()
+            ->title('Email sent to '.$data['email'])
+            ->body('The project moves on by itself when they choose.');
+
+        // While testing, the email may never leave the site (no mail server
+        // yet), so the team gets the email's own button here and plays the
+        // partner's part themselves.
+        if (config('wms.test_tools')) {
+            $sent->persistent()->actions([
+                Action::make('openLocationLink')
+                    ->label('Open the email\'s link (test)')
+                    ->button()
+                    ->url(route('choose-location.show', $record->locationRequests()->firstOrFail()->token), shouldOpenInNewTab: true),
+            ]);
+        }
+
+        $sent->send();
     }
 
     /** The partner's contact email, or failing that its first login's. */
@@ -460,6 +475,20 @@ class ProjectsTable
                         ->title('Location saved')
                         ->send();
                 }),
+
+            // Testing only: the same button the choose-location email carries,
+            // so the cycle can be tried without a mailbox.
+            Action::make('openLocationLink')
+                ->label('Open choose-location link (test)')
+                ->icon('heroicon-o-arrow-top-right-on-square')
+                ->color('gray')
+                ->visible(fn (?Project $r): bool => $r !== null && config('wms.test_tools')
+                    && (auth()->user()?->can('manageLifecycle', $r) ?? false)
+                    && $r->locationRequests()->first()?->closedReason() === null)
+                // Worked out for every row, hidden or not, so a well never sent
+                // an email simply has no link.
+                ->url(fn (Project $record): ?string => ($token = $record->locationRequests()->value('token'))
+                    ? route('choose-location.show', $token) : null, shouldOpenInNewTab: true),
 
             Action::make('signContract')
                 ->label('Contract partner')
