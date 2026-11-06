@@ -151,6 +151,48 @@ class DemoGiftTest extends TestCase
         }
     }
 
+    public function test_a_test_donation_can_come_with_or_without_the_donors_country(): void
+    {
+        $this->withoutVite();
+        $this->actingAs($this->operations);
+        $pakistan = Country::where('iso_code', 'PK')->firstOrFail();
+
+        Livewire::test(ListDonations::class)
+            ->callAction('testDonation', data: [
+                'item' => SponsorshipItem::value('id'), 'quantity' => 1, 'donor' => 'Chose', 'placed' => 'yes', 'country_id' => $pakistan->id,
+            ])
+            ->assertHasNoActionErrors()
+            ->callAction('testDonation', data: [
+                'item' => SponsorshipItem::value('id'), 'quantity' => 1, 'donor' => 'Did not', 'placed' => 'no',
+            ])
+            ->assertHasNoActionErrors();
+
+        $chose = Project::whereHas('donation', fn ($q) => $q->where('donor_name', 'DEMO - Chose'))->sole();
+        $this->assertSame($pakistan->id, $chose->country_id);
+        $this->assertSame(AssignCountry::DIRECT, $chose->country_assignment_method);
+        $this->assertSame($pakistan->id, $chose->donation->preferred_country_id);
+
+        $didNot = Project::whereHas('donation', fn ($q) => $q->where('donor_name', 'DEMO - Did not'))->sole();
+        $this->assertNull($didNot->country_id);
+    }
+
+    public function test_a_real_gift_cannot_place_itself_through_the_test_country_field(): void
+    {
+        $event = VirtuousWebhookEvent::create([
+            'event_type' => 'Gift.Created',
+            'payload' => [
+                'id' => 777, 'contactName' => 'Ahmed Hassan', 'amount' => 4559.42, 'quantity' => 1,
+                'designation' => ['name' => 'Solar Well (Pakistan or Ghana)'],
+                'preferredCountryId' => Country::where('iso_code', 'PK')->value('id'),
+            ],
+            'received_at' => now(),
+        ]);
+
+        ProcessVirtuousGift::dispatchSync($event);
+
+        $this->assertNull(Project::sole()->country_id);
+    }
+
     public function test_steps_on_a_test_project_are_notified_to_the_person_taking_them(): void
     {
         $this->actingAs($this->operations);

@@ -36,6 +36,7 @@ final class TestGift
         string $donor = 'Test Donor',
         ?string $dedication = null,
         ?float $amount = null,
+        ?Country $country = null,
     ): array {
         $quantity = max(1, $quantity);
 
@@ -51,7 +52,19 @@ final class TestGift
             'giftDate' => now()->toDateString(),
             'notes' => $dedication,
             'designation' => ['name' => $item->external_name],
+            // The country the pretend donor chose, or none, so both routes
+            // can be tried: a well placed at once, or one that waits for
+            // Choose location (or Send choose location).
+            'preferredCountryId' => $country?->getKey(),
         ];
+    }
+
+    /** The country a test gift asked for, if it asked for one. */
+    public static function preferredCountry(array $payload): ?Country
+    {
+        $id = self::isTest($payload) ? ($payload['preferredCountryId'] ?? null) : null;
+
+        return $id !== null ? Country::where('is_active', true)->find($id) : null;
     }
 
     /** @param  array<string, mixed>  $payload */

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Domain\Donation\Models\Donation;
+use App\Domain\Donation\Support\TestGift;
 use App\Domain\Integration\Models\VirtuousWebhookEvent;
 use App\Domain\Project\Actions\CreateProjectsFromDonation;
 use App\Domain\Project\Models\Country;
@@ -129,6 +130,12 @@ class ProcessVirtuousGift implements ShouldQueue
                 // destination is already known and no manual assignment
                 // is needed.
                 $country = $item->hasSingleCountry() ? $item->countries()->first() : null;
+
+                // A test gift can say the donor chose a country. Real gifts
+                // carry no such field yet, so this is never read for them.
+                if ($country === null && ($country = TestGift::preferredCountry($payload)) !== null) {
+                    $donation->forceFill(['preferred_country_id' => $country->getKey()])->save();
+                }
 
                 $projects = $createProjects->handle($donation, $country);
 

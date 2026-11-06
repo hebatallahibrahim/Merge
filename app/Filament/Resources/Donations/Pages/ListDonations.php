@@ -7,6 +7,7 @@ namespace App\Filament\Resources\Donations\Pages;
 use App\Domain\Donation\Models\Donation;
 use App\Domain\Donation\Support\TestGift;
 use App\Domain\Integration\Models\VirtuousWebhookEvent;
+use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Project;
 use App\Domain\Sponsorship\Models\SponsorshipItem;
 use App\Filament\Resources\Donations\DonationResource;
@@ -14,6 +15,7 @@ use App\Jobs\ProcessVirtuousGift;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\CreateAction;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -86,6 +88,29 @@ class ListDonations extends ListRecords
                 TextInput::make('dedication')
                     ->label('Dedication on the plaque')
                     ->default('In memory of a loved one')->maxLength(255),
+                // Both routes can be tried: a well placed at once, or one
+                // that waits for Choose location / Send choose location.
+                Radio::make('placed')
+                    ->label('Did the donor choose a country?')
+                    ->options([
+                        'yes' => 'Yes, the donor chose a country',
+                        'no' => 'No country chosen',
+                    ])
+                    ->descriptions([
+                        'no' => 'The project waits for Choose location or Send choose location.',
+                    ])
+                    ->default('no')
+                    ->live()
+                    ->required(),
+                Select::make('country_id')
+                    ->label('Country the donor chose')
+                    ->options(fn (): array => Country::where('is_active', true)
+                        ->whereHas('implementers', fn ($q) => $q->where('implementers.is_active', true)
+                            ->where('country_implementer.is_active', true))
+                        ->orderBy('name')->pluck('name', 'id')->all())
+                    ->searchable()
+                    ->visible(fn (callable $get): bool => $get('placed') === 'yes')
+                    ->required(fn (callable $get): bool => $get('placed') === 'yes'),
             ])
             ->action(function (array $data): void {
                 $payload = TestGift::payload(
@@ -93,6 +118,8 @@ class ListDonations extends ListRecords
                     (int) $data['quantity'],
                     $data['donor'],
                     $data['dedication'] ?? null,
+                    country: ($data['placed'] ?? 'no') === 'yes' && filled($data['country_id'] ?? null)
+                        ? Country::find($data['country_id']) : null,
                 );
 
                 $event = VirtuousWebhookEvent::create([
@@ -107,12 +134,15 @@ class ListDonations extends ListRecords
                 ProcessVirtuousGift::dispatchSync($event);
 
                 $donation = Donation::where('donor_name', $payload['contactName'])->latest('id')->first();
-                $projects = Project::where('donation_id', $donation?->getKey())->pluck('project_id');
+                $projects = Project::where('donation_id', $donation?->getKey())->get(['project_id', 'country_id']);
+                $placed = $projects->isNotEmpty() && $projects->every(fn (Project $p): bool => $p->country_id !== null);
 
                 Notification::make()->success()
                     ->title('Test donation received')
-                    ->body(($donation?->reference ?? '').' opened '.($projects->implode(', ') ?: 'no project')
-                        .'. Assign its country from Projects > Actions.')
+                    ->body(($donation?->reference ?? '').' opened '.($projects->pluck('project_id')->implode(', ') ?: 'no project')
+                        .($placed
+                            ? ', already placed in '.$projects->first()->country?->name.'.'
+                            : '. Open the project and use Choose location or Send choose location.'))
                     ->send();
             });
     }
