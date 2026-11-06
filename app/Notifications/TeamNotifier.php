@@ -171,19 +171,19 @@ final readonly class TeamNotifier
         );
     }
 
-    /** The donor chose the location from the email; the well can be contracted. */
-    public function donorChoseLocation(Project $project, LocationRequest $request): void
+    /** A partner or office chose the location from the email; the well can be contracted. */
+    public function locationChosen(Project $project, LocationRequest $request): void
     {
-        $place = collect([$project->region?->name, $project->country?->name])->filter()->implode(', ');
+        $place = collect([$project->village, $project->region?->name, $project->country?->name])->filter()->implode(', ');
 
         $this->send(
             Notification::make()
-                ->title("Donor chose the location: {$project->project_id}")
-                ->body("{$request->email} chose {$place}. The well is ready to contract with a partner.")
+                ->title("Location chosen: {$project->project_id}")
+                ->body("{$request->recipient()} chose {$place}. The well is ready to contract with a partner.")
                 ->icon('heroicon-o-map-pin')
                 ->iconColor('success')
                 ->actions([$this->openProject($project)]),
-            fn (UserRole $r): bool => $r->managesProjects() || $r === UserRole::DonorCare,
+            fn (UserRole $r): bool => $r->managesProjects(),
             $this->isTest($project),
         );
     }

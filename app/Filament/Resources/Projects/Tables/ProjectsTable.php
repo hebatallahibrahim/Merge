@@ -13,7 +13,7 @@ use App\Domain\Project\Actions\CancelProject;
 use App\Domain\Project\Actions\CloseProject;
 use App\Domain\Project\Actions\ProcessHistoricalImport;
 use App\Domain\Project\Actions\RecordProjectFunding;
-use App\Domain\Project\Actions\RequestDonorLocation;
+use App\Domain\Project\Actions\RequestLocationByEmail;
 use App\Domain\Project\Actions\StartExecution;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\LocationRequest;
@@ -29,6 +29,7 @@ use App\Domain\Project\States\Drilling;
 use App\Domain\Project\States\ImplementerAssigned;
 use App\Domain\Project\States\Inauguration;
 use App\Domain\Project\States\ProjectState;
+use App\Enums\UserRole;
 use App\Filament\Support\DomainStep;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -277,6 +278,15 @@ class ProjectsTable
         return $outstanding->isEmpty() ? 'success' : 'gray';
     }
 
+    /** The partner's contact email, or failing that its first login's. */
+    private static function partnerEmail(?string $implementerId): ?string
+    {
+        $partner = filled($implementerId) ? Implementer::find($implementerId) : null;
+
+        return $partner?->contact_email
+            ?: $partner?->users()->where('role', UserRole::Partner->value)->value('email');
+    }
+
     /** @return array<int, Action> */
     public static function stageActions(): array
     {
@@ -355,35 +365,45 @@ class ProjectsTable
                         ->send();
                 }),
 
-            // For a gift that came without a country (6 November 2026):
-            // the donor gets a link and chooses, and the project moves on
-            // by itself when they answer.
+            // For a gift that came without a country (6 November 2026): a
+            // partner or one of the charity's offices gets a link, chooses
+            // the location, and the project moves on by itself.
             Action::make('requestLocation')
-                ->label('Send choose location to donor')
+                ->label('Send choose location')
                 ->icon('heroicon-o-envelope')
                 ->color('gray')
-                ->modalHeading('Ask the donor to choose the location')
+                ->modalHeading('Ask a partner or office to choose the location')
                 ->modalDescription(function (?Project $record): string {
                     $last = $record?->locationRequests()->first();
 
-                    return 'The donor gets an email with a button to choose the country. Their choice is saved here straight away. The link works once, for '.LocationRequest::VALID_DAYS.' days; sending again replaces it.'
-                        .($last ? " Last sent to {$last->email} on {$last->created_at->format('d M Y')}"
+                    return 'They get an email with a button to choose the country, province, village and GPS point. Their choice is saved here straight away. The link works once, for '.LocationRequest::VALID_DAYS.' days; sending again replaces it.'
+                        .($last ? " Last sent to {$last->recipient()} on {$last->created_at->format('d M Y')}"
                             .($last->used_at ? ', answered.' : '.') : '');
                 })
                 ->modalSubmitActionLabel('Send email')
                 ->visible(fn (?Project $r): bool => $r !== null && (auth()->user()?->can('manageLifecycle', $r) ?? false) && $r->status instanceof DonationReceived)
                 ->schema([
+                    Select::make('implementer_id')
+                        ->label('Partner')
+                        ->options(fn (): array => Implementer::where('is_active', true)
+                            ->orderBy('name')->pluck('name', 'id')->all())
+                        ->searchable()
+                        ->placeholder('None: one of our offices')
+                        ->helperText('A partner may only choose among the countries it builds in.')
+                        ->live()
+                        ->afterStateUpdated(fn (?string $state, callable $set) => $set('email', self::partnerEmail($state))),
                     TextInput::make('email')
-                        ->label('Donor email')
+                        ->label('Send to')
+                        ->helperText('The partner\'s email is filled in; for an office, type its address.')
                         ->email()
                         ->required()
-                        ->maxLength(255)
-                        ->default(fn (?Project $record): ?string => $record?->donation?->donor_email
-                            ?? $record?->locationRequests()->value('email')),
+                        ->maxLength(255),
                 ])
                 ->action(function (Project $record, array $data): void {
+                    $partner = filled($data['implementer_id'] ?? null) ? Implementer::find($data['implementer_id']) : null;
+
                     try {
-                        $done = DomainStep::attempt(fn () => app(RequestDonorLocation::class)->handle($record, $data['email']));
+                        $done = DomainStep::attempt(fn () => app(RequestLocationByEmail::class)->handle($record, $data['email'], $partner));
                     } catch (TransportExceptionInterface $e) {
                         report($e);
 
@@ -399,7 +419,7 @@ class ProjectsTable
                     if ($done) {
                         Notification::make()->success()
                             ->title('Email sent to '.$data['email'])
-                            ->body('The project moves on by itself when the donor chooses.')
+                            ->body('The project moves on by itself when they choose.')
                             ->send();
                     }
                 }),

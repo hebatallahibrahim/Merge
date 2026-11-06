@@ -114,13 +114,6 @@ class ProcessVirtuousGift implements ShouldQueue
                         'received_at' => $payload['giftDate'] ?? now(),
                     ]);
 
-                // Where the choose-location email goes, if the gift came
-                // without a country. A redelivery without one keeps it.
-                $email = $payload['contactEmail'] ?? $payload['ContactEmail'] ?? $payload['email'] ?? null;
-                if (filled($email)) {
-                    $donation->donor_email = (string) $email;
-                }
-
                 // A redelivered gift keeps the reference it was given.
                 $donation->reference ??= $this->nextReference();
                 $donation->save();

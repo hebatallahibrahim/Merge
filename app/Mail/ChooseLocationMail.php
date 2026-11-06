@@ -10,7 +10,10 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 
-/** Asks the donor where their well should be built, with a button to choose. */
+/**
+ * Asks a partner or office where a well should be built, with a button
+ * to choose. Carries nothing about the donor, which partners do not see.
+ */
 class ChooseLocationMail extends Mailable
 {
     public function __construct(public LocationRequest $request) {}
@@ -19,19 +22,16 @@ class ChooseLocationMail extends Mailable
     {
         $test = TestGift::isTestDonation($this->request->project->donation) ? 'TEST · ' : '';
 
-        return new Envelope(subject: $test.'Choose where your well will be built');
+        return new Envelope(subject: $test.'Choose the location for well '.$this->request->project->project_id);
     }
 
     public function content(): Content
     {
-        $donor = (string) $this->request->project->donorName();
-
         return new Content(markdown: 'mail.choose-location', with: [
-            // Test gifts are saved as "DEMO - name"; the donor sees the name.
-            'donor' => trim((string) preg_replace('/^'.preg_quote(TestGift::DONOR_PREFIX, '/').' - /', '', $donor)),
+            'greeting' => $this->request->implementer ? "Dear {$this->request->implementer->name}," : 'Dear colleague,',
             'charity' => config('wms.agreement.charity'),
             'project' => $this->request->project,
-            'url' => route('donor-location.show', $this->request->token),
+            'url' => route('choose-location.show', $this->request->token),
             'expires' => $this->request->expires_at->format('d M Y'),
         ]);
     }

@@ -1,4 +1,4 @@
-{{-- The donor-facing pages behind the choose-location email. Public, so nothing here comes from the back office's styling. --}}
+{{-- The pages behind the choose-location email, opened by a partner or office without logging in. Nothing here comes from the back office's styling. --}}
 <!doctype html>
 <html lang="en">
 <head>
@@ -24,7 +24,12 @@
         .country input:checked + span { border-color: #FFC200; background: #fff8e1; }
         .country input:focus-visible + span { outline: 2px solid #1f2937; outline-offset: 2px; }
         label.field { display: block; font-weight: 600; margin: 4px 0 6px; }
-        select { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; }
+        select, input[type=text], input[type=number] { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; margin-bottom: 12px; }
+        select:disabled { background: #f9fafb; color: #9ca3af; }
+        .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        @media (max-width: 480px) { .row { grid-template-columns: 1fr; } }
+        button.secondary { margin-top: 0; background: #fff; border: 1px solid #d1d5db; font-weight: 500; }
+        button.secondary:hover { background: #f9fafb; }
         button { width: 100%; margin-top: 20px; font: inherit; font-weight: 600; padding: 13px 16px; border: 0; border-radius: 10px; background: #FFC200; color: #1f2937; cursor: pointer; }
         button:hover { background: #f0b400; }
         .error { background: #fef2f2; color: #991b1b; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; }

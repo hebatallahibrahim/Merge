@@ -1,15 +1,17 @@
 <x-mail::message>
-# {{ $donor !== '' ? "Dear {$donor}," : 'Dear donor,' }}
+# {{ $greeting }}
 
-Thank you for funding a water well with {{ $charity }}. Your gift did not say where the well should be built, so we would like you to choose.
+A new well has been funded and needs a location. Please choose where it should be built: the country, and the province, village and GPS point if you know them.
+
+<x-mail::panel>
+Well **{{ $project->project_id }}**{{ $project->wellType ? " · {$project->wellType->name}" : "" }}
+</x-mail::panel>
 
 <x-mail::button :url="$url" color="primary">
 Choose the location
 </x-mail::button>
 
-Your well's reference is **{{ $project->project_id }}**. If you would rather leave it to us, there is nothing to do: our team will choose a place where it is most needed.
-
-The link works once, until {{ $expires }}.
+Your choice is saved in our system straight away. The link works once, until {{ $expires }}.
 
 With thanks,<br>
 {{ $charity }}

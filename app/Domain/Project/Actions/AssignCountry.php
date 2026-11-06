@@ -33,6 +33,9 @@ final readonly class AssignCountry
 
     public const WAITING_LIST = 'waiting_list';
 
+    /** A partner or office chose it from the choose-location email. */
+    public const BY_EMAIL = 'chosen_by_email';
+
     public function __construct(
         private ProjectTransitioner $transitioner,
         private ProjectIdGenerator $ids,
