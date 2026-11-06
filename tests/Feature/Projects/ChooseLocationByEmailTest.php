@@ -95,9 +95,9 @@ class ChooseLocationByEmailTest extends TestCase
         $this->actingAs($this->ops);
 
         Livewire::test(ViewProject::class, ['record' => $project->getRouteKey()])
-            ->assertActionVisible('requestLocation')
-            ->mountAction('requestLocation')
-            ->setActionData(['implementer_id' => (string) $partner->id])
+            ->assertActionVisible('assignCountry')
+            ->mountAction('assignCountry')
+            ->setActionData(['how' => 'email', 'implementer_id' => (string) $partner->id])
             ->assertActionDataSet(['email' => 'field@partner.test'])
             ->callMountedAction()
             ->assertHasNoActionErrors();
@@ -117,11 +117,29 @@ class ChooseLocationByEmailTest extends TestCase
         $this->actingAs($this->ops);
 
         Livewire::test(ViewProject::class, ['record' => $project->getRouteKey()])
-            ->callAction('requestLocation', ['email' => 'karachi@office.test'])
+            ->callAction('assignCountry', ['how' => 'email', 'email' => 'karachi@office.test'])
             ->assertHasNoActionErrors();
 
         $this->assertNull($project->locationRequests()->firstOrFail()->implementer_id);
         Mail::assertSent(ChooseLocationMail::class, fn (ChooseLocationMail $m) => $m->hasTo('karachi@office.test'));
+        // Sending the email does not place the well; the answer does.
+        $this->assertInstanceOf(DonationReceived::class, $project->refresh()->status);
+    }
+
+    public function test_choose_location_opens_on_entering_it_here(): void
+    {
+        $project = $this->gift();
+        $this->actingAs($this->ops);
+
+        Livewire::test(ViewProject::class, ['record' => $project->getRouteKey()])
+            ->mountAction('assignCountry')
+            ->assertActionDataSet(['how' => 'manual', 'method' => AssignCountry::BY_MANAGER, 'country_id' => null])
+            ->setActionData(['country_id' => $this->buildable()->id])
+            ->callMountedAction()
+            ->assertHasNoActionErrors();
+
+        $this->assertInstanceOf(CountryAssigned::class, $project->refresh()->status);
+        Mail::assertNothingSent();
     }
 
     public function test_the_email_has_a_button_and_nothing_about_the_donor(): void
@@ -142,7 +160,7 @@ class ChooseLocationByEmailTest extends TestCase
         app(AssignCountry::class)->handle($project, $this->buildable());
 
         Livewire::test(ViewProject::class, ['record' => $project->getRouteKey()])
-            ->assertActionHidden('requestLocation');
+            ->assertActionHidden('assignCountry');
     }
 
     public function test_a_viewer_cannot_send_it(): void
@@ -151,7 +169,7 @@ class ChooseLocationByEmailTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => UserRole::Viewer]));
 
         Livewire::test(ViewProject::class, ['record' => $project->getRouteKey()])
-            ->assertActionHidden('requestLocation');
+            ->assertActionHidden('assignCountry');
     }
 
     public function test_the_location_is_chosen_and_the_well_is_placed(): void

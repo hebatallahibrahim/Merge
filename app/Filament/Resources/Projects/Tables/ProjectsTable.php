@@ -39,12 +39,14 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Group;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -278,6 +280,38 @@ class ProjectsTable
         return $outstanding->isEmpty() ? 'success' : 'gray';
     }
 
+    /** Choose location: entered by the team, or chosen from an email. */
+    private const MANUAL = 'manual';
+
+    private const BY_EMAIL = 'email';
+
+    /** @param  array<string, mixed>  $data */
+    private static function sendLocationEmail(Project $record, array $data): void
+    {
+        $partner = filled($data['implementer_id'] ?? null) ? Implementer::find($data['implementer_id']) : null;
+
+        try {
+            $done = DomainStep::attempt(fn () => app(RequestLocationByEmail::class)->handle($record, $data['email'], $partner));
+        } catch (TransportExceptionInterface $e) {
+            report($e);
+
+            Notification::make()->danger()
+                ->title('The email could not be sent')
+                ->body('Nothing was recorded. Check the site\'s mail settings, then try again.')
+                ->persistent()
+                ->send();
+
+            return;
+        }
+
+        if ($done) {
+            Notification::make()->success()
+                ->title('Email sent to '.$data['email'])
+                ->body('The project moves on by itself when they choose.')
+                ->send();
+        }
+    }
+
     /** The partner's contact email, or failing that its first login's. */
     private static function partnerEmail(?string $implementerId): ?string
     {
@@ -291,14 +325,26 @@ class ProjectsTable
     public static function stageActions(): array
     {
         return [
+            // Two ways to place a gift that came without a country
+            // (6 November 2026): enter the location here, or email a
+            // partner or one of the charity's offices a link to choose it
+            // on a map, and the project moves on by itself when they do.
             Action::make('assignCountry')
                 ->label('Choose location')
                 ->icon('heroicon-o-map-pin')
                 ->modalHeading('Choose location')
-                ->modalDescription('Where the well will be built. Only the country is needed now; the rest can be filled in later from Edit.')
+                ->modalDescription(function (?Project $record): string {
+                    $last = $record?->locationRequests()->first();
+
+                    return 'Where the well will be built. Enter it here, or send an email so a partner or office chooses it on a map.'
+                        .($last ? " Last email sent to {$last->recipient()} on {$last->created_at->format('d M Y')}"
+                            .($last->used_at ? ', answered.' : ', not answered yet.') : '');
+                })
+                ->modalSubmitActionLabel('Save')
                 // Whatever is already known (a well opened before gifts with a
                 // country moved on by themselves) is filled in, not asked again.
                 ->fillForm(fn (?Project $record): array => [
+                    'how' => self::MANUAL,
                     'method' => in_array($record?->country_assignment_method, [AssignCountry::DIRECT, AssignCountry::WAITING_LIST], true)
                         ? $record->country_assignment_method : AssignCountry::BY_MANAGER,
                     'country_id' => $record?->country_id,
@@ -309,53 +355,92 @@ class ProjectsTable
                 ])
                 ->visible(fn (?Project $r): bool => $r !== null && (auth()->user()?->can('manageLifecycle', $r) ?? false) && $r->status instanceof DonationReceived)
                 ->schema([
-                    Select::make('method')
-                        ->label('How was this decided?')
+                    Radio::make('how')
+                        ->label('How do you want to set it?')
                         ->options([
-                            AssignCountry::DIRECT => 'Donor selected it',
-                            AssignCountry::BY_MANAGER => 'Assigned by programme manager',
-                            AssignCountry::WAITING_LIST => 'Taken from the waiting list',
+                            self::MANUAL => 'Enter it here',
+                            self::BY_EMAIL => 'Send an email to choose it on a map',
                         ])
-                        ->default(AssignCountry::BY_MANAGER)
-                        ->required()
-                        ->helperText('Recorded so the choice can be explained later.'),
-                    Grid::make(2)->schema([
-                        Select::make('country_id')
-                            ->label('Country')
-                            ->options(fn (): array => Country::where('is_active', true)
+                        ->descriptions([
+                            self::BY_EMAIL => 'A partner or one of our offices gets a button; their choice is saved here straight away. The link works once, for '.LocationRequest::VALID_DAYS.' days.',
+                        ])
+                        ->default(self::MANUAL)
+                        ->live()
+                        ->required(),
+
+                    Group::make([
+                        Select::make('method')
+                            ->label('How was this decided?')
+                            ->options([
+                                AssignCountry::DIRECT => 'Donor selected it',
+                                AssignCountry::BY_MANAGER => 'Assigned by programme manager',
+                                AssignCountry::WAITING_LIST => 'Taken from the waiting list',
+                            ])
+                            ->default(AssignCountry::BY_MANAGER)
+                            ->required()
+                            ->helperText('Recorded so the choice can be explained later.'),
+                        Grid::make(2)->schema([
+                            Select::make('country_id')
+                                ->label('Country')
+                                ->options(fn (): array => Country::where('is_active', true)
+                                    ->orderBy('name')->pluck('name', 'id')->all())
+                                ->searchable()->required()->live()
+                                ->afterStateUpdated(fn (callable $set) => $set('region_id', null)),
+                            // Provinces and cities are not all on file, so a new
+                            // one can be added from here instead of leaving it out.
+                            Select::make('region_id')
+                                ->label('Province / city')
+                                ->options(fn (callable $get): array => $get('country_id')
+                                    ? Region::where('country_id', $get('country_id'))
+                                        ->orderBy('name')->pluck('name', 'id')->all()
+                                    : [])
+                                ->searchable()
+                                ->placeholder('Whole country')
+                                ->disabled(fn (callable $get): bool => blank($get('country_id')))
+                                ->createOptionForm([TextInput::make('name')->label('Province or city')->required()->maxLength(255)])
+                                ->createOptionUsing(fn (array $data, callable $get): int => Region::firstOrCreate([
+                                    'country_id' => $get('country_id'),
+                                    'name' => trim($data['name']),
+                                ])->getKey()),
+                            TextInput::make('village')
+                                ->label('Village / site')
+                                ->maxLength(255)
+                                ->columnSpanFull(),
+                            TextInput::make('latitude')
+                                ->numeric()->minValue(-90)->maxValue(90)
+                                ->placeholder('e.g. 25.3960'),
+                            TextInput::make('longitude')
+                                ->numeric()->minValue(-180)->maxValue(180)
+                                ->placeholder('e.g. 68.3578'),
+                        ]),
+                        Textarea::make('note')->rows(2),
+                    ])->visible(fn (callable $get): bool => $get('how') !== self::BY_EMAIL),
+
+                    Group::make([
+                        Select::make('implementer_id')
+                            ->label('Partner')
+                            ->options(fn (): array => Implementer::where('is_active', true)
                                 ->orderBy('name')->pluck('name', 'id')->all())
-                            ->searchable()->required()->live()
-                            ->afterStateUpdated(fn (callable $set) => $set('region_id', null)),
-                        // Provinces and cities are not all on file, so a new
-                        // one can be added from here instead of leaving it out.
-                        Select::make('region_id')
-                            ->label('Province / city')
-                            ->options(fn (callable $get): array => $get('country_id')
-                                ? Region::where('country_id', $get('country_id'))
-                                    ->orderBy('name')->pluck('name', 'id')->all()
-                                : [])
                             ->searchable()
-                            ->placeholder('Whole country')
-                            ->disabled(fn (callable $get): bool => blank($get('country_id')))
-                            ->createOptionForm([TextInput::make('name')->label('Province or city')->required()->maxLength(255)])
-                            ->createOptionUsing(fn (array $data, callable $get): int => Region::firstOrCreate([
-                                'country_id' => $get('country_id'),
-                                'name' => trim($data['name']),
-                            ])->getKey()),
-                        TextInput::make('village')
-                            ->label('Village / site')
-                            ->maxLength(255)
-                            ->columnSpanFull(),
-                        TextInput::make('latitude')
-                            ->numeric()->minValue(-90)->maxValue(90)
-                            ->placeholder('e.g. 25.3960'),
-                        TextInput::make('longitude')
-                            ->numeric()->minValue(-180)->maxValue(180)
-                            ->placeholder('e.g. 68.3578'),
-                    ]),
-                    Textarea::make('note')->rows(2),
+                            ->placeholder('None: one of our offices')
+                            ->helperText('A partner may only choose among the countries it builds in.')
+                            ->live()
+                            ->afterStateUpdated(fn (?string $state, callable $set) => $set('email', self::partnerEmail($state))),
+                        TextInput::make('email')
+                            ->label('Send to')
+                            ->helperText('The partner\'s email is filled in; for an office, type its address.')
+                            ->email()
+                            ->required()
+                            ->maxLength(255),
+                    ])->visible(fn (callable $get): bool => $get('how') === self::BY_EMAIL),
                 ])
                 ->action(function (Project $record, array $data): void {
+                    if (($data['how'] ?? self::MANUAL) === self::BY_EMAIL) {
+                        self::sendLocationEmail($record, $data);
+
+                        return;
+                    }
+
                     $done = DomainStep::attempt(fn () => app(AssignCountry::class)->handle(
                         project: $record,
                         country: Country::findOrFail($data['country_id']),
@@ -374,65 +459,6 @@ class ProjectsTable
                     Notification::make()->success()
                         ->title('Location saved')
                         ->send();
-                }),
-
-            // For a gift that came without a country (6 November 2026): a
-            // partner or one of the charity's offices gets a link, chooses
-            // the location, and the project moves on by itself.
-            Action::make('requestLocation')
-                ->label('Send choose location')
-                ->icon('heroicon-o-envelope')
-                ->color('gray')
-                ->modalHeading('Ask a partner or office to choose the location')
-                ->modalDescription(function (?Project $record): string {
-                    $last = $record?->locationRequests()->first();
-
-                    return 'They get an email with a button to choose the country, province, village and GPS point. Their choice is saved here straight away. The link works once, for '.LocationRequest::VALID_DAYS.' days; sending again replaces it.'
-                        .($last ? " Last sent to {$last->recipient()} on {$last->created_at->format('d M Y')}"
-                            .($last->used_at ? ', answered.' : '.') : '');
-                })
-                ->modalSubmitActionLabel('Send email')
-                ->visible(fn (?Project $r): bool => $r !== null && (auth()->user()?->can('manageLifecycle', $r) ?? false) && $r->status instanceof DonationReceived)
-                ->schema([
-                    Select::make('implementer_id')
-                        ->label('Partner')
-                        ->options(fn (): array => Implementer::where('is_active', true)
-                            ->orderBy('name')->pluck('name', 'id')->all())
-                        ->searchable()
-                        ->placeholder('None: one of our offices')
-                        ->helperText('A partner may only choose among the countries it builds in.')
-                        ->live()
-                        ->afterStateUpdated(fn (?string $state, callable $set) => $set('email', self::partnerEmail($state))),
-                    TextInput::make('email')
-                        ->label('Send to')
-                        ->helperText('The partner\'s email is filled in; for an office, type its address.')
-                        ->email()
-                        ->required()
-                        ->maxLength(255),
-                ])
-                ->action(function (Project $record, array $data): void {
-                    $partner = filled($data['implementer_id'] ?? null) ? Implementer::find($data['implementer_id']) : null;
-
-                    try {
-                        $done = DomainStep::attempt(fn () => app(RequestLocationByEmail::class)->handle($record, $data['email'], $partner));
-                    } catch (TransportExceptionInterface $e) {
-                        report($e);
-
-                        Notification::make()->danger()
-                            ->title('The email could not be sent')
-                            ->body('Nothing was recorded. Check the site\'s mail settings, then try again.')
-                            ->persistent()
-                            ->send();
-
-                        return;
-                    }
-
-                    if ($done) {
-                        Notification::make()->success()
-                            ->title('Email sent to '.$data['email'])
-                            ->body('The project moves on by itself when they choose.')
-                            ->send();
-                    }
                 }),
 
             Action::make('signContract')

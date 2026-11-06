@@ -34,7 +34,13 @@
         button:hover { background: #f0b400; }
         .error { background: #fef2f2; color: #991b1b; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; }
         .icon { font-size: 2.5rem; line-height: 1; margin-bottom: 12px; }
+        .row.find { grid-template-columns: 1fr auto; align-items: start; }
+        .row.find button { width: auto; padding: 10px 14px; }
+        .row button.secondary { margin-bottom: 8px; }
+        #map { height: 320px; border-radius: 10px; border: 1px solid #d1d5db; margin-bottom: 12px; z-index: 0; }
+        @media (max-width: 480px) { #map { height: 260px; } .row.find { grid-template-columns: 1fr; } .row.find button { width: 100%; } }
     </style>
+    @stack('head')
 </head>
 <body>
 <div class="wrap">
