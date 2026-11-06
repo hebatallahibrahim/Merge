@@ -19,14 +19,16 @@ use Illuminate\Support\Facades\DB;
  * own permanent identifier, country, partner, contract and reports. The
  * quantity on the donation form is what splits them.
  *
- * Projects open with no country: form items cover groups of countries,
- * so the destination cannot come from the gift itself.
+ * Projects usually open with no country: form items cover groups of
+ * countries, so the destination cannot come from the gift itself. When it
+ * does (one country, or the donor named it), they open already placed.
  */
 final readonly class CreateProjectsFromDonation
 {
     public function __construct(
         private ProjectIdGenerator $ids,
         private InitialiseEngineeringStages $engineering,
+        private AssignCountry $assignCountry,
     ) {}
 
     /** @return Collection<int, Project> */
@@ -56,15 +58,28 @@ final readonly class CreateProjectsFromDonation
                     'project_id' => $this->ids->generate(),
                     'donation_id' => $donation->getKey(),
                     'well_type_id' => $item?->well_type_id,
-                    'country_id' => $country?->getKey(),
                     'currency' => $donation->currency,
                     'amount_received' => $amountEach,
                     'dedication' => $donation->dedication,
-                    'country_assignment_method' => $country !== null ? 'direct' : null,
-                    'country_assigned_at' => $country !== null ? now() : null,
                 ]);
 
                 $this->engineering->handle($project);
+
+                // The donor already said where (or the item allows only one
+                // country), so the well moves on to Country assigned as if
+                // the team had chosen it. Left at Gift received with a
+                // country set, it asked for a location it already had.
+                // Quiet: the gift's own announcement already names the
+                // country, and the CRM heard nothing extra before either.
+                if ($country !== null) {
+                    $project = $this->assignCountry->handle(
+                        $project,
+                        $country,
+                        AssignCountry::DIRECT,
+                        note: 'Placed on arrival: the gift named the country.',
+                        announce: false,
+                    );
+                }
 
                 $projects->push($project);
             }

@@ -24,12 +24,16 @@ final class ProjectTransitioner
     /**
      * @param  class-string<ProjectState>  $target
      * @param  callable(Project): void|null  $sideEffects  Runs inside the transaction.
+     * @param  bool  $announce  False only where the move is part of something already
+     *                          announced (a gift opening its wells already placed), so
+     *                          the team and the CRM do not hear of it twice.
      */
     public function transition(
         Project $project,
         string $target,
         ?string $note = null,
         ?callable $sideEffects = null,
+        bool $announce = true,
     ): Project {
         $from = $project->status;
 
@@ -64,7 +68,9 @@ final class ProjectTransitioner
 
         $project->refresh();
 
-        ProjectStageAdvanced::dispatch($project, $from, $project->status);
+        if ($announce) {
+            ProjectStageAdvanced::dispatch($project, $from, $project->status);
+        }
 
         return $project;
     }

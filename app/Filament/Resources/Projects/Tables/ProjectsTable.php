@@ -296,6 +296,17 @@ class ProjectsTable
                 ->icon('heroicon-o-map-pin')
                 ->modalHeading('Choose location')
                 ->modalDescription('Where the well will be built. Only the country is needed now; the rest can be filled in later from Edit.')
+                // Whatever is already known (a well opened before gifts with a
+                // country moved on by themselves) is filled in, not asked again.
+                ->fillForm(fn (?Project $record): array => [
+                    'method' => in_array($record?->country_assignment_method, [AssignCountry::DIRECT, AssignCountry::WAITING_LIST], true)
+                        ? $record->country_assignment_method : AssignCountry::BY_MANAGER,
+                    'country_id' => $record?->country_id,
+                    'region_id' => $record?->region_id,
+                    'village' => $record?->village,
+                    'latitude' => $record?->latitude,
+                    'longitude' => $record?->longitude,
+                ])
                 ->visible(fn (?Project $r): bool => $r !== null && (auth()->user()?->can('manageLifecycle', $r) ?? false) && $r->status instanceof DonationReceived)
                 ->schema([
                     Select::make('method')

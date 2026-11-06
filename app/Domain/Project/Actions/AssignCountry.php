@@ -50,11 +50,13 @@ final readonly class AssignCountry
         ?string $note = null,
         ?float $latitude = null,
         ?float $longitude = null,
+        bool $announce = true,
     ): Project {
         return $this->transitioner->transition(
             project: $project,
             target: CountryAssigned::class,
             note: $note,
+            announce: $announce,
             sideEffects: function (Project $project) use ($country, $method, $region, $village, $latitude, $longitude) {
                 $project->forceFill([
                     'country_id' => $country->getKey(),

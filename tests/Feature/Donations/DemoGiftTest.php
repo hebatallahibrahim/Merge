@@ -12,9 +12,12 @@ use App\Domain\Project\Actions\AssignCountry;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\WellType;
+use App\Domain\Project\States\CountryAssigned;
+use App\Domain\Project\States\DonationReceived;
 use App\Domain\Sponsorship\Models\SponsorshipItem;
 use App\Enums\UserRole;
 use App\Filament\Resources\Donations\Pages\ListDonations;
+use App\Filament\Resources\Projects\Pages\ViewProject;
 use App\Jobs\ProcessVirtuousGift;
 use App\Models\User;
 use Database\Seeders\ReferenceDataSeeder;
@@ -169,11 +172,54 @@ class DemoGiftTest extends TestCase
 
         $chose = Project::whereHas('donation', fn ($q) => $q->where('donor_name', 'DEMO - Chose'))->sole();
         $this->assertSame($pakistan->id, $chose->country_id);
+        // Placed, not left at Gift received asking for a location it has.
+        $this->assertInstanceOf(CountryAssigned::class, $chose->status);
+        $this->assertDatabaseHas('project_status_histories', ['project_id' => $chose->id, 'to_status' => 'country_assigned']);
         $this->assertSame(AssignCountry::DIRECT, $chose->country_assignment_method);
         $this->assertSame($pakistan->id, $chose->donation->preferred_country_id);
 
         $didNot = Project::whereHas('donation', fn ($q) => $q->where('donor_name', 'DEMO - Did not'))->sole();
         $this->assertNull($didNot->country_id);
+        $this->assertInstanceOf(DonationReceived::class, $didNot->status);
+    }
+
+    public function test_a_gift_for_a_one_country_item_opens_already_placed(): void
+    {
+        $item = SponsorshipItem::create([
+            'external_name' => 'Hand Pump (Pakistan)',
+            'donor_price' => 1000,
+            'well_type_id' => WellType::where('slug', 'solar-well')->value('id'),
+            'creates_project' => true,
+            'is_active' => true,
+        ]);
+        $item->countries()->attach(Country::where('iso_code', 'PK')->value('id'));
+
+        $event = VirtuousWebhookEvent::create([
+            'event_type' => 'Gift.Created',
+            'payload' => ['id' => 888, 'contactName' => 'Ahmed Hassan', 'amount' => 1000, 'designation' => ['name' => 'Hand Pump (Pakistan)']],
+            'received_at' => now(),
+        ]);
+
+        ProcessVirtuousGift::dispatchSync($event);
+
+        $project = Project::sole();
+        $this->assertInstanceOf(CountryAssigned::class, $project->status);
+        $this->assertSame('PK', $project->country->iso_code);
+    }
+
+    public function test_choose_location_shows_a_country_already_on_the_project(): void
+    {
+        $this->withoutVite();
+        $this->actingAs($this->operations);
+        $this->artisan('wms:demo-gift')->assertSuccessful();
+
+        // Opened before gifts with a country moved on by themselves.
+        $project = Project::sole();
+        $project->forceFill(['country_id' => Country::where('iso_code', 'GH')->value('id'), 'country_assignment_method' => AssignCountry::DIRECT])->save();
+
+        Livewire::test(ViewProject::class, ['record' => $project->getRouteKey()])
+            ->mountAction('assignCountry')
+            ->assertActionDataSet(['country_id' => $project->country_id, 'method' => AssignCountry::DIRECT]);
     }
 
     public function test_a_real_gift_cannot_place_itself_through_the_test_country_field(): void
