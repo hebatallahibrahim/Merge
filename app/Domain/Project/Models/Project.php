@@ -105,6 +105,12 @@ class Project extends Model
         return $this->hasMany(ProjectEngineeringStage::class)->orderBy('sequence');
     }
 
+    /** Emails asking the donor to choose the location, newest first. */
+    public function locationRequests(): HasMany
+    {
+        return $this->hasMany(LocationRequest::class)->latest('id');
+    }
+
     public function technicalChanges(): HasMany
     {
         return $this->hasMany(TechnicalChange::class);

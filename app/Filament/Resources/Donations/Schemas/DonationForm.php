@@ -25,6 +25,8 @@ class DonationForm
                 ->schema([
                     TextInput::make('reference')->required()->maxLength(255),
                     TextInput::make('donor_name')->maxLength(255),
+                    // Where the choose-location email goes.
+                    TextInput::make('donor_email')->label('Donor email')->email()->maxLength(255),
 
                     Select::make('sponsorship_item_id')
                         ->label('Donation form item')

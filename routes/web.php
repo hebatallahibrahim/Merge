@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\DonorLocationController;
 use App\Http\Controllers\PrintAgreementController;
 use Illuminate\Support\Facades\Route;
 
@@ -15,3 +16,10 @@ Route::redirect('/', '/admin');
 Route::get('/admin/agreements/{contract}/print', PrintAgreementController::class)
     ->middleware('auth')
     ->name('agreements.print');
+
+// Where the donor chooses their well's location, from the link in the
+// email. No login: the token is the key. Throttled, since it is public.
+Route::middleware('throttle:30,1')->group(function () {
+    Route::get('/choose-location/{token}', [DonorLocationController::class, 'show'])->name('donor-location.show');
+    Route::post('/choose-location/{token}', [DonorLocationController::class, 'store'])->name('donor-location.store');
+});

@@ -13,8 +13,10 @@ use App\Domain\Project\Actions\CancelProject;
 use App\Domain\Project\Actions\CloseProject;
 use App\Domain\Project\Actions\ProcessHistoricalImport;
 use App\Domain\Project\Actions\RecordProjectFunding;
+use App\Domain\Project\Actions\RequestDonorLocation;
 use App\Domain\Project\Actions\StartExecution;
 use App\Domain\Project\Models\Country;
+use App\Domain\Project\Models\LocationRequest;
 use App\Domain\Project\Models\PaymentStatus;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\Region;
@@ -47,6 +49,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
  * The table is a thin shell. Every button delegates to a domain Action,
@@ -350,6 +353,55 @@ class ProjectsTable
                     Notification::make()->success()
                         ->title('Location saved')
                         ->send();
+                }),
+
+            // For a gift that came without a country (6 November 2026):
+            // the donor gets a link and chooses, and the project moves on
+            // by itself when they answer.
+            Action::make('requestLocation')
+                ->label('Send choose location to donor')
+                ->icon('heroicon-o-envelope')
+                ->color('gray')
+                ->modalHeading('Ask the donor to choose the location')
+                ->modalDescription(function (?Project $record): string {
+                    $last = $record?->locationRequests()->first();
+
+                    return 'The donor gets an email with a button to choose the country. Their choice is saved here straight away. The link works once, for '.LocationRequest::VALID_DAYS.' days; sending again replaces it.'
+                        .($last ? " Last sent to {$last->email} on {$last->created_at->format('d M Y')}"
+                            .($last->used_at ? ', answered.' : '.') : '');
+                })
+                ->modalSubmitActionLabel('Send email')
+                ->visible(fn (?Project $r): bool => $r !== null && (auth()->user()?->can('manageLifecycle', $r) ?? false) && $r->status instanceof DonationReceived)
+                ->schema([
+                    TextInput::make('email')
+                        ->label('Donor email')
+                        ->email()
+                        ->required()
+                        ->maxLength(255)
+                        ->default(fn (?Project $record): ?string => $record?->donation?->donor_email
+                            ?? $record?->locationRequests()->value('email')),
+                ])
+                ->action(function (Project $record, array $data): void {
+                    try {
+                        $done = DomainStep::attempt(fn () => app(RequestDonorLocation::class)->handle($record, $data['email']));
+                    } catch (TransportExceptionInterface $e) {
+                        report($e);
+
+                        Notification::make()->danger()
+                            ->title('The email could not be sent')
+                            ->body('Nothing was recorded. Check the site\'s mail settings, then try again.')
+                            ->persistent()
+                            ->send();
+
+                        return;
+                    }
+
+                    if ($done) {
+                        Notification::make()->success()
+                            ->title('Email sent to '.$data['email'])
+                            ->body('The project moves on by itself when the donor chooses.')
+                            ->send();
+                    }
                 }),
 
             Action::make('signContract')

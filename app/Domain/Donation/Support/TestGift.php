@@ -36,6 +36,7 @@ final class TestGift
         string $donor = 'Test Donor',
         ?string $dedication = null,
         ?float $amount = null,
+        ?string $email = null,
     ): array {
         $quantity = max(1, $quantity);
 
@@ -45,6 +46,7 @@ final class TestGift
             // No gift "id" on purpose: the CRM is never called for a test.
             'isTest' => true,
             'contactName' => self::DONOR_PREFIX.' - '.$donor,
+            'contactEmail' => $email,
             'amount' => $amount ?? (float) $item->donor_price * $quantity,
             'currency' => 'USD',
             'quantity' => $quantity,

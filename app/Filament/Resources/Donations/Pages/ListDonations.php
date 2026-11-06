@@ -83,6 +83,10 @@ class ListDonations extends ListRecords
                     ->label('Donor name')
                     ->helperText('Saved as "DEMO - name", so test donations are easy to tell apart.')
                     ->default('Test Donor')->maxLength(100)->required(),
+                TextInput::make('email')
+                    ->label('Donor email')
+                    ->helperText('To try the choose-location email, put your own address. It is sent only when you click "Send choose location to donor" on the project.')
+                    ->email()->maxLength(255),
                 TextInput::make('dedication')
                     ->label('Dedication on the plaque')
                     ->default('In memory of a loved one')->maxLength(255),
@@ -93,6 +97,7 @@ class ListDonations extends ListRecords
                     (int) $data['quantity'],
                     $data['donor'],
                     $data['dedication'] ?? null,
+                    email: $data['email'] ?? null,
                 );
 
                 $event = VirtuousWebhookEvent::create([

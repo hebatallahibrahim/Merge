@@ -10,6 +10,7 @@ use App\Domain\Donation\Support\TestGift;
 use App\Domain\Engineering\Actions\ApproveEngineeringStage;
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Implementer\Models\ImplementerAgreement;
+use App\Domain\Project\Models\LocationRequest;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\States\Cancelled;
 use App\Domain\Project\States\Closed;
@@ -167,6 +168,23 @@ final readonly class TeamNotifier
                 ->actions([$this->openProject($contract->project)]),
             fn (UserRole $r): bool => $r->managesProjects(),
             $this->isTest($contract->project),
+        );
+    }
+
+    /** The donor chose the location from the email; the well can be contracted. */
+    public function donorChoseLocation(Project $project, LocationRequest $request): void
+    {
+        $place = collect([$project->region?->name, $project->country?->name])->filter()->implode(', ');
+
+        $this->send(
+            Notification::make()
+                ->title("Donor chose the location: {$project->project_id}")
+                ->body("{$request->email} chose {$place}. The well is ready to contract with a partner.")
+                ->icon('heroicon-o-map-pin')
+                ->iconColor('success')
+                ->actions([$this->openProject($project)]),
+            fn (UserRole $r): bool => $r->managesProjects() || $r === UserRole::DonorCare,
+            $this->isTest($project),
         );
     }
 
