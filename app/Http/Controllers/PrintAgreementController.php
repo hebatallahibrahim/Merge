@@ -19,7 +19,7 @@ class PrintAgreementController extends Controller
     {
         $contract->loadMissing(['project.country', 'project.region', 'project.wellType', 'implementer', 'signedBy', 'acceptedBy']);
 
-        Gate::authorize('view', $contract->project);
+        Gate::authorize('viewAgreement', $contract->project);
 
         return view('agreements.print', [
             'contract' => $contract,

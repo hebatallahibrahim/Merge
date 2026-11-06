@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Implementers\RelationManagers;
 
+use App\Enums\PartnerPermission;
 use App\Enums\UserRole;
 use App\Models\User;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
@@ -57,6 +59,17 @@ class LoginsRelationManager extends RelationManager
                 ->dehydrated(fn (?string $state): bool => filled($state))
                 ->helperText(fn (string $operation): ?string => $operation === 'edit'
                     ? 'Leave empty to keep the current password.' : 'Give it to the partner yourself.'),
+
+            // Only on this partner's own wells. Seeing the wells and their
+            // stages comes with every login.
+            CheckboxList::make('partner_permissions')
+                ->label('This login may')
+                ->options(PartnerPermission::options())
+                ->default(PartnerPermission::all())
+                // Logins made before the boxes existed may do everything.
+                ->formatStateUsing(fn (?array $state): array => $state ?? PartnerPermission::all())
+                ->bulkToggleable()
+                ->columnSpanFull(),
         ]);
     }
 
@@ -67,6 +80,14 @@ class LoginsRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('name')->weight('bold'),
                 TextColumn::make('email')->copyable(),
+                TextColumn::make('partner_permissions')
+                    ->label('May')
+                    ->state(fn (User $record): string => $record->partner_permissions === null
+                        || count($record->partner_permissions) === count(PartnerPermission::cases())
+                        ? 'Everything'
+                        : count($record->partner_permissions).' of '.count(PartnerPermission::cases()))
+                    ->badge()
+                    ->color('gray'),
                 TextColumn::make('created_at')->label('Added')->date('d M Y'),
             ])
             ->headerActions([

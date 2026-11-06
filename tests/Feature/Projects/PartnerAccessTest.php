@@ -17,11 +17,16 @@ use App\Domain\Payment\Models\ProjectPayment;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\WellType;
+use App\Enums\PartnerPermission;
 use App\Enums\UserRole;
+use App\Filament\Resources\Implementers\Pages\EditImplementer;
+use App\Filament\Resources\Implementers\RelationManagers\LoginsRelationManager;
 use App\Filament\Resources\Projects\Pages\ListProjects;
 use App\Filament\Resources\Projects\Pages\ViewProject;
+use App\Filament\Resources\Projects\RelationManagers\DocumentsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\EngineeringStagesRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\PaymentsRelationManager;
+use App\Filament\Resources\Projects\RelationManagers\TechnicalChangesRelationManager;
 use App\Models\User;
 use Database\Seeders\ReferenceDataSeeder;
 use Database\Seeders\StageDeliverableSeeder;
@@ -252,5 +257,57 @@ class PartnerAccessTest extends TestCase
 
         auth()->logout();
         $this->get($url)->assertRedirect('/admin/login');
+    }
+
+    public function test_a_login_does_only_what_is_ticked_on_it(): void
+    {
+        $project = $this->contracted(['specifications' => 'Hand pump.', 'startsOn' => '2026-12-01', 'endsOn' => '2026-12-31']);
+        $stage = $project->engineeringStages()->where('stage', EngineeringStage::ProjectDesign->value)->first();
+        $stage->forceFill(['status' => ProjectEngineeringStage::IN_PROGRESS])->save();
+
+        // Hands in evidence, and nothing else.
+        $this->partner->update(['partner_permissions' => [PartnerPermission::HandInEvidence->value]]);
+        $this->actingAs($this->partner->refresh());
+
+        Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class])
+            ->assertTableActionVisible('addDeliverable', $stage)
+            ->assertTableActionHidden('sendForReview', $stage);
+
+        $this->assertFalse(PaymentsRelationManager::canViewForRecord($project, ViewProject::class));
+        $this->assertFalse(DocumentsRelationManager::canViewForRecord($project, ViewProject::class));
+        $this->assertFalse(TechnicalChangesRelationManager::canViewForRecord($project, ViewProject::class));
+
+        Livewire::test(ViewProject::class, ['record' => $project->getRouteKey()])
+            ->assertActionHidden('acceptAgreement')
+            ->assertActionHidden('printAgreement');
+
+        $this->get(route('agreements.print', $project->contract))->assertForbidden();
+
+        $this->expectException(AgreementRefused::class);
+        app(AcceptAgreement::class)->handle($project->contract, $this->partner, 'Imran Khan');
+    }
+
+    public function test_the_team_sets_up_a_partner_login_with_its_boxes(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => UserRole::Operations]));
+
+        Livewire::test(LoginsRelationManager::class, ['ownerRecord' => $this->hin, 'pageClass' => EditImplementer::class])
+            ->callTableAction('create', data: [
+                'name' => 'Imran Khan',
+                'email' => 'imran@hin.test',
+                'password' => 'a-long-password',
+                'partner_permissions' => [PartnerPermission::HandInEvidence->value, PartnerPermission::ViewAgreement->value],
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $login = User::where('email', 'imran@hin.test')->sole();
+        $this->assertSame(UserRole::Partner, $login->role);
+        $this->assertSame($this->hin->id, $login->implementer_id);
+        $this->assertTrue($login->hasPartnerPermission(PartnerPermission::ViewAgreement));
+        $this->assertFalse($login->hasPartnerPermission(PartnerPermission::ViewPayments));
+
+        // Only those who run projects see the tab.
+        $this->actingAs(User::factory()->create(['role' => UserRole::Finance]));
+        $this->assertFalse(LoginsRelationManager::canViewForRecord($this->hin, EditImplementer::class));
     }
 }

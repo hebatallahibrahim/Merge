@@ -134,6 +134,7 @@ class ViewProject extends ViewRecord
                 Action::make('printAgreement')
                     ->label('Print agreement')
                     ->icon('heroicon-o-printer')
+                    ->visible(fn (): bool => auth()->user()?->can('viewAgreement', $this->getRecord()) ?? false)
                     ->url(fn (): ?string => $contract() ? route('agreements.print', $contract()) : null)
                     ->openUrlInNewTab(),
 

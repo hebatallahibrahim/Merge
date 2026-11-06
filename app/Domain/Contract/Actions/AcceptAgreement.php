@@ -6,6 +6,7 @@ namespace App\Domain\Contract\Actions;
 
 use App\Domain\Contract\Exceptions\AgreementRefused;
 use App\Domain\Contract\Models\Contract;
+use App\Enums\PartnerPermission;
 use App\Models\User;
 use App\Notifications\TeamNotifier;
 
@@ -22,7 +23,8 @@ final readonly class AcceptAgreement
 
     public function handle(Contract $contract, User $user, string $typedName, ?string $ip = null): Contract
     {
-        if (! $user->isPartner() || $user->implementer_id === null || $user->implementer_id !== $contract->implementer_id) {
+        if (! $user->isPartner() || $user->implementer_id === null || $user->implementer_id !== $contract->implementer_id
+            || ! $user->hasPartnerPermission(PartnerPermission::AcceptAgreement)) {
             throw AgreementRefused::notThePartner();
         }
 

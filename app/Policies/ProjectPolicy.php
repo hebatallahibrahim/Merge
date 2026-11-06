@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Domain\Project\Models\Project;
+use App\Enums\PartnerPermission;
 use App\Enums\UserRole;
 use App\Models\User;
 
@@ -65,19 +66,42 @@ class ProjectPolicy
     }
 
     /**
-     * Hand in photos, documents and forms for a stage, and send it for
-     * review. Signing it off stays with the charity.
+     * Hand in photos, documents and forms for a stage. Signing it off
+     * stays with the charity.
      */
     public function submitEvidence(User $user, Project $project): bool
     {
         return $user->role->approvesEngineering()
             || $user->role->managesProjects()
-            || $user->isPartnerFor($project);
+            || $user->partnerMay($project, PartnerPermission::HandInEvidence);
+    }
+
+    /** The partner telling the charity a stage is ready to check. */
+    public function sendForReview(User $user, Project $project): bool
+    {
+        return $user->partnerMay($project, PartnerPermission::SendForReview);
+    }
+
+    /** Read and print the well's agreement. The charity's staff always may. */
+    public function viewAgreement(User $user, Project $project): bool
+    {
+        return $user->isPartner()
+            ? $user->partnerMay($project, PartnerPermission::ViewAgreement)
+            : true;
     }
 
     /** Accept the well's agreement, on behalf of the partner named in it. */
     public function acceptAgreement(User $user, Project $project): bool
     {
-        return $user->isPartnerFor($project);
+        return $user->partnerMay($project, PartnerPermission::AcceptAgreement);
+    }
+
+    /**
+     * The Payments, Documents and Technical changes tabs. Open to the
+     * charity's staff; to a partner login as ticked on it.
+     */
+    public function viewTab(User $user, Project $project, PartnerPermission $tab): bool
+    {
+        return $user->isPartner() ? $user->partnerMay($project, $tab) : true;
     }
 }

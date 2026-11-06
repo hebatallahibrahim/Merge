@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Projects\RelationManagers;
 
 use App\Domain\Document\Models\ProjectDocument;
+use App\Enums\PartnerPermission;
 use App\Filament\Support\EvidenceUploads;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
@@ -20,6 +21,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -34,6 +36,12 @@ class DocumentsRelationManager extends RelationManager
     protected static string $relationship = 'documents';
 
     protected static ?string $title = 'Documents';
+
+    /** A partner login sees this tab only if it is ticked on the login. */
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        return auth()->user()?->can('viewTab', [$ownerRecord, PartnerPermission::ViewDocuments]) ?? false;
+    }
 
     /** Every working role files evidence; a Viewer only reads it. */
     private static function canChange(): bool

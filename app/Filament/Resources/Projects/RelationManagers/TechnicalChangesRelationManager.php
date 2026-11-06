@@ -6,6 +6,7 @@ namespace App\Filament\Resources\Projects\RelationManagers;
 
 use App\Domain\Engineering\Models\EngineeringStage;
 use App\Domain\Engineering\Models\TechnicalChange;
+use App\Enums\PartnerPermission;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\Select;
@@ -17,6 +18,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -32,6 +34,12 @@ class TechnicalChangesRelationManager extends RelationManager
     protected static string $relationship = 'technicalChanges';
 
     protected static ?string $title = 'Technical changes';
+
+    /** A partner login sees this tab only if it is ticked on the login. */
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        return auth()->user()?->can('viewTab', [$ownerRecord, PartnerPermission::ViewTechnicalChanges]) ?? false;
+    }
 
     /**
      * Operations or Engineering may raise a change, since either can be the

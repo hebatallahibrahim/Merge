@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Domain\Implementer\Models\Implementer;
 use App\Domain\Project\Models\Project;
+use App\Enums\PartnerPermission;
 use App\Enums\UserRole;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -22,6 +23,7 @@ class User extends Authenticatable implements FilamentUser
         'password',
         'role',
         'implementer_id',
+        'partner_permissions',
     ];
 
     protected $hidden = [
@@ -35,6 +37,7 @@ class User extends Authenticatable implements FilamentUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
+            'partner_permissions' => 'array',
         ];
     }
 
@@ -55,6 +58,22 @@ class User extends Authenticatable implements FilamentUser
         return $this->isPartner()
             && $this->implementer_id !== null
             && $project?->implementer_id === $this->implementer_id;
+    }
+
+    /**
+     * Whether this partner login may do that on this well: it is the
+     * partner building it, and the box is ticked on its login. A login
+     * with no boxes saved may do everything, as logins did at first.
+     */
+    public function partnerMay(?Project $project, PartnerPermission $permission): bool
+    {
+        return $this->isPartnerFor($project) && $this->hasPartnerPermission($permission);
+    }
+
+    public function hasPartnerPermission(PartnerPermission $permission): bool
+    {
+        return $this->partner_permissions === null
+            || in_array($permission->value, $this->partner_permissions, true);
     }
 
     public function canAccessPanel(Panel $panel): bool

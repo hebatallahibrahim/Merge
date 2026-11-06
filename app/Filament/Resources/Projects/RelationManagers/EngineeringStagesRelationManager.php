@@ -81,11 +81,6 @@ class EngineeringStagesRelationManager extends RelationManager
         return auth()->user()?->can('submitEvidence', $this->getOwnerRecord()) ?? false;
     }
 
-    private function isPartner(): bool
-    {
-        return auth()->user()?->isPartnerFor($this->getOwnerRecord()) ?? false;
-    }
-
     /**
      * Waving a gate through as "not applicable" opens the next phase just
      * as approving it would, so only someone who may sign that gate, and
@@ -685,7 +680,7 @@ class EngineeringStagesRelationManager extends RelationManager
                         ->label('Send for review')
                         ->icon('heroicon-o-paper-airplane')
                         ->color('info')
-                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && $this->isPartner()
+                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && (auth()->user()?->can('sendForReview', $this->getOwnerRecord()) ?? false)
                             && in_array($r->status, [ProjectEngineeringStage::IN_PROGRESS, ProjectEngineeringStage::REJECTED], true))
                         ->requiresConfirmation()
                         ->modalDescription('The charity will check what you have handed in for this stage.')

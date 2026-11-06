@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Projects\RelationManagers;
 
 use App\Domain\Payment\Models\ProjectPayment;
+use App\Enums\PartnerPermission;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -15,6 +16,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -28,6 +30,12 @@ class PaymentsRelationManager extends RelationManager
     protected static string $relationship = 'payments';
 
     protected static ?string $title = 'Payments';
+
+    /** A partner login sees this tab only if it is ticked on the login. */
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        return auth()->user()?->can('viewTab', [$ownerRecord, PartnerPermission::ViewPayments]) ?? false;
+    }
 
     public function form(Schema $schema): Schema
     {
