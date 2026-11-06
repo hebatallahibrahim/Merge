@@ -40,6 +40,8 @@ final readonly class SignContract
         ?string $plaqueDetails = null,
         ?string $expectedDelivery = null,
         ?float $overridePrice = null,
+        ?string $startsOn = null,
+        ?string $endsOn = null,
     ): Contract {
         if (! $project->hasLocation()) {
             throw InvalidProjectTransition::locationRequired();
@@ -82,7 +84,7 @@ final readonly class SignContract
         // would leave the project stranded half way.
         DB::transaction(function () use (
             $project, $implementer, $price, $amount, $specifications,
-            $projectTitle, $plaqueDetails, $expectedDelivery, &$contract
+            $projectTitle, $plaqueDetails, $expectedDelivery, $startsOn, $endsOn, &$contract
         ) {
             if ($project->status instanceof CountryAssigned) {
                 $this->transitioner->transition(
@@ -103,7 +105,7 @@ final readonly class SignContract
                 note: $projectTitle,
                 sideEffects: function (Project $project) use (
                     $implementer, $price, $amount, $specifications,
-                    $projectTitle, $plaqueDetails, $expectedDelivery, &$contract
+                    $projectTitle, $plaqueDetails, $expectedDelivery, $startsOn, $endsOn, &$contract
                 ) {
                     $contract = Contract::create([
                         'reference' => $this->nextReference(),
@@ -115,7 +117,9 @@ final readonly class SignContract
                         'specifications' => $specifications,
                         'project_title' => $projectTitle,
                         'plaque_details' => $plaqueDetails,
-                        'expected_delivery' => $expectedDelivery,
+                        'expected_delivery' => $expectedDelivery ?? $endsOn,
+                        'starts_on' => $startsOn,
+                        'ends_on' => $endsOn,
                         'signed_at' => now(),
                         'signed_by' => Auth::id(),
                     ]);

@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Domain\Implementer\Models\Implementer;
+use App\Domain\Project\Models\Project;
 use App\Enums\UserRole;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -18,6 +21,7 @@ class User extends Authenticatable implements FilamentUser
         'email',
         'password',
         'role',
+        'implementer_id',
     ];
 
     protected $hidden = [
@@ -34,10 +38,30 @@ class User extends Authenticatable implements FilamentUser
         ];
     }
 
+    /** The partner a partner login belongs to. Empty for the charity's staff. */
+    public function implementer(): BelongsTo
+    {
+        return $this->belongsTo(Implementer::class);
+    }
+
+    public function isPartner(): bool
+    {
+        return $this->role?->isPartner() ?? false;
+    }
+
+    /** Whether this is the partner building the well. */
+    public function isPartnerFor(?Project $project): bool
+    {
+        return $this->isPartner()
+            && $this->implementer_id !== null
+            && $project?->implementer_id === $this->implementer_id;
+    }
+
     public function canAccessPanel(Panel $panel): bool
     {
         // Everyone with an account may look. What they can change is
-        // decided by the policies.
-        return true;
+        // decided by the policies. A partner login with no partner behind
+        // it would see nothing at all, so it is kept out.
+        return ! $this->isPartner() || $this->implementer_id !== null;
     }
 }

@@ -72,6 +72,21 @@ class EngineeringStagesRelationManager extends RelationManager
     }
 
     /**
+     * Who may hand in evidence for this well: those who work the checklist,
+     * and the partner building it (6 November 2026), which then sends the
+     * stage for review rather than signing it off.
+     */
+    private function canHandIn(): bool
+    {
+        return auth()->user()?->can('submitEvidence', $this->getOwnerRecord()) ?? false;
+    }
+
+    private function isPartner(): bool
+    {
+        return auth()->user()?->isPartnerFor($this->getOwnerRecord()) ?? false;
+    }
+
+    /**
      * Waving a gate through as "not applicable" opens the next phase just
      * as approving it would, so only someone who may sign that gate, and
      * who signs engineering at all, may do it. Ordinary stages stay open
@@ -573,7 +588,7 @@ class EngineeringStagesRelationManager extends RelationManager
                     Action::make('start')
                         ->label('Start')
                         ->icon('heroicon-o-play')
-                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && $r->status === ProjectEngineeringStage::PENDING)
+                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && $this->canHandIn() && $r->status === ProjectEngineeringStage::PENDING)
                         ->action(function (ProjectEngineeringStage $record): void {
                             $record->forceFill([
                                 'status' => ProjectEngineeringStage::IN_PROGRESS,
@@ -591,7 +606,7 @@ class EngineeringStagesRelationManager extends RelationManager
                     Action::make('addDeliverable')
                         ->label('Add deliverable')
                         ->icon('heroicon-o-paper-clip')
-                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled()
+                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && $this->canHandIn() && ! $r->isSettled()
                             && $r->applicableDefinitions()->isNotEmpty())
                         // The form follows what the item is: a text item is
                         // written in, a link item takes links only, and the
@@ -662,6 +677,34 @@ class EngineeringStagesRelationManager extends RelationManager
                                 ->title($added === 1 ? '1 item added' : "{$added} items added")
                                 ->body($definition->isText() ? null : 'Also filed under Documents.')
                                 ->send();
+                        }),
+
+                    // The partner's way of saying "done": the charity checks
+                    // what was handed in and approves or rejects it.
+                    Action::make('sendForReview')
+                        ->label('Send for review')
+                        ->icon('heroicon-o-paper-airplane')
+                        ->color('info')
+                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && $this->isPartner()
+                            && in_array($r->status, [ProjectEngineeringStage::IN_PROGRESS, ProjectEngineeringStage::REJECTED], true))
+                        ->requiresConfirmation()
+                        ->modalDescription('The charity will check what you have handed in for this stage.')
+                        ->action(function (ProjectEngineeringStage $record): void {
+                            if (($missing = $record->missingDeliverables()) !== []) {
+                                Notification::make()->danger()
+                                    ->title('Still needed before review')
+                                    ->body(implode("\n", $missing))
+                                    ->persistent()
+                                    ->send();
+
+                                return;
+                            }
+
+                            $record->forceFill(['status' => ProjectEngineeringStage::SUBMITTED])->save();
+
+                            app(TeamNotifier::class)->submittedForReview($record);
+
+                            Notification::make()->success()->title('Sent for review')->send();
                         }),
 
                     // This well's own say on what the stage needs: the stage

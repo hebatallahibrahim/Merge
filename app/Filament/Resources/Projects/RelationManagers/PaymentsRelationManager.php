@@ -14,6 +14,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -54,6 +55,10 @@ class PaymentsRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            // A partner sees what it has been paid, not the gifts behind it.
+            ->modifyQueryUsing(fn (Builder $query) => auth()->user()?->isPartner()
+                ? $query->where('direction', ProjectPayment::DIRECTION_OUT)
+                : $query)
             ->columns([
                 TextColumn::make('direction')
                     ->label('Direction')

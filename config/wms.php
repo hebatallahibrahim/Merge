@@ -65,4 +65,25 @@ return [
      */
     'test_tools' => (bool) env('WMS_TEST_TOOLS', env('APP_ENV') !== 'production'),
 
+    /*
+     * The agreement for each well, printed and accepted by the partner
+     * (6 November 2026).
+     *
+     * OPEN: the client's own wording. These clauses are a plain starting
+     * point; replace them with the text the charity's agreements use.
+     */
+    'agreement' => [
+        'charity' => env('WMS_AGREEMENT_CHARITY', 'Baitulmaal'),
+        'title' => 'Well Construction Agreement',
+        'terms' => [
+            'The Partner will build the well to the specifications above, at the location above, within the term above.',
+            'The price above is fixed for this well and covers all labour, materials, transport and permits unless stated otherwise in the specifications.',
+            'Payment is made in instalments as the work is approved. Each instalment is recorded in the Water Management System.',
+            'The Partner will hand in the photographs, documents and forms each stage asks for in the Water Management System. A stage counts as done once the Charity approves it.',
+            'Any change to the specifications, price or term needs the Charity\'s written approval and, once made in the system, the Partner\'s acceptance again.',
+            'The plaque, where there is one, carries the wording above exactly.',
+            'The Partner will tell the Charity at once of anything that delays the work or puts the term at risk.',
+        ],
+    ],
+
 ];

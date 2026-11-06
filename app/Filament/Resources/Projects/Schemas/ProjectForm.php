@@ -30,6 +30,11 @@ use Filament\Schemas\Schema;
  */
 class ProjectForm
 {
+    private static function forPartner(): bool
+    {
+        return auth()->user()?->isPartner() ?? false;
+    }
+
     public static function configure(Schema $schema): Schema
     {
         return $schema->components([
@@ -81,6 +86,7 @@ class ProjectForm
                         ->default('not_funded')
                         ->disabledOn('edit')
                         ->dehydrated(fn (string $operation): bool => $operation !== 'edit')
+                        ->hidden(self::forPartner(...))
                         ->required(),
                 ]),
 
@@ -129,6 +135,7 @@ class ProjectForm
                     TextInput::make('contracted_amount')->label('Cost')->numeric()->prefix('$')
                         ->disabledOn('edit')->dehydrated(fn (string $operation): bool => $operation !== 'edit'),
                     TextInput::make('amount_received')->label('Funds received')->numeric()->prefix('$')
+                        ->hidden(self::forPartner(...))
                         ->disabledOn('edit')->dehydrated(fn (string $operation): bool => $operation !== 'edit'),
                     TextInput::make('actual_depth')->label('Actual depth (m)')->numeric(),
                     DatePicker::make('completed_at')->label('Completion date'),
@@ -137,6 +144,9 @@ class ProjectForm
 
             Section::make('Donor')
                 ->columnSpanFull()
+                // The donor and the gift are the charity's business, not the
+                // partner's (6 November 2026). It sees the price it is paid.
+                ->hidden(self::forPartner(...))
                 ->columns(2)
                 ->schema([
                     TextInput::make('historical_donor_name')

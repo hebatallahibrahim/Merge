@@ -8,6 +8,7 @@ use App\Domain\Implementer\Support\PartnerCodes;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Region;
 use App\Domain\Project\Models\WellType;
+use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -44,6 +45,12 @@ class Implementer extends Model
     public function prices(): HasMany
     {
         return $this->hasMany(ImplementerPrice::class);
+    }
+
+    /** The partner's own logins (6 November 2026). */
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
     }
 
     public function agreements(): HasMany

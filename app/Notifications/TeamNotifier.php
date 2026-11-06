@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use App\Domain\Contract\Models\Contract;
 use App\Domain\Donation\Models\Donation;
 use App\Domain\Donation\Support\TestGift;
 use App\Domain\Engineering\Actions\ApproveEngineeringStage;
@@ -139,6 +140,53 @@ final readonly class TeamNotifier
         );
     }
 
+    /** A partner has handed in a stage's evidence and asks for it to be checked. */
+    public function submittedForReview(ProjectEngineeringStage $stage): void
+    {
+        $this->send(
+            Notification::make()
+                ->title("For review: {$stage->stage->label()}")
+                ->body("{$stage->project->project_id}: the partner has sent this stage for review.")
+                ->icon('heroicon-o-inbox-arrow-down')
+                ->iconColor('info')
+                ->actions([$this->openProject($stage->project)]),
+            fn (UserRole $r): bool => $r->approvesEngineering() || $r->managesProjects(),
+            $this->isTest($stage->project),
+        );
+    }
+
+    /** The partner has accepted a well's agreement. */
+    public function agreementAccepted(Contract $contract): void
+    {
+        $this->send(
+            Notification::make()
+                ->title("Agreement accepted: {$contract->project->project_id}")
+                ->body("{$contract->accepted_name} accepted {$contract->reference} for {$contract->implementer->name}.")
+                ->icon('heroicon-o-document-check')
+                ->iconColor('success')
+                ->actions([$this->openProject($contract->project)]),
+            fn (UserRole $r): bool => $r->managesProjects(),
+            $this->isTest($contract->project),
+        );
+    }
+
+    /** A well's agreement waits on the partner's acceptance. */
+    public function agreementReady(Contract $contract, bool $reaccept = false): void
+    {
+        $this->send(
+            Notification::make()
+                ->title(($reaccept ? 'Agreement changed: ' : 'Agreement to accept: ').$contract->project->project_id)
+                ->body($reaccept
+                    ? "The terms of {$contract->reference} have changed. Please read and accept them again."
+                    : "{$contract->reference} is ready for you to read and accept.")
+                ->icon('heroicon-o-document-text')
+                ->iconColor('warning')
+                ->actions([$this->openProject($contract->project)]),
+            $this->partnerOf($contract->project),
+            $this->isTest($contract->project),
+        );
+    }
+
     public function stageRejected(ProjectEngineeringStage $stage, string $reason): void
     {
         $this->send(
@@ -148,7 +196,9 @@ final readonly class TeamNotifier
                 ->icon('heroicon-o-x-circle')
                 ->iconColor('danger')
                 ->actions([$this->openProject($stage->project)]),
-            fn (UserRole $r): bool => $r->managesProjects() || $r->approvesEngineering(),
+            // The partner too, since it is the one to put it right.
+            fn (UserRole $r, User $u): bool => $r->managesProjects() || $r->approvesEngineering()
+                || ($this->partnerOf($stage->project))($r, $u),
             $this->isTest($stage->project),
         );
     }
@@ -206,6 +256,12 @@ final readonly class TeamNotifier
         } catch (Throwable $e) {
             report($e);
         }
+    }
+
+    /** @return callable(UserRole, User): bool  The logins of the partner building the well. */
+    private function partnerOf(Project $project): callable
+    {
+        return fn (UserRole $r, User $u): bool => $u->isPartnerFor($project);
     }
 
     private function isTest(?Project $project): bool

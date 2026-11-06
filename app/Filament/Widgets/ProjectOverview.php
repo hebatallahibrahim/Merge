@@ -17,6 +17,12 @@ class ProjectOverview extends StatsOverviewWidget
 {
     protected static ?int $sort = 2;
 
+    /** Figures across every well, which are not a partner's to see. */
+    public static function canView(): bool
+    {
+        return ! (auth()->user()?->isPartner() ?? false);
+    }
+
     protected function getStats(): array
     {
         $awaitingCountry = Project::whereNull('country_id')->count();

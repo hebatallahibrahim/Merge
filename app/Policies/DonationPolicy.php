@@ -18,12 +18,14 @@ class DonationPolicy
 {
     public function viewAny(User $user): bool
     {
-        return true;
+        // A partner sees its own wells and nothing of the charity's set-up.
+        return ! $user->isPartner();
     }
 
     public function view(User $user, Donation $donation): bool
     {
-        return true;
+        // A partner sees its own wells and nothing of the charity's set-up.
+        return ! $user->isPartner();
     }
 
     public function create(User $user): bool

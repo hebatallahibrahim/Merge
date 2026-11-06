@@ -1074,6 +1074,10 @@ class EdgeCaseTest extends TestCase
     public function test_the_partners_screen_opens_for_every_role_and_the_old_url_is_gone(): void
     {
         foreach (UserRole::cases() as $role) {
+            if ($role->isPartner()) {
+                continue; // Kept out of the partner list; see PartnerAccessTest.
+            }
+
             $this->actingAs($this->user($role));
 
             $this->get('/admin/partners')->assertOk()->assertSeeText('Partners');

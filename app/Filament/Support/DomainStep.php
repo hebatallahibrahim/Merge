@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Support;
 
+use App\Domain\Contract\Exceptions\AgreementRefused;
 use App\Domain\Project\Exceptions\InvalidProjectTransition;
 use Filament\Notifications\Notification;
 use Spatie\ModelStates\Exceptions\CouldNotPerformTransition;
@@ -25,7 +26,7 @@ final class DomainStep
             $step();
 
             return true;
-        } catch (InvalidProjectTransition $e) {
+        } catch (InvalidProjectTransition|AgreementRefused $e) {
             self::refuse($e->getMessage());
         } catch (CouldNotPerformTransition) {
             self::refuse('This project cannot move to that stage from where it is now.');

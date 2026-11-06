@@ -130,6 +130,11 @@ class CoreFlowsTest extends TestCase
     {
         $out = [];
         foreach (UserRole::cases() as $role) {
+            // A partner sees only its own wells; PartnerAccessTest covers it.
+            if ($role->isPartner()) {
+                continue;
+            }
+
             $out[$role->value] = [$role];
         }
 

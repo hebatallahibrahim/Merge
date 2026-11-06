@@ -4,16 +4,26 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Projects\Pages;
 
+use App\Domain\Contract\Actions\AcceptAgreement;
+use App\Domain\Contract\Actions\UpdateAgreementTerms;
+use App\Domain\Contract\Models\Contract;
 use App\Domain\Project\States\Cancelled;
 use App\Domain\Project\Support\NextStep;
 use App\Filament\Resources\Projects\ProjectResource;
 use App\Filament\Resources\Projects\Tables\ProjectsTable;
+use App\Filament\Support\DomainStep;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Illuminate\Contracts\View\View as ViewContract;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\On;
 use Throwable;
@@ -41,6 +51,25 @@ class ViewProject extends ViewRecord
     }
 
     /**
+     * Hiding the donor fields is not enough: the page carries the form's
+     * data in its source. A partner's copy leaves the gift out altogether.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        if (! (auth()->user()?->isPartner() ?? false)) {
+            return $data;
+        }
+
+        return array_diff_key($data, array_flip([
+            'historical_donor_name', 'dedication', 'entry_note', 'donation_id',
+            'amount_received', 'payment_status', 'entry_source', 'virtuous_project_id',
+        ]));
+    }
+
+    /**
      * Only the More menu sits in the header. The stage move itself is the
      * Next step panel's button: showing it in both places put two
      * different-looking buttons for the same step on one screen.
@@ -48,10 +77,102 @@ class ViewProject extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            ...$this->agreementActions(),
             ActionGroup::make([
                 ...$this->stageActions()->filter(fn (Action $a): bool => in_array($a->getName(), self::SECONDARY, true))->values()->all(),
                 EditAction::make(),
             ])->label('More')->icon('heroicon-m-ellipsis-vertical')->button()->color('gray'),
+        ];
+    }
+
+    /**
+     * The well's agreement (6 November 2026): the partner reads and
+     * accepts it here, the team sets its terms, and both can print it.
+     *
+     * @return list<Action|ActionGroup>
+     */
+    private function agreementActions(): array
+    {
+        $contract = fn (): ?Contract => $this->getRecord()->contract;
+
+        return [
+            Action::make('acceptAgreement')
+                ->label('Accept agreement')
+                ->icon('heroicon-o-document-check')
+                ->color('primary')
+                ->visible(fn (): bool => $contract() !== null && ! $contract()->isAccepted()
+                    && (auth()->user()?->can('acceptAgreement', $this->getRecord()) ?? false))
+                ->modalHeading(fn (): string => 'Agreement '.$contract()?->reference)
+                ->modalDescription(fn (): string => $contract()?->missingTerms() === []
+                    ? 'Read the full agreement before accepting. Accepting records your name, the time and your login.'
+                    : 'The charity has not finished the terms yet. Still missing: '.implode(', ', $contract()?->missingTerms() ?? []).'.')
+                ->modalContent(fn (): ViewContract => view('filament.projects.agreement-summary', ['contract' => $contract()]))
+                ->modalSubmitActionLabel('Accept')
+                ->schema([
+                    Checkbox::make('read')
+                        ->label('I have read the agreement and accept its terms on behalf of the partner.')
+                        ->accepted()
+                        ->required(),
+                    TextInput::make('name')
+                        ->label('Your full name')
+                        ->default(fn (): ?string => auth()->user()?->name)
+                        ->required()
+                        ->maxLength(255),
+                ])
+                ->action(function (array $data) use ($contract): void {
+                    if (! DomainStep::attempt(fn () => app(AcceptAgreement::class)->handle(
+                        $contract(), auth()->user(), (string) $data['name'], request()->ip(),
+                    ))) {
+                        return;
+                    }
+
+                    Notification::make()->success()->title('Agreement accepted')->send();
+                    $this->refreshProject();
+                }),
+
+            ActionGroup::make([
+                Action::make('printAgreement')
+                    ->label('Print agreement')
+                    ->icon('heroicon-o-printer')
+                    ->url(fn (): ?string => $contract() ? route('agreements.print', $contract()) : null)
+                    ->openUrlInNewTab(),
+
+                Action::make('editAgreement')
+                    ->label('Edit terms')
+                    ->icon('heroicon-o-pencil-square')
+                    ->visible(fn (): bool => auth()->user()?->can('manageLifecycle', $this->getRecord()) ?? false)
+                    ->modalDescription(fn (): string => $contract()?->isAccepted()
+                        ? 'The partner has accepted these terms. Changing any of them withdraws that acceptance, and the partner is asked to accept again.'
+                        : 'The partner is asked to accept once specifications, start and end date are all set.')
+                    ->fillForm(fn (): array => $contract()?->only([
+                        'project_title', 'specifications', 'plaque_details', 'starts_on', 'ends_on', 'contracted_price',
+                    ]) ?? [])
+                    ->schema([
+                        TextInput::make('project_title')->maxLength(255),
+                        Textarea::make('specifications')->rows(5)->required(),
+                        Textarea::make('plaque_details')->label('Plaque details')->rows(2),
+                        DatePicker::make('starts_on')->label('Work starts')->required(),
+                        DatePicker::make('ends_on')->label('Work ends')->required()->afterOrEqual('starts_on'),
+                        TextInput::make('contracted_price')
+                            ->label('Price')
+                            ->numeric()->minValue(1)->required()
+                            ->prefix(fn (): string => $contract()?->currency ?? 'USD')
+                            ->helperText('Fixed at signing from the agreed rate. Change it only by agreement with the partner.'),
+                    ])
+                    ->action(function (array $data) use ($contract): void {
+                        if (! DomainStep::attempt(fn () => app(UpdateAgreementTerms::class)->handle($contract(), $data))) {
+                            return;
+                        }
+
+                        Notification::make()->success()->title('Agreement saved')->send();
+                        $this->refreshProject();
+                    }),
+            ])
+                ->label('Agreement')
+                ->icon('heroicon-o-document-text')
+                ->button()
+                ->color('gray')
+                ->visible(fn (): bool => $contract() !== null),
         ];
     }
 

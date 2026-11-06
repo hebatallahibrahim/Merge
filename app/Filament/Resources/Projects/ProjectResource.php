@@ -20,6 +20,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class ProjectResource extends Resource
 {
@@ -30,6 +31,20 @@ class ProjectResource extends Resource
     protected static ?string $recordTitleAttribute = 'project_id';
 
     protected static ?int $navigationSort = 1;
+
+    /**
+     * A partner login sees only the wells its partner is building, in the
+     * list, the search and by address. The policy checks each record too.
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery();
+        $user = auth()->user();
+
+        return $user?->isPartner()
+            ? $query->where('implementer_id', $user->implementer_id ?? 0)
+            : $query;
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -64,6 +79,10 @@ class ProjectResource extends Resource
     /** Projects still needing a country are the ones needing attention. */
     public static function getNavigationBadge(): ?string
     {
+        if (auth()->user()?->isPartner()) {
+            return null;
+        }
+
         $count = Project::whereNull('country_id')->count();
 
         return $count > 0 ? (string) $count : null;

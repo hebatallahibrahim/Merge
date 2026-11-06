@@ -22,7 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
     // and two Donor Care tasks per closed well.
     ->withEvents(discover: false)
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // The site has no login of its own, only the panel's. A guest who
+        // opens a printable agreement is sent there.
+        $middleware->redirectGuestsTo('/admin/login');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

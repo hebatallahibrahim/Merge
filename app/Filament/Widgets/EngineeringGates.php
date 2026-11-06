@@ -26,6 +26,12 @@ class EngineeringGates extends TableWidget
 
     protected static ?int $sort = 1;
 
+    /** Figures across every well, which are not a partner's to see. */
+    public static function canView(): bool
+    {
+        return ! (auth()->user()?->isPartner() ?? false);
+    }
+
     public function table(Table $table): Table
     {
         return $table

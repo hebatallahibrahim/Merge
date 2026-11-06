@@ -34,6 +34,7 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -57,6 +58,12 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class ProjectsTable
 {
+    /** A partner login sees its wells' work, not the gift or funding behind them. */
+    private static function forPartner(): bool
+    {
+        return auth()->user()?->isPartner() ?? false;
+    }
+
     public static function configure(Table $table): Table
     {
         return $table
@@ -75,6 +82,7 @@ class ProjectsTable
                     })
                     ->color(fn (?string $state): string => $state === 'gift' || $state === null
                         ? 'success' : 'gray')
+                    ->hidden(self::forPartner(...))
                     ->toggleable(),
 
                 // Columns are rendered once before any record is loaded,
@@ -87,6 +95,7 @@ class ProjectsTable
 
                 TextColumn::make('payment_status')
                     ->label('Funding')
+                    ->hidden(self::forPartner(...))
                     ->badge()
                     // A finished well keeps its last funding status, which read
                     // "70% funded" on a closed project.
@@ -103,7 +112,7 @@ class ProjectsTable
 
                 TextColumn::make('country.name')->label('Country')->placeholder('Not set')->sortable(),
                 TextColumn::make('wellType.name')->label('Type')->placeholder('—')->toggleable(),
-                TextColumn::make('implementer.name')->label('Partner')->placeholder('—'),
+                TextColumn::make('implementer.name')->label('Partner')->placeholder('—')->hidden(self::forPartner(...)),
 
                 TextColumn::make('contracted_amount')
                     ->label('Contracted')
@@ -111,7 +120,7 @@ class ProjectsTable
                     ->placeholder('—')
                     ->toggleable(),
 
-                TextColumn::make('created_at')->label('Received')->date('d M Y')->sortable()->toggleable(),
+                TextColumn::make('created_at')->label('Received')->date('d M Y')->sortable()->toggleable()->hidden(self::forPartner(...)),
             ])
             ->filters([
                 SelectFilter::make('country_id')
@@ -125,12 +134,14 @@ class ProjectsTable
 
                 SelectFilter::make('payment_status')
                     ->label('Funding')
+                    ->hidden(self::forPartner(...))
                     ->options(fn (): array => collect(PaymentStatus::cases())
                         ->mapWithKeys(fn (PaymentStatus $c) => [$c->value => $c->label()])->all()),
 
                 // The two queues Operations actually works from.
                 SelectFilter::make('entry_source')
                     ->label('Source')
+                    ->hidden(self::forPartner(...))
                     ->options([
                         'gift' => 'From a gift',
                         'manual' => 'Entered manually',
@@ -139,17 +150,19 @@ class ProjectsTable
 
                 Filter::make('awaiting_country')
                     ->label('Awaiting country')
+                    ->hidden(self::forPartner(...))
                     ->query(fn (Builder $q) => $q->whereNull('country_id')),
 
                 Filter::make('ready_for_execution')
                     ->label('70% or more funded')
+                    ->hidden(self::forPartner(...))
                     ->query(fn (Builder $q) => $q->whereIn('payment_status', [
                         PaymentStatus::ReadyForExecution->value,
                         PaymentStatus::FullyFunded->value,
                     ])),
             ])
             ->recordActions([
-                ActionGroup::make(self::stageActions())->label('Actions')->button(),
+                ActionGroup::make(self::stageActions())->label('Actions')->button()->hidden(self::forPartner(...)),
                 ViewAction::make(),
                 EditAction::make(),
             ])
@@ -359,6 +372,9 @@ class ProjectsTable
                     TextInput::make('project_title')->maxLength(255),
                     Textarea::make('specifications')->rows(3),
                     Textarea::make('plaque_details')->label('Plaque details')->rows(2),
+                    // The agreement's term, which the partner accepts with it.
+                    DatePicker::make('starts_on')->label('Work starts'),
+                    DatePicker::make('ends_on')->label('Work ends')->afterOrEqual('starts_on'),
                     TextInput::make('override_price')
                         ->label('Price override')
                         ->numeric()->prefix('$')->minValue(1)
@@ -371,6 +387,8 @@ class ProjectsTable
                         specifications: $data['specifications'] ?? null,
                         projectTitle: $data['project_title'] ?? null,
                         plaqueDetails: $data['plaque_details'] ?? null,
+                        startsOn: $data['starts_on'] ?? null,
+                        endsOn: $data['ends_on'] ?? null,
                         overridePrice: filled($data['override_price'] ?? null)
                             ? (float) $data['override_price'] : null,
                     ));
