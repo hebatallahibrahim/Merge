@@ -156,6 +156,42 @@ class TestDonationFormTest extends TestCase
         $this->assertFalse((bool) Donation::sole()->is_recurring);
     }
 
+    public function test_create_projects_is_only_offered_for_gifts_that_open_wells(): void
+    {
+        $gift = fn (string $item): Donation => Donation::create([
+            'reference' => 'DON-T-'.uniqid(), 'sponsorship_item_id' => $this->item($item)->id,
+            'quantity' => 1, 'amount' => 100, 'currency' => 'USD', 'received_at' => now(),
+        ]);
+
+        $general = $gift(DonationForm::WATER_FUND);
+        $truck = $gift('Water Truck Refill (Sudan)');
+        $well = $gift('Borehole Well (Yemen)');
+
+        Livewire::test(ListDonations::class)
+            ->assertTableActionHidden('createProjects', $general)
+            ->assertTableActionHidden('createProjects', $truck)
+            ->assertTableActionVisible('createProjects', $well)
+            ->filterTable('not_split')
+            ->assertCanNotSeeTableRecords([$general, $truck])
+            ->assertCanSeeTableRecords([$well]);
+    }
+
+    public function test_the_recurring_filter_shows_only_recurring_gifts(): void
+    {
+        $gift = fn (bool $recurring): Donation => Donation::create([
+            'reference' => 'DON-T-'.uniqid(), 'is_recurring' => $recurring,
+            'quantity' => 1, 'amount' => 100, 'currency' => 'USD', 'received_at' => now(),
+        ]);
+
+        $monthly = $gift(true);
+        $once = $gift(false);
+
+        Livewire::test(ListDonations::class)
+            ->filterTable('recurring')
+            ->assertCanSeeTableRecords([$monthly])
+            ->assertCanNotSeeTableRecords([$once]);
+    }
+
     public function test_other_amount_is_required_when_chosen(): void
     {
         Livewire::test(ListDonations::class)

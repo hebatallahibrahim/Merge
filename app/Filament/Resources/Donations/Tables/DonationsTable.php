@@ -45,8 +45,13 @@ class DonationsTable
                     ->label('Projects')
                     ->state(fn (?Donation $record): int => $record?->projects()->count() ?? 0)
                     ->badge()
-                    ->color(fn (?int $state, ?Donation $record): string => ($state ?? 0) >= ($record?->quantity ?? 1)
-                        ? 'success' : 'danger'),
+                    // Red means a gift still to be split; a general gift or a
+                    // truck refill never will be, so its 0 is not a problem.
+                    ->color(fn (?int $state, ?Donation $record): string => match (true) {
+                        ! self::opensProjects($record) => 'gray',
+                        ($state ?? 0) >= ($record?->quantity ?? 1) => 'success',
+                        default => 'danger',
+                    }),
 
                 // A one-off gift is normal, so "no" is a grey dash, not a red cross.
                 IconColumn::make('is_recurring')->label('Recurring')->boolean()
@@ -58,11 +63,12 @@ class DonationsTable
             ->filters([
                 Filter::make('not_split')
                     ->label('No projects created')
-                    ->query(fn (Builder $q) => $q->doesntHave('projects')),
+                    ->query(fn (Builder $query) => $query->doesntHave('projects')
+                        ->whereDoesntHave('sponsorshipItem', fn (Builder $item) => $item->where('creates_project', false))),
 
                 Filter::make('recurring')
                     ->label('Recurring only')
-                    ->query(fn (Builder $q) => $q->where('is_recurring', true)),
+                    ->query(fn (Builder $query) => $query->where('is_recurring', true)),
             ])
             ->recordActions([
                 Action::make('createProjects')
@@ -73,6 +79,7 @@ class DonationsTable
                     // Opening projects is a project manager's call, not something
                     // every reader of the gift list may trigger.
                     ->visible(fn (?Donation $record): bool => $record !== null
+                        && self::opensProjects($record)
                         && (auth()->user()?->role?->managesProjects() ?? false)
                         && $record->projects()->count() < $record->quantity)
                     ->action(function (Donation $record): void {
@@ -91,5 +98,11 @@ class DonationsTable
             ])
             ->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make()])])
             ->defaultSort('received_at', 'desc');
+    }
+
+    /** False for what is only recorded: a general gift, a truck refill. */
+    private static function opensProjects(?Donation $donation): bool
+    {
+        return $donation?->sponsorshipItem?->creates_project ?? true;
     }
 }
