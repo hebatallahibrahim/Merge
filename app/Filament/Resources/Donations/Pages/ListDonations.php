@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Donations\Pages;
 
 use App\Domain\Donation\Models\Donation;
+use App\Domain\Donation\Support\DonationForm;
 use App\Domain\Donation\Support\TestGift;
 use App\Domain\Integration\Models\VirtuousWebhookEvent;
 use App\Domain\Project\Models\Country;
@@ -18,8 +19,12 @@ use Filament\Actions\CreateAction;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Section;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Throwable;
 
@@ -64,62 +69,147 @@ class ListDonations extends ListRecords
             ->color('gray')
             ->visible(fn (): bool => self::testToolsEnabled())
             ->modalHeading('Send a test donation')
-            ->modalDescription('Arrives as if Virtuous had sent it: the donation is recorded, its projects open and the team is notified. Nothing is sent to Virtuous. Remove it afterwards with "Remove test donations".')
+            ->modalDescription('The same questions as the two water forms on baitulmaal.org/donate. It arrives as a real gift would: the donation is recorded, its projects open and the team is notified. Nothing is sent to Virtuous. Remove it afterwards with "Remove test donations".')
             ->modalSubmitActionLabel('Send')
             ->schema([
-                Select::make('item')
-                    ->label('What the donor chose')
-                    ->options(fn (): array => SponsorshipItem::where('is_active', true)
-                        ->where('creates_project', true)
-                        ->orderBy('external_name')
-                        ->pluck('external_name', 'id')
-                        ->all())
-                    ->default(fn () => TestGift::defaultItem()?->getKey())
-                    ->searchable()
-                    ->required(),
-                TextInput::make('quantity')
-                    ->label('Number of wells')
-                    ->helperText('Each well becomes its own project.')
-                    ->integer()->minValue(1)->maxValue(10)->default(1)->required(),
-                TextInput::make('donor')
-                    ->label('Donor name')
-                    ->helperText('Saved as "DEMO - name", so test donations are easy to tell apart.')
-                    ->default('Test Donor')->maxLength(100)->required(),
-                TextInput::make('dedication')
-                    ->label('Dedication on the plaque')
-                    ->default('In memory of a loved one')->maxLength(255),
-                // Both routes can be tried: a well placed at once, or one
-                // that waits for Choose location / Send choose location.
-                Radio::make('placed')
-                    ->label('Did the donor choose a country?')
+                Radio::make('form')
+                    ->label('Which form did the donor use?')
                     ->options([
-                        'yes' => 'Yes, the donor chose a country',
-                        'no' => 'No country chosen',
+                        DonationForm::WATER => 'Water Sponsorship Form',
+                        DonationForm::CAUSE => 'Support a Cause: '.DonationForm::WATER_FUND,
                     ])
                     ->descriptions([
-                        'no' => 'The project waits for Choose location or Send choose location.',
+                        DonationForm::WATER => 'Sponsors a named item, such as a well.',
+                        DonationForm::CAUSE => 'A general gift for water, of any amount. It does not open a well.',
                     ])
-                    ->default('no')
+                    ->default(DonationForm::WATER)
                     ->live()
                     ->required(),
-                Select::make('country_id')
-                    ->label('Country the donor chose')
-                    ->options(fn (): array => Country::where('is_active', true)
-                        ->whereHas('implementers', fn ($q) => $q->where('implementers.is_active', true)
-                            ->where('country_implementer.is_active', true))
-                        ->orderBy('name')->pluck('name', 'id')->all())
-                    ->searchable()
-                    ->visible(fn (callable $get): bool => $get('placed') === 'yes')
-                    ->required(fn (callable $get): bool => $get('placed') === 'yes'),
+
+                Group::make([
+                    Select::make('group')
+                        ->label('Select Sponsorship Group')
+                        ->options(fn (): array => self::sponsorshipGroups())
+                        ->default(fn (): string => DonationForm::groupOf(TestGift::defaultItem()?->external_name))
+                        ->live()
+                        ->afterStateUpdated(function (callable $set): void {
+                            $set('item', null);
+                            $set('amount', null);
+                        })
+                        ->required(),
+                    Select::make('item')
+                        ->label('Select Sponsorship Item')
+                        ->options(fn (callable $get): array => self::itemsIn($get('group')))
+                        ->default(fn () => TestGift::defaultItem()?->getKey())
+                        ->searchable()
+                        ->live()
+                        ->afterStateUpdated(fn (callable $get, callable $set) => $set('amount', self::formTotal($get('item'), $get('quantity'))))
+                        ->helperText(fn (callable $get): ?string => ($price = SponsorshipItem::find($get('item'))?->donor_price) !== null
+                            ? '$'.number_format((float) $price, 2).' on the form.' : null)
+                        ->required(),
+                    TextInput::make('quantity')
+                        ->label('Quantity')
+                        ->helperText('For a well, each one becomes its own project.')
+                        ->integer()->minValue(1)->maxValue(10)->default(1)
+                        ->live(onBlur: true)
+                        ->afterStateUpdated(fn (callable $get, callable $set) => $set('amount', self::formTotal($get('item'), $get('quantity'))))
+                        ->required(),
+                    TextInput::make('amount')
+                        ->label('Total paid')
+                        ->helperText('Left empty, it is the form\'s price times the quantity. The form\'s prices are in USD, so for another currency enter what the donor paid.')
+                        ->numeric()->minValue(0.01),
+                ])->visible(fn (callable $get): bool => $get('form') !== DonationForm::CAUSE),
+
+                Group::make([
+                    ToggleButtons::make('frequency')
+                        ->label('How often')
+                        ->options(['once' => 'Once', 'monthly' => 'Repeats every month', 'yearly' => 'Repeats every year'])
+                        ->inline()
+                        ->default('once')
+                        ->live()
+                        ->afterStateUpdated(fn (?string $state, callable $set) => $set('cause_amount', (string) DonationForm::CAUSE_AMOUNTS[$state ?? 'once']['default']))
+                        ->required(),
+                    ToggleButtons::make('cause_amount')
+                        ->label('Amount')
+                        ->options(fn (callable $get): array => collect(DonationForm::CAUSE_AMOUNTS[$get('frequency') ?? 'once']['amounts'])
+                            ->mapWithKeys(fn (int $amount): array => [(string) $amount => '$'.number_format($amount)])
+                            ->put('other', 'Other amount')
+                            ->all())
+                        ->inline()
+                        ->default('250')
+                        ->live()
+                        ->required(),
+                    TextInput::make('other_amount')
+                        ->label('Other amount')
+                        ->numeric()->minValue(0.01)
+                        ->visible(fn (callable $get): bool => $get('cause_amount') === 'other')
+                        ->required(fn (callable $get): bool => $get('cause_amount') === 'other'),
+                    Select::make('fund')
+                        ->label('Fund')
+                        ->options([DonationForm::WATER_FUND => DonationForm::WATER_FUND])
+                        ->default(DonationForm::WATER_FUND)
+                        ->disabled(),
+                ])->visible(fn (callable $get): bool => $get('form') === DonationForm::CAUSE),
+
+                Select::make('currency')
+                    ->label('Currency')
+                    ->options(array_combine(DonationForm::CURRENCIES, DonationForm::CURRENCIES))
+                    ->default('USD')
+                    ->required(),
+
+                Section::make('For the test only')
+                    ->description('Not on the donation forms.')
+                    ->schema([
+                        TextInput::make('donor')
+                            ->label('Donor name')
+                            ->helperText('Saved as "DEMO - name", so test donations are easy to tell apart.')
+                            ->default('Test Donor')->maxLength(100)->required(),
+                        TextInput::make('dedication')
+                            ->label('Dedication on the plaque')
+                            ->default('In memory of a loved one')->maxLength(255),
+                        // Both routes can be tried: a well placed at once, or one
+                        // that waits for Choose location / Send choose location.
+                        Radio::make('placed')
+                            ->label('Did the donor choose a country?')
+                            ->options([
+                                'yes' => 'Yes, the donor chose a country',
+                                'no' => 'No country chosen',
+                            ])
+                            ->descriptions([
+                                'no' => 'The project waits for Choose location or Send choose location.',
+                            ])
+                            ->default('no')
+                            ->live()
+                            ->visible(fn (callable $get): bool => $get('form') !== DonationForm::CAUSE)
+                            ->required(),
+                        Select::make('country_id')
+                            ->label('Country the donor chose')
+                            ->options(fn (): array => Country::where('is_active', true)
+                                ->whereHas('implementers', fn ($q) => $q->where('implementers.is_active', true)
+                                    ->where('country_implementer.is_active', true))
+                                ->orderBy('name')->pluck('name', 'id')->all())
+                            ->searchable()
+                            ->visible(fn (callable $get): bool => $get('form') !== DonationForm::CAUSE && $get('placed') === 'yes')
+                            ->required(fn (callable $get): bool => $get('form') !== DonationForm::CAUSE && $get('placed') === 'yes'),
+                    ]),
             ])
             ->action(function (array $data): void {
+                $isCause = ($data['form'] ?? DonationForm::WATER) === DonationForm::CAUSE;
+
                 $payload = TestGift::payload(
-                    SponsorshipItem::findOrFail($data['item']),
-                    (int) $data['quantity'],
+                    $isCause
+                        ? SponsorshipItem::where('external_name', DonationForm::WATER_FUND)->firstOrFail()
+                        : SponsorshipItem::findOrFail($data['item']),
+                    $isCause ? 1 : (int) $data['quantity'],
                     $data['donor'],
                     $data['dedication'] ?? null,
-                    country: ($data['placed'] ?? 'no') === 'yes' && filled($data['country_id'] ?? null)
+                    amount: $isCause
+                        ? (float) (($data['cause_amount'] ?? null) === 'other' ? $data['other_amount'] : $data['cause_amount'])
+                        : (filled($data['amount'] ?? null) ? (float) $data['amount'] : null),
+                    country: ! $isCause && ($data['placed'] ?? 'no') === 'yes' && filled($data['country_id'] ?? null)
                         ? Country::find($data['country_id']) : null,
+                    currency: $data['currency'] ?? 'USD',
+                    recurring: $isCause && ($data['frequency'] ?? 'once') !== 'once',
                 );
 
                 $event = VirtuousWebhookEvent::create([
@@ -139,12 +229,56 @@ class ListDonations extends ListRecords
 
                 Notification::make()->success()
                     ->title('Test donation received')
-                    ->body(($donation?->reference ?? '').' opened '.($projects->pluck('project_id')->implode(', ') ?: 'no project')
-                        .($placed
-                            ? ', already placed in '.$projects->first()->country?->name.'.'
-                            : '. Open the project and use Choose location or Send choose location.'))
+                    ->body(($donation?->reference ?? '').match (true) {
+                        $projects->isEmpty() => ' is recorded only: this gift does not open a well.',
+                        $placed => ' opened '.$projects->pluck('project_id')->implode(', ').', already placed in '.$projects->first()->country?->name.'.',
+                        default => ' opened '.$projects->pluck('project_id')->implode(', ').'. Open the project and use Choose location or Send choose location.',
+                    })
                     ->send();
             });
+    }
+
+    /** @return array<string, string> The form's groups, and any items the team added beyond them. */
+    private static function sponsorshipGroups(): array
+    {
+        $groups = array_keys(DonationForm::GROUPS);
+
+        if (self::catalogue()->whereNotIn('external_name', DonationForm::allItems())->exists()) {
+            $groups[] = DonationForm::OTHER_GROUP;
+        }
+
+        return array_combine($groups, $groups);
+    }
+
+    /** @return array<int, string> In the form's own order, not the alphabet's. */
+    private static function itemsIn(?string $group): array
+    {
+        $names = DonationForm::GROUPS[$group] ?? null;
+
+        if ($names === null) {
+            return $group === DonationForm::OTHER_GROUP
+                ? self::catalogue()->whereNotIn('external_name', DonationForm::allItems())
+                    ->orderBy('external_name')->pluck('external_name', 'id')->all()
+                : [];
+        }
+
+        return self::catalogue()->whereIn('external_name', $names)->get(['id', 'external_name'])
+            ->sortBy(fn (SponsorshipItem $item): int|false => array_search($item->external_name, $names, true))
+            ->pluck('external_name', 'id')
+            ->all();
+    }
+
+    /** The gift items: the Water Access fund is offered through its own form. */
+    private static function catalogue(): Builder
+    {
+        return SponsorshipItem::where('is_active', true)->where('external_name', '!=', DonationForm::WATER_FUND);
+    }
+
+    private static function formTotal(mixed $item, mixed $quantity): ?float
+    {
+        $price = filled($item) ? SponsorshipItem::find($item)?->donor_price : null;
+
+        return $price !== null ? round((float) $price * max(1, (int) $quantity), 2) : null;
     }
 
     private function removeTestDonations(): Action

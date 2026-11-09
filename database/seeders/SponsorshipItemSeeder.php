@@ -21,38 +21,58 @@ class SponsorshipItemSeeder extends Seeder
     /** [form label, price, well type slug or null, creates a project, countries] */
     private const ITEMS = [
         ['Water Truck Refill (Sudan)', 175.00, 'water-truck-refill', false, ['SD']],
-        ['Water Truck Refill (Kenya)', 234.83, 'water-truck-refill', false, ['KE']],
+        ['Water Truck Refill (Kenya)', 235.00, 'water-truck-refill', false, ['KE']],
         ['Water Truck Refill (Somalia)', 235.00, 'water-truck-refill', false, ['SO']],
 
         ['Electric Pump Well (Benin, Burkina Faso, Ghana, Liberia, Nigeria, or Togo)',
-            2996.50, 'electric-pump-well', true, ['BJ', 'BF', 'GH', 'LR', 'NG', 'TG']],
+            3000.00, 'electric-pump-well', true, ['BJ', 'BF', 'GH', 'LR', 'NG', 'TG']],
         ['Electric Pump Well (Niger, Senegal, or The Gambia)',
-            4197.72, 'electric-pump-well', true, ['NE', 'SN', 'GM']],
+            4200.00, 'electric-pump-well', true, ['NE', 'SN', 'GM']],
 
         ['Solar Well (Benin, Ghana, Liberia, Niger, Mali, Nigeria, Senegal, The Gambia, Togo)',
-            4559.42, 'solar-well', true, ['BJ', 'GH', 'LR', 'NE', 'ML', 'NG', 'SN', 'GM', 'TG']],
+            4560.00, 'solar-well', true, ['BJ', 'GH', 'LR', 'NE', 'ML', 'NG', 'SN', 'GM', 'TG']],
 
         ['Artesian Well - Electric (Benin, Ghana, Nigeria, Togo)',
-            6497.48, 'artesian-electric', true, ['BJ', 'GH', 'NG', 'TG']],
+            6500.00, 'artesian-electric', true, ['BJ', 'GH', 'NG', 'TG']],
         ['Artesian Well - Solar (Nigeria, Togo)',
-            9117.07, 'artesian-solar', true, ['NG', 'TG']],
+            9120.00, 'artesian-solar', true, ['NG', 'TG']],
         ['Artesian Well - Solar (Benin, Ghana, or Mali)',
-            11996.90, 'artesian-solar', true, ['BJ', 'GH', 'ML']],
+            12000.00, 'artesian-solar', true, ['BJ', 'GH', 'ML']],
 
         // Well type left null: the item names two possibilities and does
         // not decide between them. Operations resolves it per project.
         ['Artesian Well - Electric or Solar (Burkina Faso, Mozambique, or Niger))',
-            15597.44, null, true, ['BF', 'MZ', 'NE']],
+            15600.00, null, true, ['BF', 'MZ', 'NE']],
 
         ['Artesian Well - Solar (Senegal or The Gambia)',
-            26391.97, 'artesian-solar', true, ['SN', 'GM']],
+            26400.00, 'artesian-solar', true, ['SN', 'GM']],
 
-        ['Borehole Well (Kenya)', 79959.33, 'borehole-well', true, ['KE']],
-        ['Borehole Well (Somalia)', 159918.07, 'borehole-well', true, ['SO']],
+        ['Borehole Well (Kenya)', 80000.00, 'borehole-well', true, ['KE']],
+        ['Borehole Well (Somalia)', 160000.00, 'borehole-well', true, ['SO']],
+
+        ['Hand Pump Well (Sindh - Pakistan)', 290.00, 'shallow-hand-pump', true, ['PK']],
+        ['Hand Pump Well (KPK - Pakistan)', 550.00, 'shallow-hand-pump', true, ['PK']],
+        ['Solar Well (Sindh - Pakistan)', 850.00, 'solar-well', true, ['PK']],
+        ['Hand Pump Well (Afghanistan)', 1800.00, 'shallow-hand-pump', true, ['AF']],
+        ['Solar Well (KPK - Pakistan)', 2500.00, 'solar-well', true, ['PK']],
+
+        ['Water Truck Refill (Gaza - Palestine)', 400.00, 'water-truck-refill', false, ['PS']],
+        ['Borehole Well (Yemen)', 25000.00, 'borehole-well', true, ['YE']],
+
+        // Water, but not a well, and in no country the programme builds in.
+        ['One Month of Clean Water Distribution (Sand Branch, TX)', 50.00, null, false, []],
+
+        // The general gift for water, from the Support a Cause form: any
+        // amount, and no well of its own.
+        ['Water Access', null, null, false, []],
     ];
 
     public function run(): void
     {
+        // On the form, but not among the partner countries seeded so far.
+        Country::firstOrCreate(['iso_code' => 'PS'], ['iso3' => 'PSE', 'name' => 'Palestine']);
+        Country::firstOrCreate(['iso_code' => 'YE'], ['iso3' => 'YEM', 'name' => 'Yemen']);
+
         foreach (self::ITEMS as [$name, $price, $slug, $createsProject, $isoCodes]) {
             $item = SponsorshipItem::updateOrCreate(
                 ['external_name' => $name],

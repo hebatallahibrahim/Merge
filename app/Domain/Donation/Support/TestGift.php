@@ -37,6 +37,8 @@ final class TestGift
         ?string $dedication = null,
         ?float $amount = null,
         ?Country $country = null,
+        string $currency = 'USD',
+        bool $recurring = false,
     ): array {
         $quantity = max(1, $quantity);
 
@@ -47,7 +49,8 @@ final class TestGift
             'isTest' => true,
             'contactName' => self::DONOR_PREFIX.' - '.$donor,
             'amount' => $amount ?? (float) $item->donor_price * $quantity,
-            'currency' => 'USD',
+            'currency' => $currency,
+            'isRecurring' => $recurring,
             'quantity' => $quantity,
             'giftDate' => now()->toDateString(),
             'notes' => $dedication,
