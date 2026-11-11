@@ -137,7 +137,11 @@ class ProcessVirtuousGift implements ShouldQueue
                     $donation->forceFill(['preferred_country_id' => $country->getKey()])->save();
                 }
 
-                $projects = $createProjects->handle($donation, $country);
+                // A test gift can also say the donor chose none, so the
+                // wells wait for Choose location whatever the item names.
+                $unplaced = TestGift::leavesUnplaced($payload);
+
+                $projects = $createProjects->handle($donation, $unplaced ? null : $country, place: ! $unplaced);
 
                 $announce = fn () => $notifier->giftReceived($donation, $projects);
             });

@@ -39,6 +39,7 @@ final class TestGift
         ?Country $country = null,
         string $currency = 'USD',
         bool $recurring = false,
+        bool $unplaced = false,
     ): array {
         $quantity = max(1, $quantity);
 
@@ -59,7 +60,17 @@ final class TestGift
             // can be tried: a well placed at once, or one that waits for
             // Choose location (or Send choose location).
             'preferredCountryId' => $country?->getKey(),
+            // "No country chosen" has to mean it, even for an item that
+            // names one country: most items on the form do, and placing
+            // those anyway left no way to try the choose-location route.
+            'leaveUnplaced' => $unplaced && $country === null,
         ];
+    }
+
+    /** Whether a test gift asked for its wells to wait for a location. */
+    public static function leavesUnplaced(array $payload): bool
+    {
+        return self::isTest($payload) && ($payload['leaveUnplaced'] ?? false) === true;
     }
 
     /** The country a test gift asked for, if it asked for one. */

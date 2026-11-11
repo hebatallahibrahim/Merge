@@ -31,8 +31,12 @@ final readonly class CreateProjectsFromDonation
         private AssignCountry $assignCountry,
     ) {}
 
-    /** @return Collection<int, Project> */
-    public function handle(Donation $donation, ?Country $country = null): Collection
+    /**
+     * @param  bool  $place  False only for a test gift that asked for its wells
+     *                       to wait for a location, whatever the item names.
+     * @return Collection<int, Project>
+     */
+    public function handle(Donation $donation, ?Country $country = null, bool $place = true): Collection
     {
         $item = $donation->sponsorshipItem;
 
@@ -45,8 +49,10 @@ final readonly class CreateProjectsFromDonation
         // The same on every path: "Create projects" on a donation entered
         // by hand knew nothing of the country and left a well to be placed
         // that the same gift, arriving from the CRM, would have placed.
-        $country ??= ($item?->hasSingleCountry() ? $item->countries()->first() : null)
-            ?? $donation->preferredCountry;
+        if ($place) {
+            $country ??= ($item?->hasSingleCountry() ? $item->countries()->first() : null)
+                ?? $donation->preferredCountry;
+        }
 
         return DB::transaction(function () use ($donation, $country, $item) {
             $projects = collect();

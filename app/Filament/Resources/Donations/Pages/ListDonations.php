@@ -210,6 +210,7 @@ class ListDonations extends ListRecords
                         ? Country::find($data['country_id']) : null,
                     currency: $data['currency'] ?? 'USD',
                     recurring: $isCause && ($data['frequency'] ?? 'once') !== 'once',
+                    unplaced: ! $isCause && ($data['placed'] ?? 'no') === 'no',
                 );
 
                 $event = VirtuousWebhookEvent::create([

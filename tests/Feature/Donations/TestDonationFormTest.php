@@ -6,6 +6,7 @@ namespace Tests\Feature\Donations;
 
 use App\Domain\Donation\Models\Donation;
 use App\Domain\Donation\Support\DonationForm;
+use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Project;
 use App\Domain\Sponsorship\Models\SponsorshipItem;
 use App\Enums\UserRole;
@@ -74,8 +75,49 @@ class TestDonationFormTest extends TestCase
         $this->assertSame('USD', $donation->currency);
         $this->assertFalse((bool) $donation->is_recurring);
 
-        // Pakistan is the only country the item names, so it is known.
-        $this->assertSame(2, Project::where('donation_id', $donation->id)->whereNotNull('country_id')->count());
+        // "No country chosen" was ticked, so both wait for a location.
+        $this->assertSame(2, Project::where('donation_id', $donation->id)->whereNull('country_id')->count());
+    }
+
+    public function test_no_country_chosen_leaves_the_well_waiting_even_for_a_one_country_item(): void
+    {
+        Livewire::test(ListDonations::class)
+            ->callAction('testDonation', data: [
+                'form' => DonationForm::WATER,
+                'group' => self::ASIA,
+                'item' => $this->item('Hand Pump Well (Sindh - Pakistan)')->id,
+                'quantity' => 1,
+                'donor' => 'No Country',
+                'currency' => 'USD',
+                'placed' => 'no',
+            ])
+            ->assertHasNoActionErrors();
+
+        $project = Project::sole();
+        $this->assertNull($project->country_id);
+        $this->assertSame('donation_received', $project->status->getValue());
+    }
+
+    public function test_a_chosen_country_places_the_well(): void
+    {
+        $pakistan = Country::where('iso_code', 'PK')->firstOrFail();
+
+        Livewire::test(ListDonations::class)
+            ->callAction('testDonation', data: [
+                'form' => DonationForm::WATER,
+                'group' => self::ASIA,
+                'item' => $this->item('Hand Pump Well (Sindh - Pakistan)')->id,
+                'quantity' => 1,
+                'donor' => 'Chose Pakistan',
+                'currency' => 'USD',
+                'placed' => 'yes',
+                'country_id' => $pakistan->id,
+            ])
+            ->assertHasNoActionErrors();
+
+        $project = Project::sole();
+        $this->assertSame($pakistan->id, $project->country_id);
+        $this->assertSame('country_assigned', $project->status->getValue());
     }
 
     public function test_the_item_list_follows_the_chosen_group(): void
