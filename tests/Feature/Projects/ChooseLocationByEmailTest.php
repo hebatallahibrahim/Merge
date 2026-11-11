@@ -159,6 +159,16 @@ class ChooseLocationByEmailTest extends TestCase
             ->assertActionHidden('openLocationLink');
     }
 
+    public function test_a_well_never_sent_an_email_has_no_test_link(): void
+    {
+        config(['wms.test_tools' => true]);
+        $project = $this->gift();
+        $this->actingAs($this->ops);
+
+        Livewire::test(ViewProject::class, ['record' => $project->getRouteKey()])
+            ->assertActionHidden('openLocationLink');
+    }
+
     public function test_the_test_link_button_is_off_on_a_real_site(): void
     {
         config(['wms.test_tools' => false]);

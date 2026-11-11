@@ -15,11 +15,13 @@ use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Engineering\Models\StageDeliverableDefinition;
 use App\Domain\Implementer\Models\Implementer;
 use App\Domain\Implementer\Models\ImplementerPrice;
+use App\Domain\Integration\Models\VirtuousWebhookEvent;
 use App\Domain\Payment\Models\ProjectPayment;
 use App\Domain\Project\Actions\AdvanceProjectStage;
 use App\Domain\Project\Actions\AssignCountry;
 use App\Domain\Project\Actions\CancelProject;
 use App\Domain\Project\Actions\CloseProject;
+use App\Domain\Project\Actions\CreateProjectsFromDonation;
 use App\Domain\Project\Actions\ImportCrsWellProjects;
 use App\Domain\Project\Actions\ImportHistoricalProjects;
 use App\Domain\Project\Actions\ProcessHistoricalImport;
@@ -71,6 +73,7 @@ use App\Filament\Widgets\EngineeringGates;
 use App\Filament\Widgets\LatestNotifications;
 use App\Filament\Widgets\ProjectOverview;
 use App\Filament\Widgets\ProvisionalSettings;
+use App\Jobs\ProcessVirtuousGift;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\ReferenceDataSeeder;
@@ -81,6 +84,7 @@ use Filament\Actions\Testing\TestAction;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Bus;
 use Livewire\Livewire;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -1267,5 +1271,173 @@ class CoreFlowsTest extends TestCase
         $this->assertSame('donation_received', $project->status->getValue());
         $this->assertNull($project->country_id);
         $this->assertSame(0, $project->statusHistory()->count());
+    }
+
+    // =================================================================
+    // 12. Found by the full-system test of 11 November 2026
+    // =================================================================
+
+    public function test_operations_cannot_waive_or_reject_what_only_engineering_may_record(): void
+    {
+        $project = $this->atStatus('inauguration');
+        $acceptance = $this->stage($project, EngineeringStage::TechnicalAcceptance);
+        $feasibility = $this->stage($project, EngineeringStage::FeasibilityDecision);
+        $tab = fn () => Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class]);
+
+        $this->signInAs(UserRole::Operations);
+        $tab()->assertTableActionHidden('notApplicable', $acceptance)
+            ->assertTableActionHidden('reject', $acceptance)
+            ->assertTableActionHidden('reject', $feasibility);
+
+        $this->signInAs(UserRole::Engineering);
+        $tab()->assertTableActionVisible('notApplicable', $acceptance)
+            ->assertTableActionVisible('reject', $feasibility);
+    }
+
+    public function test_finance_adds_a_payment_from_the_project_page(): void
+    {
+        $project = $this->readyToDrill();
+        $tab = fn () => Livewire::test(PaymentsRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class]);
+
+        $this->signInAs(UserRole::Finance);
+        $tab()->callAction(TestAction::make('create')->table(), data: [
+            'direction' => ProjectPayment::DIRECTION_IN, 'amount' => 250, 'occurred_at' => '2026-10-01',
+        ])->assertHasNoActionErrors();
+        $this->assertSame(1, ProjectPayment::count(), 'Finance could not add a payment from the project page.');
+
+        $this->signInAs(UserRole::Viewer);
+        $tab()->assertActionHidden(TestAction::make('create')->table());
+    }
+
+    public function test_the_other_tabs_take_new_rows_on_the_project_page_but_not_from_a_viewer(): void
+    {
+        $project = $this->readyToDrill();
+
+        foreach ([[TechnicalChangesRelationManager::class, UserRole::Engineering], [DocumentsRelationManager::class, UserRole::Finance]] as [$manager, $role]) {
+            $tab = fn () => Livewire::test($manager, ['ownerRecord' => $project, 'pageClass' => ViewProject::class]);
+
+            $this->signInAs($role);
+            $tab()->assertActionVisible(TestAction::make('create')->table());
+
+            $this->signInAs(UserRole::Viewer);
+            $tab()->assertActionHidden(TestAction::make('create')->table());
+        }
+    }
+
+    public function test_rejected_evidence_no_longer_counts_towards_approval(): void
+    {
+        $project = $this->project();
+        $stage = $this->stage($project, EngineeringStage::PostDrillingReview);
+        $handIn = function (string $version) use ($stage): void {
+            foreach ($stage->applicableDefinitions()->where('is_required', true) as $definition) {
+                app(SubmitStageDeliverable::class)->handle($stage->refresh(), $definition, links: array_map(
+                    fn ($i) => "https://drive.example.com/{$version}/{$definition->id}/{$i}", range(1, $definition->minimum_count)));
+            }
+        };
+
+        $handIn('v1');
+        Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class])
+            ->callTableAction('reject', $stage, data: ['rejection_reason' => 'Wrong well']);
+
+        $e = $this->attempt(fn () => app(ApproveEngineeringStage::class)->handle($stage->refresh()));
+        $this->assertFriendlyRefusal($e, 'Approve straight after rejecting the evidence');
+        $this->assertSame(ProjectEngineeringStage::REJECTED, $stage->refresh()->status);
+
+        // New evidence puts it back in hand, and then it can be signed.
+        $handIn('v2');
+        $this->assertSame(ProjectEngineeringStage::IN_PROGRESS, $stage->refresh()->status);
+        app(ApproveEngineeringStage::class)->handle($stage->refresh());
+        $this->assertSame(ProjectEngineeringStage::APPROVED, $stage->refresh()->status);
+    }
+
+    public function test_a_stage_already_signed_cannot_be_signed_again(): void
+    {
+        $project = $this->project();
+        $stage = $this->stage($project, EngineeringStage::PostDrillingReview);
+        $stage->forceFill(['status' => ProjectEngineeringStage::NOT_APPLICABLE])->save();
+
+        $e = $this->attempt(fn () => app(ApproveEngineeringStage::class)->handle($stage->refresh()));
+
+        $this->assertFriendlyRefusal($e, 'Approve a waived stage');
+        $this->assertSame(ProjectEngineeringStage::NOT_APPLICABLE, $stage->refresh()->status);
+    }
+
+    public function test_a_stage_move_is_refused_when_someone_else_moved_the_well_first(): void
+    {
+        $project = $this->readyToDrill();
+        $stale = Project::findOrFail($project->id);
+
+        app(CancelProject::class)->handle($project, 'Site flooded');
+
+        $e = $this->attempt(fn () => app(StartExecution::class)->handle($stale));
+
+        $this->assertFriendlyRefusal($e, 'Start drilling on a well cancelled a moment ago');
+        $this->assertSame('cancelled', $project->refresh()->status->getValue());
+    }
+
+    public function test_create_projects_places_the_well_when_the_item_names_one_country(): void
+    {
+        $item = SponsorshipItem::where('external_name', 'Borehole Well (Yemen)')->firstOrFail();
+        $donation = Donation::create([
+            'reference' => 'DON-QA-ONE', 'sponsorship_item_id' => $item->id,
+            'quantity' => 1, 'amount' => 25000, 'currency' => 'USD', 'received_at' => now(),
+        ]);
+
+        $project = app(CreateProjectsFromDonation::class)->handle($donation)->sole();
+
+        $this->assertSame($item->countries()->sole()->id, $project->country_id);
+        $this->assertSame('country_assigned', $project->status->getValue());
+    }
+
+    public function test_a_gift_is_never_shared_out_for_more_than_it_gave(): void
+    {
+        $item = SponsorshipItem::where('creates_project', true)->firstOrFail();
+        $donation = Donation::create([
+            'reference' => 'DON-QA-SPLIT', 'sponsorship_item_id' => $item->id,
+            'quantity' => 3, 'amount' => 1000, 'currency' => 'USD', 'received_at' => now(),
+        ]);
+
+        app(CreateProjectsFromDonation::class)->handle($donation);
+        $this->assertEquals(1000.00, round((float) Project::where('donation_id', $donation->id)->sum('amount_received'), 2),
+            'Three wells from 1,000 did not add up to 1,000.');
+
+        // The quantity is raised afterwards and the button pressed again.
+        $donation->forceFill(['quantity' => 4])->save();
+        app(CreateProjectsFromDonation::class)->handle($donation->refresh());
+
+        $this->assertSame(4, Project::where('donation_id', $donation->id)->count());
+        $this->assertEquals(1000.00, round((float) Project::where('donation_id', $donation->id)->sum('amount_received'), 2),
+            'A fourth well took a share of money the first three already held.');
+    }
+
+    public function test_a_gift_that_failed_is_tried_again_when_virtuous_sends_it_back(): void
+    {
+        config(['services.virtuous.webhook_secret' => null]);
+        $failed = VirtuousWebhookEvent::create([
+            'event_id' => 'evt-qa-1', 'event_type' => 'Gift.Created', 'payload' => ['eventId' => 'evt-qa-1'],
+            'signature_valid' => true, 'processing_status' => VirtuousWebhookEvent::FAILED, 'received_at' => now(),
+        ]);
+        Bus::fake();
+
+        $this->postJson('/api/webhooks/virtuous', ['eventId' => 'evt-qa-1', 'eventType' => 'Gift.Created'])
+            ->assertOk()->assertJson(['status' => 'retrying']);
+        Bus::assertDispatched(ProcessVirtuousGift::class, fn (ProcessVirtuousGift $job): bool => $job->event->is($failed));
+
+        // One that went through is still only a duplicate.
+        $failed->forceFill(['processing_status' => VirtuousWebhookEvent::PROCESSED])->save();
+        $this->postJson('/api/webhooks/virtuous', ['eventId' => 'evt-qa-1', 'eventType' => 'Gift.Created'])
+            ->assertOk()->assertJson(['status' => 'duplicate ignored']);
+        $this->assertSame(1, VirtuousWebhookEvent::count());
+    }
+
+    public function test_an_unsigned_gift_is_refused_on_a_staging_site_with_no_secret(): void
+    {
+        config(['services.virtuous.webhook_secret' => null]);
+        $this->app['env'] = 'staging';
+
+        $this->postJson('/api/webhooks/virtuous', ['eventId' => 'evt-qa-2', 'eventType' => 'Gift.Created'])
+            ->assertStatus(401);
+
+        $this->assertSame(0, Donation::count());
     }
 }

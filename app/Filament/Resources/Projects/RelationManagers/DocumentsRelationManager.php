@@ -51,6 +51,17 @@ class DocumentsRelationManager extends RelationManager
         return $role !== null && ! $role->isReadOnly();
     }
 
+    /**
+     * Filament makes a tab read-only on a view page, and the edit page is
+     * for Operations alone, which left Finance, Engineering and the other
+     * working roles with no way to add a row. Each action here carries its
+     * own role check, so the tab is left open and those decide.
+     */
+    public function isReadOnly(): bool
+    {
+        return false;
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema->components([

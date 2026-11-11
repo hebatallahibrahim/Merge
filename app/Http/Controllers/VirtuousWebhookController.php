@@ -31,8 +31,10 @@ class VirtuousWebhookController extends Controller
             // signatures usually means a rotated secret, not an attack.
             VirtuousWebhookEvent::create([
                 'event_type' => 'unknown',
-                'payload' => ['raw' => $raw],
-                'signature' => $signature,
+                // Cut short: nobody has vouched for this body, and the
+                // signature column holds 255 characters.
+                'payload' => ['raw' => mb_strcut($raw, 0, 2000)],
+                'signature' => $signature === null ? null : mb_strcut($signature, 0, 255),
                 'signature_valid' => false,
                 'processing_status' => VirtuousWebhookEvent::IGNORED,
                 'error' => 'Signature verification failed.',
@@ -47,7 +49,17 @@ class VirtuousWebhookController extends Controller
 
         // Virtuous retries up to five times over twenty-four hours, so
         // the same gift can arrive more than once.
-        if ($eventId !== null && VirtuousWebhookEvent::where('event_id', $eventId)->exists()) {
+        $earlier = $eventId !== null ? VirtuousWebhookEvent::where('event_id', $eventId)->first() : null;
+
+        if ($earlier !== null) {
+            // A delivery whose processing failed is tried again when it
+            // comes back: answering "duplicate" lost the gift for good.
+            if ($earlier->processing_status === VirtuousWebhookEvent::FAILED) {
+                ProcessVirtuousGift::dispatch($earlier);
+
+                return response()->json(['status' => 'retrying'], 200);
+            }
+
             return response()->json(['status' => 'duplicate ignored'], 200);
         }
 
@@ -56,7 +68,7 @@ class VirtuousWebhookController extends Controller
             'event_type' => $payload['eventType'] ?? $payload['EventType'] ?? 'unknown',
             'object_id' => $payload['objectId'] ?? $payload['ObjectId'] ?? null,
             'payload' => $payload,
-            'signature' => $signature,
+            'signature' => $signature === null ? null : mb_strcut($signature, 0, 255),
             'signature_valid' => true,
             'received_at' => now(),
         ]);
@@ -75,9 +87,10 @@ class VirtuousWebhookController extends Controller
         $secret = config('services.virtuous.webhook_secret');
 
         if (empty($secret)) {
-            // No secret configured yet. Accept during setup so the first
-            // real payload can be inspected, but never in production.
-            return ! app()->environment('production');
+            // No secret configured. Accepted only on a developer's machine
+            // and in tests: a staging or demo site is on the internet, and
+            // an unsigned gift there would open wells for anyone who asks.
+            return app()->environment('local', 'testing');
         }
 
         if (empty($signature)) {

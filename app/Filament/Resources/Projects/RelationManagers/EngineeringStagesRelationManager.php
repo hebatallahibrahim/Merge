@@ -93,6 +93,14 @@ class EngineeringStagesRelationManager extends RelationManager
             return false;
         }
 
+        // Technical acceptance and the like are recorded, not approved, but
+        // they hold the well open just the same: waiving one is for whoever
+        // may record it, or Operations could close a well Engineering has
+        // not accepted.
+        if ($stage->is_recorded_outcome && ! $stage->is_approval_gate) {
+            return self::canRecord($stage);
+        }
+
         if (! $stage->is_approval_gate) {
             return true;
         }
@@ -111,6 +119,21 @@ class EngineeringStagesRelationManager extends RelationManager
     private static function canRecord(ProjectEngineeringStage $stage): bool
     {
         return self::canWork() && app(ApproveEngineeringStage::class)->mayApprove($stage, auth()->user());
+    }
+
+    /**
+     * Turning a gate or a recorded outcome down is a decision on it, so
+     * it is for whoever may sign it. Ordinary stages stay open to anyone
+     * who works the checklist.
+     */
+    private static function canReject(ProjectEngineeringStage $stage): bool
+    {
+        if (! self::canWork()) {
+            return false;
+        }
+
+        return ! ($stage->is_approval_gate || $stage->is_recorded_outcome)
+            || app(ApproveEngineeringStage::class)->mayApprove($stage, auth()->user());
     }
 
     /**
@@ -799,15 +822,26 @@ class EngineeringStagesRelationManager extends RelationManager
                         ->label('Reject')
                         ->icon('heroicon-o-x-circle')
                         ->color('danger')
-                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled())
+                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canReject($r) && ! $r->isSettled())
                         ->schema([
                             Textarea::make('rejection_reason')->label('Reason')->required()->rows(3),
                         ])
                         ->action(function (ProjectEngineeringStage $record, array $data): void {
-                            $record->forceFill([
-                                'status' => ProjectEngineeringStage::REJECTED,
-                                'rejection_reason' => $data['rejection_reason'],
-                            ])->save();
+                            DB::transaction(function () use ($record, $data): void {
+                                // What was waiting for review is turned down with
+                                // the stage. Left as it was, it still counted, and
+                                // Approve went through on the rejected evidence.
+                                $record->submissions()->whereNull('reviewed_at')->update([
+                                    'is_accepted' => false,
+                                    'reviewed_by' => auth()->id(),
+                                    'reviewed_at' => now(),
+                                ]);
+
+                                $record->forceFill([
+                                    'status' => ProjectEngineeringStage::REJECTED,
+                                    'rejection_reason' => $data['rejection_reason'],
+                                ])->save();
+                            });
 
                             app(TeamNotifier::class)->stageRejected($record, $data['rejection_reason']);
 

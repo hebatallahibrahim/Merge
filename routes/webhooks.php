@@ -21,5 +21,8 @@ use Illuminate\Support\Facades\Route;
  * not by a session.
  */
 
+// Throttled because every request, signed or not, writes a row. The
+// limit is far above what Virtuous sends, and it retries what is refused.
 Route::post('/webhooks/virtuous', VirtuousWebhookController::class)
+    ->middleware('throttle:300,1')
     ->name('webhooks.virtuous');

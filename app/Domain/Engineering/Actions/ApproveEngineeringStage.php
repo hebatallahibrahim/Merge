@@ -32,6 +32,13 @@ final class ApproveEngineeringStage
     ): ProjectEngineeringStage {
         $approver ??= Auth::user();
 
+        // The screen hides Approve on a stage already signed or waived, but
+        // a page left open still offers it: approving again would rewrite
+        // who signed and when, or turn a waived gate into an approved one.
+        if ($stage->isSettled()) {
+            throw InvalidProjectTransition::stageSettled($stage->stage->label());
+        }
+
         if ($stage->is_approval_gate && ! $this->mayApprove($stage, $approver)) {
             throw InvalidProjectTransition::notAuthorisedForGate($stage->stage->label());
         }

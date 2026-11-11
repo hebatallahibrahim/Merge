@@ -45,6 +45,18 @@ final class ProjectTransitioner
 
         try {
             DB::transaction(function () use ($project, $target, $note, $sideEffects, $from) {
+                // Read again under a lock: two people acting on the same
+                // well at once (one cancels, one starts drilling) each hold
+                // the stage as it was, and the second would undo the first.
+                $stored = Project::whereKey($project->getKey())->lockForUpdate()->first();
+
+                if ($stored !== null && $stored->status::getMorphClass() !== $from::getMorphClass()) {
+                    throw InvalidProjectTransition::notAllowed(
+                        $stored->status->label(),
+                        (new $target($project))->label(),
+                    );
+                }
+
                 if ($sideEffects !== null) {
                     $sideEffects($project);
                 }

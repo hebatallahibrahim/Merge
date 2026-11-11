@@ -66,6 +66,9 @@ class ViewProject extends ViewRecord
         return array_diff_key($data, array_flip([
             'historical_donor_name', 'dedication', 'entry_note', 'donation_id',
             'amount_received', 'payment_status', 'entry_source', 'virtuous_project_id',
+            // The charity's own reasoning and who decided what.
+            'cancellation_reason', 'reallocated_to_project_id', 'country_assignment_method',
+            'country_assigned_by', 'implementer_assigned_by',
         ]));
     }
 

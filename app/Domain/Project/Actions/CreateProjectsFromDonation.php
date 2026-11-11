@@ -42,9 +42,14 @@ final readonly class CreateProjectsFromDonation
             return collect();
         }
 
+        // The same on every path: "Create projects" on a donation entered
+        // by hand knew nothing of the country and left a well to be placed
+        // that the same gift, arriving from the CRM, would have placed.
+        $country ??= ($item?->hasSingleCountry() ? $item->countries()->first() : null)
+            ?? $donation->preferredCountry;
+
         return DB::transaction(function () use ($donation, $country, $item) {
             $projects = collect();
-            $amountEach = $donation->amountPerProject();
 
             // Only the wells still missing: "Create projects" can be pressed
             // again on a donation that already opened some, and a gift for
@@ -53,7 +58,17 @@ final readonly class CreateProjectsFromDonation
             $existing = Project::where('donation_id', $donation->getKey())->lockForUpdate()->count();
             $missing = max(1, (int) $donation->quantity) - $existing;
 
+            // Only what the wells already open have not taken is shared out,
+            // in whole cents with the remainder on the last. Dividing the
+            // whole gift again after its quantity was raised gave out more
+            // than was given, and thirds lost a cent.
+            $allocated = (float) Project::where('donation_id', $donation->getKey())->sum('amount_received');
+            $cents = max(0, (int) round(((float) $donation->amount - $allocated) * 100));
+            $eachCents = $missing > 0 ? intdiv($cents, $missing) : 0;
+
             for ($i = 0; $i < $missing; $i++) {
+                $amountEach = ($eachCents + ($i === $missing - 1 ? $cents - $eachCents * $missing : 0)) / 100;
+
                 $project = Project::create([
                     'project_id' => $this->ids->generate(),
                     'donation_id' => $donation->getKey(),

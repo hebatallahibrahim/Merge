@@ -117,7 +117,8 @@ final readonly class SubmitStageDeliverable
             }
 
             // Evidence arriving means the stage is under way.
-            if ($stage->status === ProjectEngineeringStage::PENDING) {
+            // New evidence after a rejection puts the stage back in hand.
+            if (in_array($stage->status, [ProjectEngineeringStage::PENDING, ProjectEngineeringStage::REJECTED], true)) {
                 $stage->forceFill([
                     'status' => ProjectEngineeringStage::IN_PROGRESS,
                     'started_at' => now(),
@@ -155,7 +156,8 @@ final readonly class SubmitStageDeliverable
                 'submitted_by' => Auth::id(),
             ]);
 
-            if ($stage->status === ProjectEngineeringStage::PENDING) {
+            // New evidence after a rejection puts the stage back in hand.
+            if (in_array($stage->status, [ProjectEngineeringStage::PENDING, ProjectEngineeringStage::REJECTED], true)) {
                 $stage->forceFill([
                     'status' => ProjectEngineeringStage::IN_PROGRESS,
                     'started_at' => now(),

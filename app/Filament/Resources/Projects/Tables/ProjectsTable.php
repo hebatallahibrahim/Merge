@@ -484,7 +484,10 @@ class ProjectsTable
                 ->color('gray')
                 ->visible(fn (?Project $r): bool => $r !== null && config('wms.test_tools')
                     && (auth()->user()?->can('manageLifecycle', $r) ?? false)
-                    && $r->locationRequests()->first()?->closedReason() === null)
+                    // Only a well with an open request has a link: with no
+                    // request at all there is nothing to open.
+                    && ($request = $r->locationRequests()->first()) !== null
+                    && $request->closedReason() === null)
                 // Worked out for every row, hidden or not, so a well never sent
                 // an email simply has no link.
                 ->url(fn (Project $record): ?string => ($token = $record->locationRequests()->value('token'))

@@ -37,6 +37,17 @@ class PaymentsRelationManager extends RelationManager
         return auth()->user()?->can('viewTab', [$ownerRecord, PartnerPermission::ViewPayments]) ?? false;
     }
 
+    /**
+     * Filament makes a tab read-only on a view page, and the edit page is
+     * for Operations alone, which left Finance, Engineering and the other
+     * working roles with no way to add a row. Each action here carries its
+     * own role check, so the tab is left open and those decide.
+     */
+    public function isReadOnly(): bool
+    {
+        return false;
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema->components([
@@ -83,7 +94,9 @@ class PaymentsRelationManager extends RelationManager
                     ->formatStateUsing(fn (?int $state): string => $state ? "{$state}%" : '—'),
 
                 TextColumn::make('occurred_at')->label('Date')->date('d M Y')->sortable(),
-                TextColumn::make('note')->limit(40)->placeholder('—')->toggleable(),
+                // Finance's own note on a payment is not for the partner paid.
+                TextColumn::make('note')->limit(40)->placeholder('—')->toggleable()
+                    ->visible(fn (): bool => ! (auth()->user()?->isPartner() ?? false)),
             ])
             ->headerActions([
                 CreateAction::make()

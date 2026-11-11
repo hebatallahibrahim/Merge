@@ -174,7 +174,9 @@ final readonly class TeamNotifier
     /** A partner or office chose the location from the email; the well can be contracted. */
     public function locationChosen(Project $project, LocationRequest $request): void
     {
-        $place = collect([$project->village, $project->region?->name, $project->country?->name])->filter()->implode(', ');
+        // The village and province are typed on a public page and the body
+        // is shown as HTML, so any markup in them is taken out.
+        $place = strip_tags(collect([$project->village, $project->region?->name, $project->country?->name])->filter()->implode(', '));
 
         $this->send(
             Notification::make()

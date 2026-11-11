@@ -49,6 +49,15 @@ final readonly class RecordChosenLocation
         }
 
         $project = DB::transaction(function () use ($request, $country, $region, $newRegion, $village, $latitude, $longitude): Project {
+            // Two answers at once (a double click, a forwarded email) would
+            // both find the link open, so it is read again under a lock and
+            // the second one is turned away.
+            $request = LocationRequest::whereKey($request->getKey())->lockForUpdate()->firstOrFail();
+
+            if (($reason = $request->closedReason()) !== null) {
+                throw LocationRequestRefused::closed($reason);
+            }
+
             // Provinces are not all on file, so one can be typed in, as
             // from Choose location inside the app.
             if ($region === null && filled($newRegion)) {
