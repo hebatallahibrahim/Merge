@@ -24,6 +24,14 @@ class EngineeringGates extends TableWidget
 
     protected int|string|array $columnSpan = 'full';
 
+    protected static ?int $sort = 1;
+
+    /** Figures across every well, which are not a partner's to see. */
+    public static function canView(): bool
+    {
+        return ! (auth()->user()?->isPartner() ?? false);
+    }
+
     public function table(Table $table): Table
     {
         return $table
@@ -41,7 +49,11 @@ class EngineeringGates extends TableWidget
                     ->label('Gate')
                     ->formatStateUsing(fn ($state): string => $state->label())
                     ->wrap(),
-                TextColumn::make('status')->badge(),
+                // Worded as in the Engineering tab ("In Progress", not "in_progress").
+                TextColumn::make('status')
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => $state ? str($state)->headline()->toString() : '—')
+                    ->color(fn (?string $state): string => $state === ProjectEngineeringStage::SUBMITTED ? 'info' : 'warning'),
                 TextColumn::make('started_at')->label('Since')->date('d M Y')->placeholder('—'),
             ])
             ->recordActions([

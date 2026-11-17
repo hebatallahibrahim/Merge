@@ -3,12 +3,12 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\Login;
+use App\Filament\Pages\Dashboard;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
-use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\View\PanelsRenderHook;
@@ -62,10 +62,28 @@ class AdminPanelProvider extends PanelProvider
             ->navigationGroups([
                 NavigationGroup::make('Reference data')->collapsible(false),
             ])
+            // The bell in the top bar. Polled rather than broadcast: the
+            // host has no websocket server. Every 10 seconds, because at 30
+            // the team took a notification that had not shown yet for one
+            // that needed a page refresh.
+            ->databaseNotifications()
+            ->databaseNotificationsPolling('10s')
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->renderHook(
                 PanelsRenderHook::SIDEBAR_FOOTER,
                 fn (): View => view('filament.partials.sidebar-logout'),
+            )
+            // Gmail-style menu: the button before the logo, and the saved
+            // open/closed choice applied before the page paints.
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_LOGO_BEFORE,
+                fn (): View => view('filament.partials.nav-toggle'),
+            )
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                // Again after each in-app navigation, which swaps the page
+                // without a reload and drops the class.
+                fn (): string => '<script>(function(){function a(){try{document.documentElement.classList.toggle("wms-nav-open",localStorage.getItem("wms-nav-open")==="1")}catch(e){}}a();document.addEventListener("livewire:navigated",a)})();</script>',
             )
             ->renderHook(
                 PanelsRenderHook::TOPBAR_LOGO_AFTER,

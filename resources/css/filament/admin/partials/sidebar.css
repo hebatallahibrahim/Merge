@@ -208,121 +208,195 @@
     color: var(--sb-highlight-text);
 }
 
-/* --------------------------- */
-/* Collapsed side bar */
+/* --------------------------------------------------------------------------
+   Desktop: a Gmail-style rail.
+
+   Closed, each item is its icon with a short name under it and its badge on
+   the icon. The menu button before the logo opens it to icon, name and
+   badge in a row, and the choice is remembered (html.wms-nav-open, set by
+   partials/nav-toggle). Below 1024px Filament's own drawer is untouched.
+   -------------------------------------------------------------------------- */
 @media (min-width: 1024px) {
-    /* 1. Sidebar container layout */
     .fi-sidebar {
-        width: 5rem;
+        --rail: 5.5rem;
+        --open: 15rem;
+        width: var(--rail);
         position: fixed;
         top: 4rem;
         height: calc(100vh - 4rem);
         z-index: 35;
-        transition:
-            width 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-            box-shadow 0.25s ease;
-        overflow-x: hidden;
         display: flex;
         flex-direction: column;
+        overflow-x: hidden;
+        transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
-    /* 2. Expanded state on hover */
-    .fi-sidebar:hover {
-        width: 17.5rem;
-        box-shadow: 20px 25px 50px -12px rgb(0 0 0 / 0.25);
+    html.wms-nav-open .fi-sidebar {
+        width: var(--open);
     }
 
-    /* 3. Remove redundant sidebar header */
     .fi-sidebar-header {
         display: none;
     }
 
-    /* 4. Navigation container */
     .fi-sidebar-nav {
-        padding-top: 1rem;
         flex: 1;
+        padding: 0.75rem 0.5rem;
         overflow-y: auto;
         overflow-x: hidden;
     }
 
-    /* 5. Sub-menus closed when unhovered */
-    .fi-sidebar:not(:hover) .fi-sidebar-sub-group-items {
-        display: none;
-    }
-
-    /* ==========================================
-       UNHOVERED STATE: Perfectly Center Icons
-       ========================================== */
-    .fi-sidebar:not(:hover) .fi-sidebar-item-btn {
-        justify-content: center;
-        padding-left: 0;
-        padding-right: 0;
-    }
-
-    .fi-sidebar:not(:hover) .fi-sidebar-logout-btn {
-        justify-content: center;
-        padding-left: 0;
-        padding-right: 0;
-    }
-
-    .fi-sidebar:not(:hover) .fi-sidebar-item-label,
-    .fi-sidebar:not(:hover) .fi-sidebar-group-label,
-    .fi-sidebar:not(:hover) .fi-sidebar-item-badge-ctn,
-    .fi-sidebar:not(:hover) .fi-sidebar-group-collapse-btn,
-    .fi-sidebar:not(:hover) .fi-sidebar-logout-label {
-        display: none;
-    }
-
-    /* ==========================================
-       HOVERED STATE: Restore Normal Alignment
-       ========================================== */
-    .fi-sidebar:hover .fi-sidebar-item-btn {
-        justify-content: flex-start;
-        padding-left: 0.625rem;
-        padding-right: 0.625rem;
-    }
-
-    .fi-sidebar:hover .fi-sidebar-logout-btn {
-        justify-content: flex-start;
-        padding-left: 0.75rem;
-        padding-right: 0.75rem;
-    }
-
-    .fi-sidebar:hover .fi-sidebar-item-label,
-    .fi-sidebar:hover .fi-sidebar-group-label,
-    .fi-sidebar:hover .fi-sidebar-item-badge-ctn,
-    .fi-sidebar:hover .fi-sidebar-group-collapse-btn {
-        opacity: 1;
-        visibility: visible;
-        width: auto;
-        pointer-events: auto;
-        transition: opacity 0.2s ease 0.1s;
-    }
-
-    .fi-sidebar:hover .fi-sidebar-logout-label {
-        display: inline-block;
-        opacity: 1;
-        visibility: visible;
-        width: auto;
-        pointer-events: auto;
-        transition: opacity 0.2s ease 0.1s;
-    }
-}
-
-@media (min-width: 1024px) {
-    /* 1. Ensure the main content container respects the 5rem left offset */
     .fi-main-ctn {
-        margin-left: 5rem;
-        width: calc(100% - 5rem);
+        margin-left: var(--rail, 5.5rem);
+        width: calc(100% - 5.5rem);
         display: flex;
         flex-direction: column;
         min-height: 100vh;
+        transition:
+            margin-left 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+            width 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
-    /* 2. Make the inner page content expand fluidly instead of locking to a narrow centered box */
+    html.wms-nav-open .fi-main-ctn {
+        margin-left: 15rem;
+        width: calc(100% - 15rem);
+    }
+
     .fi-main {
         max-width: 100%;
         padding-left: 2rem;
         padding-right: 2rem;
+    }
+
+    /* ---- Closed: icon above a short name ---- */
+    html:not(.wms-nav-open) .fi-sidebar-group-label,
+    html:not(.wms-nav-open) .fi-sidebar-group-collapse-btn,
+    html:not(.wms-nav-open) .fi-sidebar-sub-group-items {
+        display: none;
+    }
+
+    /* A thin line stands in for the group heading. */
+    html:not(.wms-nav-open) .fi-sidebar-group + .fi-sidebar-group {
+        border-top: 1px solid var(--sb-border);
+        padding-top: 0.5rem;
+    }
+
+    html:not(.wms-nav-open) .fi-sidebar-group-items > .fi-sidebar-item > .fi-sidebar-item-btn {
+        position: relative;
+        flex-direction: column;
+        justify-content: center;
+        gap: 0.25rem;
+        min-height: 3.5rem;
+        padding: 0.5rem 0.25rem;
+        text-align: center;
+        background: transparent;
+    }
+
+    /* The highlight sits on the icon, as in Gmail, not the whole cell. */
+    html:not(.wms-nav-open) .fi-sidebar-group-items > .fi-sidebar-item > .fi-sidebar-item-btn .fi-sidebar-item-icon {
+        box-sizing: content-box;
+        width: 20px;
+        height: 20px;
+        padding: 0.25rem 0.875rem;
+        border-radius: 9999px;
+        transition: background-color 150ms;
+    }
+
+    html:not(.wms-nav-open) .fi-sidebar-group-items > .fi-sidebar-item:not(.fi-active) > .fi-sidebar-item-btn:hover {
+        background: transparent;
+    }
+
+    html:not(.wms-nav-open) .fi-sidebar-group-items > .fi-sidebar-item:not(.fi-active) > .fi-sidebar-item-btn:hover .fi-sidebar-item-icon {
+        background-color: var(--sb-item-hover-bg);
+    }
+
+    html:not(.wms-nav-open) .fi-sidebar-group-items > .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+        background: transparent;
+    }
+
+    html:not(.wms-nav-open) .fi-sidebar-group-items > .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-icon {
+        background-color: var(--sb-active-bg);
+    }
+
+    html:not(.wms-nav-open) .fi-sidebar-group-items > .fi-sidebar-item > .fi-sidebar-item-btn .fi-sidebar-item-label {
+        display: block;
+        width: 100%;
+        font-size: 11px;
+        font-weight: 500;
+        line-height: 1.15;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    html:not(.wms-nav-open) .fi-sidebar-group-items > .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-label {
+        font-weight: 700;
+    }
+
+    /* Badge on the icon's corner. */
+    html:not(.wms-nav-open) .fi-sidebar-item-badge-ctn {
+        position: absolute;
+        top: 0.125rem;
+        left: calc(50% + 0.5rem);
+        pointer-events: none;
+    }
+
+    html:not(.wms-nav-open) .fi-sidebar-item-badge-ctn .fi-badge {
+        min-width: 1.125rem;
+        padding: 0 0.25rem;
+        font-size: 10px;
+        line-height: 1rem;
+    }
+
+    html:not(.wms-nav-open) .fi-sidebar-logout-btn {
+        flex-direction: column;
+        justify-content: center;
+        gap: 0.25rem;
+        padding-left: 0;
+        padding-right: 0;
+        font-size: 11px;
+    }
+
+    /* ---- Open: icon, name and badge in a row ---- */
+    html.wms-nav-open .fi-sidebar-nav {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+    }
+
+    html.wms-nav-open .fi-sidebar-group-items > .fi-sidebar-item > .fi-sidebar-item-btn {
+        justify-content: flex-start;
+        border-radius: 9999px;
+        padding: 0.5rem 0.875rem;
+    }
+
+    html.wms-nav-open .fi-sidebar-logout-btn {
+        justify-content: flex-start;
+    }
+}
+
+/* The menu button sits before the logo, on desktop only. */
+.wms-nav-toggle {
+    display: none;
+}
+
+@media (min-width: 1024px) {
+    .wms-nav-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.5rem;
+        height: 2.5rem;
+        margin-inline-end: 0.5rem;
+        border-radius: 9999px;
+        color: #444746;
+        transition: background-color 150ms;
+    }
+
+    .wms-nav-toggle:hover {
+        background-color: #ece7da;
+    }
+
+    .wms-nav-toggle:focus-visible {
+        outline: 2px solid var(--primary-500);
+        outline-offset: 2px;
     }
 }

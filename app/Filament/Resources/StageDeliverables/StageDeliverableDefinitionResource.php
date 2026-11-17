@@ -15,6 +15,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * What the partner must submit at each engineering stage.
@@ -33,6 +34,16 @@ class StageDeliverableDefinitionResource extends Resource
     protected static string|\UnitEnum|null $navigationGroup = 'Reference data';
 
     protected static ?int $navigationSort = 11;
+
+    // Shown under each stage on the project's Engineering tab instead;
+    // the client does not want it in the side menu.
+    protected static bool $shouldRegisterNavigation = false;
+
+    /** The general list only. Template items are edited with their template. */
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->whereNull('engineering_template_stage_id');
+    }
 
     public static function form(Schema $schema): Schema
     {

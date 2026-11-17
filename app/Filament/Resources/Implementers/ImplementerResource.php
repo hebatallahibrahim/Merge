@@ -8,6 +8,8 @@ use App\Domain\Implementer\Models\Implementer;
 use App\Filament\Resources\Implementers\Pages\CreateImplementer;
 use App\Filament\Resources\Implementers\Pages\EditImplementer;
 use App\Filament\Resources\Implementers\Pages\ListImplementers;
+use App\Filament\Resources\Implementers\RelationManagers\AgreementsRelationManager;
+use App\Filament\Resources\Implementers\RelationManagers\LoginsRelationManager;
 use App\Filament\Resources\Implementers\RelationManagers\PricesRelationManager;
 use App\Filament\Resources\Implementers\Schemas\ImplementerForm;
 use App\Filament\Resources\Implementers\Tables\ImplementersTable;
@@ -27,6 +29,14 @@ class ImplementerResource extends Resource
 
     protected static ?string $navigationLabel = 'Partners';
 
+    // The client calls them partners. The model keeps its original name,
+    // but every title, button and URL says partner.
+    protected static ?string $modelLabel = 'partner';
+
+    protected static ?string $pluralModelLabel = 'partners';
+
+    protected static ?string $slug = 'partners';
+
     protected static ?int $navigationSort = 3;
 
     public static function form(Schema $schema): Schema
@@ -42,7 +52,9 @@ class ImplementerResource extends Resource
     public static function getRelations(): array
     {
         return [
+            AgreementsRelationManager::class,
             PricesRelationManager::class,
+            LoginsRelationManager::class,
         ];
     }
 

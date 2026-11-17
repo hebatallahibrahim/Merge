@@ -181,7 +181,7 @@ final class ImportCrsWellProjects
                 $year = (int) substr($startDate ?? $endDate ?? now()->toDateString(), 0, 4);
 
                 for ($n = 1; $n <= $wells; $n++) {
-                    $projectId = $this->nextId($country, $wellType, $year);
+                    $projectId = $this->idFor($code, $n, $wells, $year);
 
                     $projects[] = [
                         'project_id' => $projectId,
@@ -296,8 +296,10 @@ final class ImportCrsWellProjects
             return false;
         }
 
+        // A count that is not a number is let through, so it is reported
+        // as an error rather than skipped as "not a well programme".
         if (array_key_exists('wells', $row) && $this->text($row['wells']) !== null) {
-            return (float) $row['wells'] > 0;
+            return ! is_numeric($this->text($row['wells'])) || (float) $row['wells'] > 0;
         }
 
         return true;
@@ -365,24 +367,34 @@ final class ImportCrsWellProjects
 
         $implementer ??= Implementer::create(['name' => $name, 'is_active' => true]);
         $implementer->countries()->syncWithoutDetaching([$country->getKey() => ['is_active' => true]]);
+        $implementer->ensureCode();
 
         return $created;
     }
 
     /**
-     * IDs are handed out here rather than by the importer so documents
-     * can point at them, and so the year follows the CRS dates.
+     * A well keeps its CRS code, so it reads the same in both systems.
+     * A programme with several wells shares one CRS code, and each well
+     * needs its own, so they become CODE-1, CODE-2, ...
+     *
+     * Rows whose code is not in the CRS format get the next WMS code for
+     * the year. IDs are handed out here rather than by the importer so
+     * documents can point at them.
      */
-    private function nextId(Country $country, WellType $type, int $year): string
+    private function idFor(string $code, int $n, int $wells, int $year): string
     {
-        $first = $this->ids->generate($country, $type, $year);
-        $prefix = substr($first, 0, -4);
+        if (ProjectIdGenerator::isCrsCode($code)) {
+            return $wells > 1 ? "{$code}-{$n}" : $code;
+        }
+
+        $first = $this->ids->generate($year);
+        $prefix = substr($first, 0, -5);
 
         $this->sequences[$prefix] = isset($this->sequences[$prefix])
             ? $this->sequences[$prefix] + 1
-            : (int) substr($first, -4);
+            : (int) substr($first, -5);
 
-        return $prefix.str_pad((string) $this->sequences[$prefix], 4, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $this->sequences[$prefix], 5, '0', STR_PAD_LEFT);
     }
 
     // ---- values -------------------------------------------------
@@ -420,7 +432,20 @@ final class ImportCrsWellProjects
     {
         $text = $this->text($value);
 
-        if ($text === null || (float) $text <= 0) {
+        if ($text === null) {
+            return 1;
+        }
+
+        // "three" or "2 wells" read as 0 and became one well without a
+        // word; a count that is not a number is reported instead.
+        $clean = str_replace([',', ' '], '', $text);
+        if (! is_numeric($clean)) {
+            return null;
+        }
+
+        $text = $clean;
+
+        if ((float) $text <= 0) {
             return 1;
         }
 

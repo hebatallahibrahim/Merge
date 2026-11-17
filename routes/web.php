@@ -1,7 +1,25 @@
 <?php
 
+declare(strict_types=1);
+
+use App\Http\Controllers\ChooseLocationController;
+use App\Http\Controllers\PrintAgreementController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
+// The site is only the back office, so the bare address goes straight to
+// it: the panel sends a guest to the login page and a signed-in user to
+// the dashboard.
+Route::redirect('/', '/admin');
+
+// A well's agreement, laid out for printing. Signed-in users only; the
+// controller checks the user may open that well.
+Route::get('/admin/agreements/{contract}/print', PrintAgreementController::class)
+    ->middleware('auth')
+    ->name('agreements.print');
+
+// Where a partner or office chooses a well's location, from the link in
+// the email. No login: the token is the key. Throttled, since it is public.
+Route::middleware('throttle:30,1')->group(function () {
+    Route::get('/choose-location/{token}', [ChooseLocationController::class, 'show'])->name('choose-location.show');
+    Route::post('/choose-location/{token}', [ChooseLocationController::class, 'store'])->name('choose-location.store');
 });

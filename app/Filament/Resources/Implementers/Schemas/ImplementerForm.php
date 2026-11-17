@@ -19,6 +19,13 @@ class ImplementerForm
                 ->columnSpanFull()
                 ->columns(2)
                 ->schema([
+                    TextInput::make('code')
+                        ->disabled()
+                        ->dehydrated(false)
+                        ->placeholder('Issued when saved, e.g. PRT-PAK-001')
+                        ->helperText('Made from one of the partner\'s countries when first saved. It does not change afterwards.')
+                        ->columnSpanFull(),
+
                     TextInput::make('name')
                         ->required()
                         ->maxLength(255)

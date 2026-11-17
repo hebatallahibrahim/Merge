@@ -48,6 +48,12 @@ abstract class ProjectState extends State
 
     abstract public function color(): string;
 
+    /** The wording sent to Virtuous as Well Status. */
+    public function crmLabel(): string
+    {
+        return $this->label();
+    }
+
     public function isTerminal(): bool
     {
         return false;

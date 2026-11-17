@@ -258,9 +258,10 @@ class DemoSeeder extends Seeder
     private function engineeringStages(Project $project): void
     {
         $approvedUpTo = match ($project->status::getMorphClass()) {
-            'closed' => 16,
-            'construction' => 10,
-            'country_assigned' => 2,
+            // From the enum, so the demo keeps up when stages are added.
+            'closed' => count(EngineeringStage::cases()),
+            'construction' => EngineeringStage::PostDrillingReview->sequence(),
+            'country_assigned' => EngineeringStage::ExistingSourcesReview->sequence(),
             default => 0,
         };
 

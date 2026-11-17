@@ -5,14 +5,19 @@ declare(strict_types=1);
 namespace App\Domain\Engineering\Models;
 
 /**
- * The sixteen technical stages, in order.
+ * The seventeen technical stages, in order.
  *
  * A fixed framework rather than a per-project template. Stages that do
  * not apply to a project are marked not applicable, which keeps the
  * reason visible instead of the stage silently absent.
+ *
+ * Project design was put in front of the engineering supplement's
+ * sixteen at the client's request (5 November 2026): the design, the GPS
+ * point and who the well serves come first.
  */
 enum EngineeringStage: string
 {
+    case ProjectDesign = 'project_design';
     case FieldAssessment = 'field_assessment';
     case ExistingSourcesReview = 'existing_sources_review';
     case HydrogeologicalSurvey = 'hydrogeological_survey';
@@ -33,6 +38,7 @@ enum EngineeringStage: string
     public function label(): string
     {
         return match ($this) {
+            self::ProjectDesign => 'Project Design, GPS & Beneficiaries',
             self::FieldAssessment => 'Field & Needs Assessment',
             self::ExistingSourcesReview => 'Existing Water Sources Review',
             self::HydrogeologicalSurvey => 'Hydrogeological Assessment & Survey',
@@ -55,6 +61,18 @@ enum EngineeringStage: string
     public function sequence(): int
     {
         return array_search($this, self::cases(), true) + 1;
+    }
+
+    /** Last sequence whose gates must be signed off before drilling starts. */
+    public static function gatesBeforeDrilling(): int
+    {
+        return self::DrillingAndCompletion->sequence() - 1;
+    }
+
+    /** Last sequence whose gates must be signed off before construction starts. */
+    public static function gatesBeforeConstruction(): int
+    {
+        return self::PostDrillingReview->sequence();
     }
 
     /**

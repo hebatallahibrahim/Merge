@@ -6,6 +6,7 @@ namespace App\Filament\Resources\Projects\RelationManagers;
 
 use App\Domain\Engineering\Models\EngineeringStage;
 use App\Domain\Engineering\Models\TechnicalChange;
+use App\Enums\PartnerPermission;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\Select;
@@ -17,6 +18,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -32,6 +34,40 @@ class TechnicalChangesRelationManager extends RelationManager
     protected static string $relationship = 'technicalChanges';
 
     protected static ?string $title = 'Technical changes';
+
+    /** A partner login sees this tab only if it is ticked on the login. */
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        return auth()->user()?->can('viewTab', [$ownerRecord, PartnerPermission::ViewTechnicalChanges]) ?? false;
+    }
+
+    /**
+     * Operations or Engineering may raise a change, since either can be the
+     * one who finds the site differs from the plan.
+     */
+    private static function requests(): bool
+    {
+        $role = auth()->user()?->role;
+
+        return $role !== null && ($role->managesProjects() || $role->approvesEngineering());
+    }
+
+    /** Deciding on a deviation from the contracted specification is an engineering sign-off. */
+    private static function approves(): bool
+    {
+        return auth()->user()?->role?->approvesEngineering() ?? false;
+    }
+
+    /**
+     * Filament makes a tab read-only on a view page, and the edit page is
+     * for Operations alone, which left Finance, Engineering and the other
+     * working roles with no way to add a row. Each action here carries its
+     * own role check, so the tab is left open and those decide.
+     */
+    public function isReadOnly(): bool
+    {
+        return false;
+    }
 
     public function form(Schema $schema): Schema
     {
@@ -91,6 +127,7 @@ class TechnicalChangesRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->label('Request change')
+                    ->visible(fn (): bool => self::requests())
                     ->mutateDataUsing(function (array $data): array {
                         $data['status'] = TechnicalChange::PENDING;
                         $data['requested_by'] = Auth::id();
@@ -104,7 +141,7 @@ class TechnicalChangesRelationManager extends RelationManager
                     ->label('Approve')
                     ->icon('heroicon-o-check')
                     ->color('success')
-                    ->visible(fn (?TechnicalChange $r): bool => $r !== null && $r->status === TechnicalChange::PENDING)
+                    ->visible(fn (?TechnicalChange $r): bool => $r !== null && self::approves() && $r->status === TechnicalChange::PENDING)
                     ->schema([Textarea::make('decision_note')->label('Note')->rows(2)])
                     ->action(function (TechnicalChange $record, array $data): void {
                         $record->forceFill([
@@ -121,7 +158,7 @@ class TechnicalChangesRelationManager extends RelationManager
                     ->label('Reject')
                     ->icon('heroicon-o-x-mark')
                     ->color('danger')
-                    ->visible(fn (?TechnicalChange $r): bool => $r !== null && $r->status === TechnicalChange::PENDING)
+                    ->visible(fn (?TechnicalChange $r): bool => $r !== null && self::approves() && $r->status === TechnicalChange::PENDING)
                     ->schema([Textarea::make('decision_note')->label('Reason')->required()->rows(2)])
                     ->action(function (TechnicalChange $record, array $data): void {
                         $record->forceFill([

@@ -22,6 +22,12 @@ class ProvisionalSettings extends Widget
 
     protected static ?int $sort = 99;
 
+    /** Figures across every well, which are not a partner's to see. */
+    public static function canView(): bool
+    {
+        return ! (auth()->user()?->isPartner() ?? false);
+    }
+
     public function getViewData(): array
     {
         return [
