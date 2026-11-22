@@ -12,6 +12,8 @@
 @import "./partials/sections.css";
 @import "./partials/forms.css";
 @import "./partials/breadcrumbs.css";
+@import "./partials/wizard-vertical.css";
+@import "./partials/tabs-wrap.css";
 
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';

@@ -1,0 +1,12 @@
+/* ==========================================================================
+   Wrapping tabs
+   Filament keeps a tab bar on one line and scrolls it. Adding the
+   `wms-tabs-wrap` class to a Tabs component lets the tabs flow onto
+   further lines instead, so every one stays visible.
+   ========================================================================== */
+
+.wms-tabs-wrap .fi-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    row-gap: 0.25rem;
+}
