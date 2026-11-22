@@ -68,8 +68,9 @@ class ImportCrsWellProjectsTest extends TestCase
 
         $projects = Project::orderBy('project_id')->get();
 
+        // WASH-2025-001 is not a CRS-format code, so the wells take new ones.
         $this->assertSame(
-            ['GHA-CW-2025-0001', 'GHA-CW-2025-0002', 'GHA-CW-2025-0003'],
+            ['P-IH-WSH-2025-00001', 'P-IH-WSH-2025-00002', 'P-IH-WSH-2025-00003'],
             $projects->pluck('project_id')->all(),
         );
 
@@ -88,6 +89,19 @@ class ImportCrsWellProjectsTest extends TestCase
         $this->assertSame('Ahmed Family', $first->historical_donor_name);
         $this->assertStringContainsString('CRS program code: WASH-2025-001.', $first->entry_note);
         $this->assertStringContainsString('Well 1 of 3.', $first->entry_note);
+    }
+
+    public function test_a_well_keeps_its_crs_code(): void
+    {
+        $this->import([
+            $this->crsRow(['Program Code' => 'P-PK-WSH-2026-00021', 'Country' => 'PK', 'Wells' => '1']),
+            $this->crsRow(['Program Code' => 'P-IH-WSH-2024-00546', 'Wells' => '2']),
+        ]);
+
+        $this->assertSame(
+            ['P-IH-WSH-2024-00546-1', 'P-IH-WSH-2024-00546-2', 'P-PK-WSH-2026-00021'],
+            Project::orderBy('project_id')->pluck('project_id')->all(),
+        );
     }
 
     public function test_unknown_partners_are_created_and_linked_to_the_country(): void

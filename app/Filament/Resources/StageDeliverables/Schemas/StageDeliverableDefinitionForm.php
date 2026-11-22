@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\StageDeliverables\Schemas;
 
 use App\Domain\Engineering\Models\EngineeringStage;
+use App\Domain\Engineering\Models\StageDeliverableDefinition;
 use App\Domain\Project\Models\WellType;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -37,14 +38,9 @@ class StageDeliverableDefinitionForm
                     TextInput::make('name')->required()->maxLength(255),
 
                     Select::make('type')
-                        ->options([
-                            'document' => 'Document',
-                            'photo' => 'Photograph',
-                            'video' => 'Video',
-                            'test_result' => 'Test result',
-                            'form' => 'Form',
-                        ])
-                        ->required(),
+                        ->options(StageDeliverableDefinition::TYPES)
+                        ->required()
+                        ->helperText('Link items take links only; text items are written in.'),
 
                     TextInput::make('minimum_count')
                         ->label('Minimum required')

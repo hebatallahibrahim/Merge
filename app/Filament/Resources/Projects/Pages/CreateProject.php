@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Projects\Pages;
 
 use App\Domain\Engineering\Actions\InitialiseEngineeringStages;
-use App\Domain\Project\Models\Country;
-use App\Domain\Project\Models\WellType;
 use App\Domain\Project\Support\ProjectIdGenerator;
 use App\Filament\Resources\Projects\ProjectResource;
 use Filament\Resources\Pages\CreateRecord;
@@ -32,10 +30,7 @@ class CreateProject extends CreateRecord
         $data['currency'] = $data['currency'] ?? 'USD';
 
         if (empty($data['project_id'])) {
-            $data['project_id'] = app(ProjectIdGenerator::class)->generate(
-                ! empty($data['country_id']) ? Country::find($data['country_id']) : null,
-                ! empty($data['well_type_id']) ? WellType::find($data['well_type_id']) : null,
-            );
+            $data['project_id'] = app(ProjectIdGenerator::class)->generate();
         }
 
         return $data;

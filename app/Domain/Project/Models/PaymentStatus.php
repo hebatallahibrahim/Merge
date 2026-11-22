@@ -22,7 +22,7 @@ enum PaymentStatus: string
         return match ($this) {
             self::NotFunded => 'Not funded',
             self::PartiallyFunded => 'Partially funded',
-            self::ReadyForExecution => round(self::threshold() * 100).'% funded — ready for execution',
+            self::ReadyForExecution => round(self::threshold() * 100).'% funded',
             self::FullyFunded => '100% funded',
         };
     }
@@ -30,7 +30,7 @@ enum PaymentStatus: string
     public function color(): string
     {
         return match ($this) {
-            self::NotFunded => 'danger',
+            self::NotFunded => 'gray',
             self::PartiallyFunded => 'warning',
             self::ReadyForExecution => 'info',
             self::FullyFunded => 'success',
@@ -61,11 +61,16 @@ enum PaymentStatus: string
             return self::NotFunded;
         }
 
-        $ratio = $received / $contracted;
+        // Compared in whole cents: as a float, 717.43 / 1024.90 comes out
+        // a hair under 0.7, so a project funded to exactly 70% of an odd
+        // contract was refused execution.
+        $receivedCents = (int) round($received * 100);
+        $contractedCents = (int) round($contracted * 100);
+        $thresholdCents = (int) round($contractedCents * self::threshold());
 
         return match (true) {
-            $ratio >= 1.0 => self::FullyFunded,
-            $ratio >= self::threshold() => self::ReadyForExecution,
+            $receivedCents >= $contractedCents => self::FullyFunded,
+            $receivedCents >= $thresholdCents => self::ReadyForExecution,
             default => self::PartiallyFunded,
         };
     }

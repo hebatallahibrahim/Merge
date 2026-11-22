@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Domain\Implementer\Models;
 
+use App\Domain\Implementer\Support\PartnerCodes;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Region;
 use App\Domain\Project\Models\WellType;
+use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -45,9 +47,38 @@ class Implementer extends Model
         return $this->hasMany(ImplementerPrice::class);
     }
 
+    /** The partner's own logins (6 November 2026). */
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
+
+    public function agreements(): HasMany
+    {
+        return $this->hasMany(ImplementerAgreement::class);
+    }
+
+    /**
+     * Gives the partner its code (PRT-PAK-001) if it has none yet.
+     *
+     * Not on create: the code carries the partner's country, and the
+     * countries are saved after the partner itself. Called once they are.
+     */
+    public function ensureCode(): void
+    {
+        if ($this->code !== null || ! $this->exists) {
+            return;
+        }
+
+        $this->forceFill(['code' => app(PartnerCodes::class)->nextPartnerCode((int) $this->getKey())])->save();
+    }
+
     public function worksIn(Country $country): bool
     {
-        return $this->countries()->whereKey($country->getKey())->exists();
+        return $this->countries()
+            ->whereKey($country->getKey())
+            ->wherePivot('is_active', true)
+            ->exists();
     }
 
     /**
@@ -56,21 +87,30 @@ class Implementer extends Model
      * A region-specific rate wins over a country-wide one, so an
      * agreement can set a national default and override it per province.
      * Returns null when no agreement covers the request, which blocks
-     * assignment rather than inventing a figure.
+     * assignment rather than inventing a figure, as does a project with
+     * no well type yet (gifts for items covering several types).
+     *
+     * Compared by date: the columns are dates and an agreement runs to the
+     * end of its last day, but against a timestamp "2026-12-31" sorts
+     * before "2026-12-31 11:00", so the rate lapsed at midnight.
      */
     public function currentPriceFor(
-        WellType $wellType,
+        ?WellType $wellType,
         Country $country,
         ?Region $region = null,
         ?CarbonInterface $on = null,
     ): ?ImplementerPrice {
-        $on ??= now();
+        if ($wellType === null) {
+            return null;
+        }
+
+        $day = ($on ?? now())->toDateString();
 
         return $this->prices()
             ->where('well_type_id', $wellType->getKey())
             ->where('country_id', $country->getKey())
-            ->where('valid_from', '<=', $on)
-            ->where('valid_to', '>=', $on)
+            ->whereDate('valid_from', '<=', $day)
+            ->whereDate('valid_to', '>=', $day)
             ->when(
                 $region !== null,
                 fn ($query) => $query->where(fn ($q) => $q

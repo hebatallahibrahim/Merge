@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\DonationWebhookController;
 use App\Http\Controllers\VirtuousWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -21,5 +22,14 @@ use Illuminate\Support\Facades\Route;
  * not by a session.
  */
 
+// Throttled because every request, signed or not, writes a row. The
+// limit is far above what Virtuous sends, and it retries what is refused.
 Route::post('/webhooks/virtuous', VirtuousWebhookController::class)
+    ->middleware('throttle:300,1')
     ->name('webhooks.virtuous');
+
+// CharityStack's donation forms. Signed with a timestamp, and throttled
+// for the same reason as above.
+Route::post('/webhooks/donations', DonationWebhookController::class)
+    ->middleware('throttle:300,1')
+    ->name('webhooks.donations');

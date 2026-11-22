@@ -28,6 +28,9 @@ class Contract extends Model
             'contracted_price' => 'decimal:2',
             'expected_delivery' => 'date',
             'signed_at' => 'date',
+            'starts_on' => 'date',
+            'ends_on' => 'date',
+            'accepted_at' => 'datetime',
         ];
     }
 
@@ -55,5 +58,39 @@ class Contract extends Model
     public function isSigned(): bool
     {
         return $this->signed_at !== null;
+    }
+
+    public function acceptedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'accepted_by');
+    }
+
+    /** The partner has accepted the terms online (6 November 2026). */
+    public function isAccepted(): bool
+    {
+        return $this->accepted_at !== null;
+    }
+
+    /** Days of work, both ends counted, once the term is set. */
+    public function durationDays(): ?int
+    {
+        return $this->starts_on !== null && $this->ends_on !== null
+            ? (int) $this->starts_on->diffInDays($this->ends_on) + 1
+            : null;
+    }
+
+    /**
+     * What the partner is asked to accept. An agreement missing any of
+     * these would bind it to nothing in particular.
+     *
+     * @return list<string>
+     */
+    public function missingTerms(): array
+    {
+        return array_keys(array_filter([
+            'Specifications' => blank($this->specifications),
+            'Start date' => $this->starts_on === null,
+            'End date' => $this->ends_on === null,
+        ]));
     }
 }

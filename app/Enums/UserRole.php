@@ -21,6 +21,10 @@ enum UserRole: string
     case DonorCare = 'donor_care';
     case Viewer = 'viewer';
 
+    // A partner's own staff (6 November 2026). Sees only its own wells,
+    // hands in the evidence for them and accepts their agreements.
+    case Partner = 'partner';
+
     public function label(): string
     {
         return match ($this) {
@@ -31,6 +35,7 @@ enum UserRole: string
             self::Finance => 'Finance',
             self::DonorCare => 'Donor Care',
             self::Viewer => 'Viewer',
+            self::Partner => 'Partner',
         };
     }
 
@@ -58,8 +63,17 @@ enum UserRole: string
         return in_array($this, [self::Administrator, self::Finance], true);
     }
 
+    /**
+     * Nothing of the charity's own to change. A partner works only through
+     * what is opened to it on its own wells (isPartner()).
+     */
     public function isReadOnly(): bool
     {
-        return $this === self::Viewer;
+        return $this === self::Viewer || $this === self::Partner;
+    }
+
+    public function isPartner(): bool
+    {
+        return $this === self::Partner;
     }
 }

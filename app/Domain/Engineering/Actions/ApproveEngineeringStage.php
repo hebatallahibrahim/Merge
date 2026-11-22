@@ -9,6 +9,7 @@ use App\Domain\Project\Exceptions\InvalidProjectTransition;
 use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Signs off an engineering stage.
@@ -31,21 +32,40 @@ final class ApproveEngineeringStage
     ): ProjectEngineeringStage {
         $approver ??= Auth::user();
 
+        // The screen hides Approve on a stage already signed or waived, but
+        // a page left open still offers it: approving again would rewrite
+        // who signed and when, or turn a waived gate into an approved one.
+        if ($stage->isSettled()) {
+            throw InvalidProjectTransition::stageSettled($stage->stage->label());
+        }
+
         if ($stage->is_approval_gate && ! $this->mayApprove($stage, $approver)) {
             throw InvalidProjectTransition::notAuthorisedForGate($stage->stage->label());
         }
 
-        if (! $stage->deliverablesComplete()) {
-            throw InvalidProjectTransition::deliverablesOutstanding($stage->stage->label());
+        $missing = $stage->missingDeliverables();
+
+        if ($missing !== []) {
+            throw InvalidProjectTransition::deliverablesOutstanding($stage->stage->label(), $missing);
         }
 
-        $stage->forceFill([
-            'status' => ProjectEngineeringStage::APPROVED,
-            'approved_by' => $approver?->getKey(),
-            'approved_at' => now(),
-            'completed_at' => now(),
-            'note' => $note,
-        ])->save();
+        DB::transaction(function () use ($stage, $approver, $note) {
+            // Signing off the stage is the review of what was handed in,
+            // so everything still awaiting review is accepted with it.
+            $stage->submissions()->whereNull('reviewed_at')->update([
+                'is_accepted' => true,
+                'reviewed_by' => $approver?->getKey(),
+                'reviewed_at' => now(),
+            ]);
+
+            $stage->forceFill([
+                'status' => ProjectEngineeringStage::APPROVED,
+                'approved_by' => $approver?->getKey(),
+                'approved_at' => now(),
+                'completed_at' => now(),
+                'note' => $note,
+            ])->save();
+        });
 
         return $stage->refresh();
     }

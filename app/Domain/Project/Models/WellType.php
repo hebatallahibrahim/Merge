@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Domain\Project\Models;
 
+use App\Domain\Engineering\Models\EngineeringTemplate;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -25,6 +27,12 @@ class WellType extends Model
     public function projects(): HasMany
     {
         return $this->hasMany(Project::class);
+    }
+
+    /** The engineering template a new project of this type starts from. */
+    public function engineeringTemplate(): BelongsTo
+    {
+        return $this->belongsTo(EngineeringTemplate::class);
     }
 
     public function isWell(): bool

@@ -22,9 +22,13 @@ class PushProjectUpdateToVirtuous implements ShouldQueue
 {
     public int $tries = 3;
 
-    public function __construct(private readonly VirtuousClient $client)
-    {
-    }
+    /**
+     * Queued only once the stage change is committed, so a move that is
+     * rolled back (a contract that fails half way) never reaches the CRM.
+     */
+    public bool $afterCommit = true;
+
+    public function __construct(private readonly VirtuousClient $client) {}
 
     public function handle(ProjectStageAdvanced $event): void
     {
@@ -43,7 +47,7 @@ class PushProjectUpdateToVirtuous implements ShouldQueue
 
         try {
             $this->client->updateProject($crmProjectId, [
-                'Well Status' => $event->to->label(),
+                'Well Status' => $event->to->crmLabel(),
                 'Assigned Vendor' => $project->implementer?->name,
                 'Actual Depth' => $project->actual_depth,
                 'Completion Date' => $project->completed_at?->toDateString(),

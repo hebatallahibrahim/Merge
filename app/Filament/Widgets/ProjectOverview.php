@@ -15,14 +15,26 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
  */
 class ProjectOverview extends StatsOverviewWidget
 {
+    protected static ?int $sort = 2;
+
+    /** Figures across every well, which are not a partner's to see. */
+    public static function canView(): bool
+    {
+        return ! (auth()->user()?->isPartner() ?? false);
+    }
+
     protected function getStats(): array
     {
         $awaitingCountry = Project::whereNull('country_id')->count();
 
+        // Open wells only: a closed well keeps its funding status, and
+        // counting the 693 closed ones made this read 696.
         $readyToExecute = Project::whereIn('payment_status', [
             PaymentStatus::ReadyForExecution->value,
             PaymentStatus::FullyFunded->value,
-        ])->whereNotNull('country_id')->count();
+        ])->whereNotNull('country_id')
+            ->whereNotIn('status', ['closed', 'cancelled'])
+            ->count();
 
         $active = Project::whereNotIn('status', ['closed', 'cancelled'])->count();
 
@@ -33,8 +45,8 @@ class ProjectOverview extends StatsOverviewWidget
                 ->description('Gifts received, destination not yet decided')
                 ->color($awaitingCountry > 0 ? 'warning' : 'success'),
 
-            Stat::make('Funded, ready to proceed', (string) $readyToExecute)
-                ->description('Funding threshold met')
+            Stat::make('Funded 70% or more', (string) $readyToExecute)
+                ->description('Open wells past the funding threshold')
                 ->color('info'),
 
             Stat::make('Active projects', (string) $active)

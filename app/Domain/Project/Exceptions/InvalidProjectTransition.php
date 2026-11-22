@@ -23,14 +23,51 @@ final class InvalidProjectTransition extends DomainException
         return new self("{$implementer} has no agreement in force covering {$type} at this location.");
     }
 
-    public static function notFinanciallyReady(string $status): self
+    /**
+     * The state machine's own error names classes and config methods,
+     * which means nothing to the team, so the move is restated in stage
+     * names.
+     */
+    public static function notAllowed(string $from, string $to): self
     {
-        return new self("Execution requires funding to reach the agreed threshold. Current status: {$status}.");
+        return $from === $to
+            ? new self("This project is already at {$from}.")
+            : new self("A project at {$from} cannot move to {$to}.");
     }
 
-    public static function notTechnicallyApproved(): self
+    /**
+     * Gifts for items that cover several well types arrive with none, so
+     * there is no agreed rate to look up until someone picks the type.
+     */
+    public static function wellTypeRequired(): self
     {
-        return new self('Execution requires the outstanding engineering approvals to be signed off first.');
+        return new self('This project has no well type yet, so there is no agreed rate to use. Set the well type, or type in the contract price.');
+    }
+
+    public static function implementerInactive(string $implementer): self
+    {
+        return new self("{$implementer} is marked inactive and cannot be given new contracts.");
+    }
+
+    public static function cannotReallocateTo(string $reason): self
+    {
+        return new self("The funds cannot be moved there: {$reason}.");
+    }
+
+    public static function fundingMustBePositive(): self
+    {
+        return new self('The amount received must be more than zero. Corrections and refunds are recorded on the Payments tab.');
+    }
+
+    /**
+     * Names the gates still open, so whoever reads it knows which tab to
+     * go to rather than hunting through sixteen stages.
+     *
+     * @param  array<int, string>  $gates
+     */
+    public static function gatesOutstanding(string $step, array $gates): self
+    {
+        return new self("{$step} needs these engineering approvals first: ".implode(', ', $gates).'.');
     }
 
     public static function notAuthorisedForGate(string $gate): self
@@ -49,8 +86,37 @@ final class InvalidProjectTransition extends DomainException
         );
     }
 
-    public static function deliverablesOutstanding(string $stage): self
+    public static function deliverableWrongStage(): self
     {
-        return new self("Required deliverables for {$stage} have not all been submitted and accepted.");
+        return new self('That deliverable belongs to a different stage.');
+    }
+
+    /** @param  array<int, string>  $bad */
+    public static function deliverableInvalid(array $bad = []): self
+    {
+        return $bad === []
+            ? new self('Add at least one new link or file.')
+            : new self('These are not links: '.implode(', ', $bad).'.');
+    }
+
+    /** @param  array<int, string>  $missing  e.g. "Drilling photographs (2 of 6)" */
+    public static function deliverablesOutstanding(string $stage, array $missing): self
+    {
+        return new self("{$stage} is still missing: ".implode('; ', $missing).'. Add them with "Add deliverable".');
+    }
+
+    public static function answerRequired(): self
+    {
+        return new self('Write the answer before saving.');
+    }
+
+    public static function projectFinished(): self
+    {
+        return new self('This project is closed or cancelled, so its stages can no longer change.');
+    }
+
+    public static function stageSettled(string $stage): self
+    {
+        return new self("{$stage} is already approved or not applicable, so what it asks for can no longer change.");
     }
 }

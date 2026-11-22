@@ -11,10 +11,13 @@ use App\Domain\Engineering\Models\WellTypeStage;
 use App\Domain\Implementer\Models\Implementer;
 use App\Domain\Payment\Models\ProjectPayment;
 use App\Domain\Project\Models\Country;
+use App\Domain\Project\Models\PaymentStatus;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\Region;
 use App\Domain\Project\Models\WellType;
+use App\Domain\Project\States\ProjectState;
 use App\Domain\Project\Support\ProjectIdGenerator;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -40,9 +43,7 @@ final class ImportHistoricalProjects
     /** @var array<string, Project> */
     private array $created = [];
 
-    public function __construct(private readonly ProjectIdGenerator $ids)
-    {
-    }
+    public function __construct(private readonly ProjectIdGenerator $ids) {}
 
     /**
      * @param  array<int, array<string, mixed>>  $projects
@@ -118,7 +119,19 @@ final class ImportHistoricalProjects
             }
         }
 
-        if ($country === null || $wellType === null) {
+        // Read and checked before anything is written, so a bad cell is
+        // reported with its row rather than surfacing as a database error
+        // (an unknown stage) or landing silently as 0 or blank.
+        $where = "Projects row {$line}";
+        $status = $this->projectStatus($row['status'] ?? null, $where);
+        $paymentStatus = $this->paymentStatus($row['payment_status'] ?? null, $where);
+        $contracted = $this->number($row['contracted_amount'] ?? null, $where, 'cost');
+        $received = $this->number($row['amount_received'] ?? null, $where, 'funds received');
+        $depth = $this->number($row['actual_depth'] ?? null, $where, 'depth');
+        $completedAt = $this->date($row['completed_at'] ?? null, $where, 'completion date');
+        $closedAt = $this->date($row['closed_at'] ?? null, $where, 'close date');
+
+        if ($country === null || $wellType === null || $this->hasErrorsFor($where)) {
             return;
         }
 
@@ -132,7 +145,7 @@ final class ImportHistoricalProjects
         $projectId = trim((string) ($row['project_id'] ?? ''));
 
         if ($projectId === '') {
-            $projectId = $this->ids->generate($country, $wellType);
+            $projectId = $this->ids->generate();
         } elseif (Project::where('project_id', $projectId)->exists()) {
             $this->errors[] = "Projects row {$line}: {$projectId} already exists.";
 
@@ -147,13 +160,13 @@ final class ImportHistoricalProjects
             'region_id' => $region?->getKey(),
             'implementer_id' => $partner?->getKey(),
             'village' => $row['village'] ?? null,
-            'status' => $row['status'] ?? 'closed',
-            'payment_status' => $row['payment_status'] ?? 'fully_funded',
-            'contracted_amount' => $this->number($row['contracted_amount'] ?? null),
-            'amount_received' => $this->number($row['amount_received'] ?? null) ?? 0,
-            'actual_depth' => $this->number($row['actual_depth'] ?? null),
-            'completed_at' => $this->date($row['completed_at'] ?? null),
-            'closed_at' => $this->date($row['closed_at'] ?? null),
+            'status' => $status,
+            'payment_status' => $paymentStatus,
+            'contracted_amount' => $contracted,
+            'amount_received' => $received ?? 0,
+            'actual_depth' => $depth,
+            'completed_at' => $completedAt,
+            'closed_at' => $closedAt,
             'historical_donor_name' => $row['donor_name'] ?? null,
             'dedication' => $row['dedication'] ?? null,
             'entry_note' => $row['note'] ?? null,
@@ -195,15 +208,24 @@ final class ImportHistoricalProjects
             return;
         }
 
+        $where = "Payments row {$line}";
+        $amount = $this->number($row['amount'] ?? null, $where, 'amount');
+        $percentage = $this->number($row['installment_percentage'] ?? null, $where, 'instalment percentage');
+        $occurredAt = $this->date($row['occurred_at'] ?? null, $where, 'date');
+
+        if ($this->hasErrorsFor($where)) {
+            return;
+        }
+
         ProjectPayment::create([
             'project_id' => $project->getKey(),
             'direction' => str_contains(mb_strtolower((string) ($row['direction'] ?? 'in')), 'out')
                 ? ProjectPayment::DIRECTION_OUT
                 : ProjectPayment::DIRECTION_IN,
-            'amount' => $this->number($row['amount'] ?? null) ?? 0,
+            'amount' => $amount ?? 0,
             'currency' => 'USD',
-            'installment_percentage' => $this->number($row['installment_percentage'] ?? null),
-            'occurred_at' => $this->date($row['occurred_at'] ?? null) ?? now(),
+            'installment_percentage' => $percentage,
+            'occurred_at' => $occurredAt ?? now(),
             'note' => $row['note'] ?? null,
         ]);
     }
@@ -232,10 +254,12 @@ final class ImportHistoricalProjects
             return;
         }
 
+        $completedAt = $this->date($row['completed_at'] ?? null, "Engineering row {$line}", 'completion date');
+
         $record->forceFill([
             'status' => $this->stageStatus($row['status'] ?? 'approved'),
-            'completed_at' => $this->date($row['completed_at'] ?? null),
-            'approved_at' => $this->date($row['completed_at'] ?? null),
+            'completed_at' => $completedAt,
+            'approved_at' => $completedAt,
             'note' => trim(($row['approved_by'] ?? '').' '.($row['note'] ?? '')) ?: null,
         ])->save();
     }
@@ -272,7 +296,7 @@ final class ImportHistoricalProjects
             'type' => mb_strtolower(trim((string) ($row['type'] ?? 'report'))),
             'source' => ProjectDocument::SOURCE_LINK,
             'url' => $row['url'],
-            'document_date' => $this->date($row['document_date'] ?? null),
+            'document_date' => $this->date($row['document_date'] ?? null, "Documents row {$line}", 'date'),
             'note' => $row['note'] ?? null,
         ]);
     }
@@ -339,25 +363,97 @@ final class ImportHistoricalProjects
         };
     }
 
-    private function number(mixed $value): ?float
+    /**
+     * A blank cell is no figure; anything else must read as one. Thousands
+     * separators, "$" and spaces are allowed because people type them.
+     */
+    private function number(mixed $value, string $where, string $field): ?float
     {
-        if ($value === null || $value === '') {
+        if ($value === null || (is_string($value) && trim($value) === '')) {
             return null;
         }
 
-        return (float) str_replace([',', '$', ' '], '', (string) $value);
+        if (is_int($value) || is_float($value)) {
+            return (float) $value;
+        }
+
+        $clean = str_replace([',', '$', ' '], '', (string) $value);
+
+        if (! is_numeric($clean)) {
+            $this->errors[] = "{$where}: {$field} is not a number: {$value}";
+
+            return null;
+        }
+
+        return (float) $clean;
     }
 
-    private function date(mixed $value): ?string
+    private function date(mixed $value, string $where, string $field): ?string
     {
-        if (empty($value)) {
+        if ($value === null || (is_string($value) && trim($value) === '')) {
             return null;
         }
 
         try {
-            return \Carbon\Carbon::parse($value)->toDateString();
+            return Carbon::parse($value)->toDateString();
         } catch (\Throwable) {
+            $this->errors[] = "{$where}: {$field} is not a date: {$value}";
+
             return null;
         }
+    }
+
+    /** Accepts the stage's stored name or its label ("closed", "Country Assigned"). */
+    private function projectStatus(mixed $value, string $where): string
+    {
+        $wanted = mb_strtolower(trim((string) $value));
+
+        if ($wanted === '') {
+            return 'closed';
+        }
+
+        foreach (ProjectState::all() as $name => $class) {
+            $state = new $class(new Project);
+
+            // The CRM wording too: sheets made before a stage was renamed
+            // ("Country Assigned", now "Location Assigned") still use it.
+            if (in_array($wanted, [mb_strtolower((string) $name), mb_strtolower($state->label()), mb_strtolower($state->crmLabel())], true)) {
+                return (string) $name;
+            }
+        }
+
+        $this->errors[] = "{$where}: stage not recognised: {$value}";
+
+        return 'closed';
+    }
+
+    private function paymentStatus(mixed $value, string $where): string
+    {
+        $wanted = mb_strtolower(trim((string) $value));
+
+        if ($wanted === '') {
+            return PaymentStatus::FullyFunded->value;
+        }
+
+        foreach (PaymentStatus::cases() as $case) {
+            if ($wanted === $case->value || $wanted === mb_strtolower($case->label())) {
+                return $case->value;
+            }
+        }
+
+        $this->errors[] = "{$where}: payment status not recognised: {$value}";
+
+        return PaymentStatus::FullyFunded->value;
+    }
+
+    private function hasErrorsFor(string $where): bool
+    {
+        foreach ($this->errors as $error) {
+            if (str_starts_with($error, $where.':')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

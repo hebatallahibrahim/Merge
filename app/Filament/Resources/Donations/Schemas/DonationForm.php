@@ -27,7 +27,7 @@ class DonationForm
                     TextInput::make('donor_name')->maxLength(255),
 
                     Select::make('sponsorship_item_id')
-                        ->label('Form item')
+                        ->label('Donation form item')
                         ->options(fn (): array => SponsorshipItem::where('is_active', true)
                             ->orderBy('external_name')->pluck('external_name', 'id')->all())
                         ->searchable()

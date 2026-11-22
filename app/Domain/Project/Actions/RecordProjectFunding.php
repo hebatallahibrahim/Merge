@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Domain\Project\Actions;
 
 use App\Domain\Payment\Models\ProjectPayment;
+use App\Domain\Project\Exceptions\InvalidProjectTransition;
 use App\Domain\Project\Models\PaymentStatus;
 use App\Domain\Project\Models\Project;
+use App\Notifications\TeamNotifier;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,12 +22,23 @@ use Illuminate\Support\Facades\DB;
  */
 final class RecordProjectFunding
 {
+    public function __construct(private readonly TeamNotifier $notifier) {}
+
     public function handle(
         Project $project,
         float $amount,
         ?int $donationId = null,
         ?string $note = null,
     ): Project {
+        // The form already refuses these, but the action is also called
+        // from imports and code: a negative "payment" would quietly cut
+        // the funds held and could drop a project out of execution.
+        if (! is_finite($amount) || $amount <= 0) {
+            throw InvalidProjectTransition::fundingMustBePositive();
+        }
+
+        $couldExecute = $project->payment_status->allowsExecution();
+
         DB::transaction(function () use ($project, $amount, $donationId, $note) {
             ProjectPayment::create([
                 'project_id' => $project->getKey(),
@@ -38,9 +51,11 @@ final class RecordProjectFunding
                 'recorded_by' => auth()->id(),
             ]);
 
-            $received = (float) ProjectPayment::where('project_id', $project->getKey())
-                ->where('direction', ProjectPayment::DIRECTION_IN)
-                ->sum('amount');
+            // Added to what is already held, not rebuilt from payment rows:
+            // a project made from a gift starts with the gift's share in
+            // amount_received and no payment row for it, so a sum of rows
+            // would forget the gift and drop a funded project below 70%.
+            $received = (float) $project->amount_received + $amount;
 
             $project->forceFill([
                 'amount_received' => $received,
@@ -53,6 +68,13 @@ final class RecordProjectFunding
             ])->save();
         });
 
-        return $project->refresh();
+        $project->refresh();
+
+        // Only the payment that crosses the threshold is news.
+        if (! $couldExecute && $project->payment_status->allowsExecution()) {
+            $this->notifier->fundedForExecution($project);
+        }
+
+        return $project;
     }
 }
