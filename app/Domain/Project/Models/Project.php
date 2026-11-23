@@ -9,6 +9,7 @@ use App\Domain\Document\Models\ProjectDocument;
 use App\Domain\Donation\Models\Donation;
 use App\Domain\Engineering\Models\EngineeringStage;
 use App\Domain\Engineering\Models\EngineeringTemplate;
+use App\Domain\Engineering\Models\FieldFormRecord;
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Engineering\Models\TechnicalChange;
 use App\Domain\Implementer\Models\Implementer;
@@ -114,6 +115,12 @@ class Project extends Model
     public function technicalChanges(): HasMany
     {
         return $this->hasMany(TechnicalChange::class);
+    }
+
+    /** The engineering field forms (E01 to E18) filled in for this well. */
+    public function fieldFormRecords(): HasMany
+    {
+        return $this->hasMany(FieldFormRecord::class);
     }
 
     public function documents(): HasMany

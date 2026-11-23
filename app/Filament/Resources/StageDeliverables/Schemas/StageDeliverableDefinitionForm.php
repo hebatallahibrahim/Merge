@@ -6,6 +6,7 @@ namespace App\Filament\Resources\StageDeliverables\Schemas;
 
 use App\Domain\Engineering\Models\EngineeringStage;
 use App\Domain\Engineering\Models\StageDeliverableDefinition;
+use App\Domain\Engineering\Support\FieldFormCatalogue;
 use App\Domain\Project\Models\WellType;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -41,6 +42,13 @@ class StageDeliverableDefinitionForm
                         ->options(StageDeliverableDefinition::TYPES)
                         ->required()
                         ->helperText('Link items take links only; text items are written in.'),
+
+                    Select::make('form_code')
+                        ->label('Filled in on screen as')
+                        ->options(fn (): array => FieldFormCatalogue::options())
+                        ->placeholder('Not a field form')
+                        ->searchable()
+                        ->helperText('Handing this field form in on screen then counts as this item. A file or link is still accepted.'),
 
                     TextInput::make('minimum_count')
                         ->label('Minimum required')
