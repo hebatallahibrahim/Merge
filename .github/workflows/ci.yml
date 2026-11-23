@@ -1,0 +1,140 @@
+# Tests every pull request and every push to main, and deploys main to the
+# live site when asked to.
+#
+# Deploying is a button, not automatic: Actions > "Tests and live deploy" >
+# Run workflow > tick "Deploy main to the live site". The tests run first
+# and the deploy only follows if they pass. It is a button because main is
+# pushed to by more than one person, and the client's site should not
+# change without someone deciding it should.
+#
+# The server has no Node and no login to GitHub, so the built assets and
+# the code itself are carried to it (scripts/deploy-live.sh applies them).
+#
+# The deploy needs five repository secrets (Settings > Secrets and
+# variables > Actions):
+#   LIVE_SSH_KEY          private key of a key pair made for this job only,
+#                         whose public half is in the server's authorized_keys
+#   LIVE_SSH_HOST         the server's address
+#   LIVE_SSH_PORT         its SSH port
+#   LIVE_SSH_USER         the hosting account's user
+#   LIVE_SSH_KNOWN_HOSTS  the server's host key line, so the job talks to
+#                         that server and no other
+
+name: Tests and live deploy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy main to the live site (after the tests pass)
+        type: boolean
+        default: false
+
+# A newer run of the same branch replaces an older one, except a deploy,
+# which is never cut off half way.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.deploy) }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The whole history: a deploy carries it to the server as a bundle.
+          fetch-depth: 0
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, pdo_sqlite, sqlite3, gd, zip, bcmath
+          coverage: none
+
+      - name: Install PHP packages
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      # The Filament theme imports CSS from vendor/, so this comes after
+      # Composer.
+      - name: Build assets
+        run: |
+          npm ci
+          npm run build
+
+      - name: Prepare the app
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Run tests
+        run: php vendor/bin/phpunit
+
+      - name: Pack the release
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
+        run: |
+          mkdir release
+          git bundle create release/release.bundle main
+          tar -C public -czf release/build.tar.gz build
+          cp scripts/deploy-live.sh release/
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
+        with:
+          name: release
+          path: release
+          retention-days: 7
+
+  deploy:
+    name: Deploy to live
+    needs: test
+    # Only from main, only when the box was ticked.
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+
+      - name: Set up SSH
+        env:
+          LIVE_SSH_KEY: ${{ secrets.LIVE_SSH_KEY }}
+          LIVE_SSH_KNOWN_HOSTS: ${{ secrets.LIVE_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$LIVE_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$LIVE_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Upload the release and apply it
+        env:
+          HOST: ${{ secrets.LIVE_SSH_HOST }}
+          PORT: ${{ secrets.LIVE_SSH_PORT }}
+          USER_NAME: ${{ secrets.LIVE_SSH_USER }}
+          INCOMING: deploy-incoming/${{ github.run_id }}
+        run: |
+          SSH="ssh -p $PORT -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+
+          $SSH "$USER_NAME@$HOST" "mkdir -p ~/$INCOMING"
+          scp -P "$PORT" -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            release/release.bundle release/build.tar.gz release/deploy-live.sh "$USER_NAME@$HOST:$INCOMING/"
+          $SSH "$USER_NAME@$HOST" "bash ~/$INCOMING/deploy-live.sh ~/$INCOMING ${{ github.sha }}"
+
+      - name: Check the site answers
+        run: curl --fail --silent --show-error --max-time 30 --output /dev/null https://waterwells.touristella.com/admin/login
