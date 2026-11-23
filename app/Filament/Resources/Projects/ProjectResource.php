@@ -11,6 +11,7 @@ use App\Filament\Resources\Projects\Pages\ListProjects;
 use App\Filament\Resources\Projects\Pages\ViewProject;
 use App\Filament\Resources\Projects\RelationManagers\DocumentsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\EngineeringStagesRelationManager;
+use App\Filament\Resources\Projects\RelationManagers\FieldFormsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\PaymentsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\TechnicalChangesRelationManager;
 use App\Filament\Resources\Projects\Schemas\ProjectForm;
@@ -60,6 +61,7 @@ class ProjectResource extends Resource
     {
         return [
             EngineeringStagesRelationManager::class,
+            FieldFormsRelationManager::class,
             DocumentsRelationManager::class,
             TechnicalChangesRelationManager::class,
             PaymentsRelationManager::class,

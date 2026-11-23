@@ -119,4 +119,39 @@ final class InvalidProjectTransition extends DomainException
     {
         return new self("{$stage} is already approved or not applicable, so what it asks for can no longer change.");
     }
+
+    public static function formUnknown(string $code): self
+    {
+        return new self("There is no field form {$code}.");
+    }
+
+    public static function formNotEditable(string $record): self
+    {
+        return new self("{$record} has been handed in. Reopen it as a new revision to change it.");
+    }
+
+    public static function formEmpty(): self
+    {
+        return new self('Fill in at least one field before handing the form in.');
+    }
+
+    public static function formNotAwaitingCheck(string $record): self
+    {
+        return new self("{$record} is not waiting for a check.");
+    }
+
+    public static function formNotHandedIn(string $record): self
+    {
+        return new self("{$record} has not been handed in, so there is nothing to reopen. Edit it instead.");
+    }
+
+    public static function notAuthorisedForForm(string $form): self
+    {
+        return new self("You are not authorised to sign {$form}.");
+    }
+
+    public static function returnReasonRequired(): self
+    {
+        return new self('Say what has to be corrected before sending the form back.');
+    }
 }
