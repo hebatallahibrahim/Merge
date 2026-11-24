@@ -156,6 +156,16 @@ final class InvalidProjectTransition extends DomainException
         return new self('Say why the archived record has to be reopened.');
     }
 
+    public static function followUpIncomplete(): self
+    {
+        return new self('Say whether the well was found operational.');
+    }
+
+    public static function repairActionRequired(): self
+    {
+        return new self('A well that does not fully work needs the repair action written down.');
+    }
+
     public static function changeAlreadyDecided(string $change): self
     {
         return new self("{$change} has already been decided.");

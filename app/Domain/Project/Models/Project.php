@@ -147,6 +147,12 @@ class Project extends Model
         return $this->belongsTo(User::class, 'budget_approved_by');
     }
 
+    /** Post-handover visits, soonest first. */
+    public function followUps(): HasMany
+    {
+        return $this->hasMany(ProjectFollowUp::class)->orderBy('due_date');
+    }
+
     /** The well's issues and blockers register. */
     public function issues(): HasMany
     {

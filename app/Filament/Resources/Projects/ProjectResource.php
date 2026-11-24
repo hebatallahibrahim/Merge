@@ -13,6 +13,7 @@ use App\Filament\Resources\Projects\RelationManagers\ArchiveLogRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\DocumentsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\EngineeringStagesRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\FieldFormsRelationManager;
+use App\Filament\Resources\Projects\RelationManagers\FollowUpsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\IssuesRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\PaymentsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\TechnicalChangesRelationManager;
@@ -68,6 +69,7 @@ class ProjectResource extends Resource
             TechnicalChangesRelationManager::class,
             PaymentsRelationManager::class,
             IssuesRelationManager::class,
+            FollowUpsRelationManager::class,
             ArchiveLogRelationManager::class,
         ];
     }

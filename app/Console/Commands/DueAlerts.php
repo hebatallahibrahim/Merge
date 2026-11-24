@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Domain\Project\Models\Project;
+use App\Domain\Project\Models\ProjectFollowUp;
 use App\Domain\Project\Models\ProjectIssue;
 use App\Domain\Project\Support\ProjectTimeline;
 use App\Notifications\TeamNotifier;
@@ -70,6 +71,20 @@ final class DueAlerts extends Command
                     $notifier->dueAlert($issue->project, "Issue overdue: {$issue->reference}",
                         "{$issue->project->project_id}: due {$issue->target_date->format('d M Y')}. ".str($issue->description)->limit(100),
                         $issue->owner ?? $issue->project->projectOwner, overdue: true);
+                    $sent++;
+                }
+            });
+
+        // Post-handover visits still owed, on any well, archived or not.
+        ProjectFollowUp::query()
+            ->outstanding()
+            ->whereDate('due_date', '<', today())
+            ->with(['project.projectOwner'])
+            ->chunkById(200, function ($followUps) use ($notifier, &$sent) {
+                foreach ($followUps as $followUp) {
+                    $notifier->dueAlert($followUp->project, "Follow-up visit overdue: {$followUp->project->project_id}",
+                        "The post-handover visit was due on {$followUp->due_date->format('d M Y')}.",
+                        $followUp->project->projectOwner, overdue: true);
                     $sent++;
                 }
             });

@@ -81,6 +81,13 @@ return [
      * Leadership; until it is set, each type goes to the role that owns
      * that part of the work. Administrators decide any.
      */
+    /*
+     * When a closed well's post-handover visits fall due, in months from
+     * its handover. The workbook suggests "3 or 6 months, policy-defined";
+     * 6 and 12 until the client sets the policy.
+     */
+    'follow_up_months' => [6, 12],
+
     'change_approvers' => [
         'design' => [UserRole::Engineering],
         'project_type' => [UserRole::Engineering],

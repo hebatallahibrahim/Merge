@@ -19,7 +19,10 @@ use App\Domain\Project\Support\ProjectTransitioner;
  */
 final readonly class CloseProject
 {
-    public function __construct(private ProjectTransitioner $transitioner) {}
+    public function __construct(
+        private ProjectTransitioner $transitioner,
+        private ScheduleFollowUps $followUps,
+    ) {}
 
     public function handle(Project $project, ?string $note = null): Project
     {
@@ -33,7 +36,7 @@ final readonly class CloseProject
             throw InvalidProjectTransition::outcomesUnrecorded($unrecorded->implode(' and '));
         }
 
-        return $this->transitioner->transition(
+        $closed = $this->transitioner->transition(
             project: $project,
             target: Closed::class,
             note: $note,
@@ -45,5 +48,10 @@ final readonly class CloseProject
                 'completed_at' => $project->completed_at ?? now()->toDateString(),
             ])->save(),
         );
+
+        // The post-handover visits start counting from here.
+        $this->followUps->handle($closed);
+
+        return $closed;
     }
 }
