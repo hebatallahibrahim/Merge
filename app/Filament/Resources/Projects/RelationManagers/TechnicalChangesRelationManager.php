@@ -4,36 +4,42 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Projects\RelationManagers;
 
-use App\Domain\Engineering\Models\EngineeringStage;
+use App\Domain\Engineering\Actions\DecideChangeRequest;
 use App\Domain\Engineering\Models\TechnicalChange;
 use App\Enums\PartnerPermission;
+use App\Filament\Support\DomainStep;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Deviations from the agreed specification.
+ * Change requests on a well (the client's Change Request Template of 19
+ * November 2026): site, project type, design, scope, cost, schedule,
+ * partner or other, each with its reason, baseline, proposed change and
+ * impact, decided by the role that owns that kind of change.
  *
- * The contracted specification stays the reference. Where site
- * conditions, survey findings, drilling results or water testing differ
- * from what was expected, the change is written down with its technical
- * justification and waits for approval.
+ * It began as the design-change log; those changes are still here, as
+ * the "design" type.
  */
 class TechnicalChangesRelationManager extends RelationManager
 {
     protected static string $relationship = 'technicalChanges';
 
-    protected static ?string $title = 'Technical changes';
+    protected static ?string $title = 'Change requests';
 
     /** A partner login sees this tab only if it is ticked on the login. */
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
@@ -43,27 +49,16 @@ class TechnicalChangesRelationManager extends RelationManager
 
     /**
      * Operations or Engineering may raise a change, since either can be the
-     * one who finds the site differs from the plan.
+     * one who finds the well differs from the plan. Finance too, for cost.
      */
     private static function requests(): bool
     {
         $role = auth()->user()?->role;
 
-        return $role !== null && ($role->managesProjects() || $role->approvesEngineering());
+        return $role !== null && ($role->managesProjects() || $role->approvesEngineering() || $role->managesPayments());
     }
 
-    /** Deciding on a deviation from the contracted specification is an engineering sign-off. */
-    private static function approves(): bool
-    {
-        return auth()->user()?->role?->approvesEngineering() ?? false;
-    }
-
-    /**
-     * Filament makes a tab read-only on a view page, and the edit page is
-     * for Operations alone, which left Finance, Engineering and the other
-     * working roles with no way to add a row. Each action here carries its
-     * own role check, so the tab is left open and those decide.
-     */
+    /** Each action carries its own check, as on the other tabs. */
     public function isReadOnly(): bool
     {
         return false;
@@ -72,8 +67,14 @@ class TechnicalChangesRelationManager extends RelationManager
     public function form(Schema $schema): Schema
     {
         return $schema->components([
+            Select::make('change_type')
+                ->label('Change type')
+                ->options(TechnicalChange::TYPES)
+                ->default('design')
+                ->required(),
+
             Select::make('engineering_stage_id')
-                ->label('Stage')
+                ->label('Engineering stage, if any')
                 ->options(fn (): array => $this->getOwnerRecord()
                     ->engineeringStages()
                     ->get()
@@ -81,52 +82,99 @@ class TechnicalChangesRelationManager extends RelationManager
                     ->all())
                 ->searchable(),
 
+            Textarea::make('technical_justification')
+                ->label('Reason')
+                ->helperText('Why the change is needed.')
+                ->required()->rows(2)->columnSpanFull(),
+
             Textarea::make('original_specification')
-                ->label('Agreed specification')
-                ->required()->rows(3),
+                ->label('Approved baseline')
+                ->helperText('The scope, location, budget or schedule as approved.')
+                ->required()->rows(2),
 
             Textarea::make('revised_specification')
-                ->label('Proposed revision')
-                ->required()->rows(3),
+                ->label('Proposed change')
+                ->helperText('What will change, and the proposed values.')
+                ->required()->rows(2),
 
-            Textarea::make('technical_justification')
-                ->label('Technical justification')
-                ->helperText('What was found on site that makes this necessary.')
-                ->required()->rows(3),
-
-            Toggle::make('is_major')
-                ->label('Major change')
-                ->helperText('Alters cost or scope materially.'),
-        ]);
+            Section::make('Impact')
+                ->columnSpanFull()
+                ->columns(2)
+                ->compact()
+                ->schema([
+                    TextInput::make('cost_impact')
+                        ->label('Cost impact')
+                        ->numeric()
+                        ->prefix('$')
+                        ->helperText('Increase, or a negative amount for a decrease. Moves the approved budget once approved.'),
+                    TextInput::make('funding_source')->label('Source of funds')->maxLength(255),
+                    TextInput::make('schedule_impact_days')
+                        ->label('Schedule impact (days)')
+                        ->numeric()
+                        ->integer()
+                        ->helperText('Moves the current stage\'s target date once approved.'),
+                    Toggle::make('is_major')->label('Major change')->helperText('Alters cost or scope materially.'),
+                    Textarea::make('donor_restriction_impact')->label('Donor restriction impact')->rows(2),
+                    Textarea::make('compliance_impact')->label('Technical / compliance impact')->rows(2),
+                    Textarea::make('evidence')->label('Supporting evidence')->helperText('Links to files, quotes or reports.')->rows(2)->columnSpanFull(),
+                ]),
+        ])->columns(2);
     }
 
     public function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with(['approvedBy', 'requestedBy']))
             ->columns([
-                TextColumn::make('engineeringStage.stage')
-                    ->label('Stage')
-                    ->formatStateUsing(fn (?EngineeringStage $state): string => $state?->label() ?? '—')
-                    ->wrap(),
+                TextColumn::make('reference')
+                    ->label('Request')
+                    ->weight('medium')
+                    ->description(fn (TechnicalChange $record): string => $record->typeLabel()),
 
-                TextColumn::make('original_specification')->label('Agreed')->limit(40)->wrap(),
-                TextColumn::make('revised_specification')->label('Revised')->limit(40)->wrap(),
+                TextColumn::make('revised_specification')
+                    ->label('Proposed change')
+                    ->limit(60)
+                    ->wrap()
+                    ->description(fn (TechnicalChange $record): ?string => $record->engineeringStage?->stage?->label()),
+
+                TextColumn::make('cost_impact')
+                    ->label('Cost')
+                    ->money('USD')
+                    ->placeholder('—'),
+
+                TextColumn::make('schedule_impact_days')
+                    ->label('Schedule')
+                    ->formatStateUsing(fn (?int $state): string => $state === null ? '—' : sprintf('%+d days', $state))
+                    ->placeholder('—'),
 
                 IconColumn::make('is_major')->label('Major')->boolean(),
 
                 TextColumn::make('status')
                     ->badge()
+                    ->formatStateUsing(fn (?string $state): string => str((string) $state)->headline()->toString())
                     ->color(fn (?string $state): string => match ($state) {
                         TechnicalChange::APPROVED => 'success',
                         TechnicalChange::REJECTED => 'danger',
                         default => 'warning',
                     }),
 
-                TextColumn::make('approvedBy.name')->label('Approved by')->placeholder('—'),
+                TextColumn::make('approvedBy.name')
+                    ->label('Decided by')
+                    ->placeholder('—')
+                    ->description(fn (TechnicalChange $record): ?string => $record->approved_at?->format('d M Y')),
+            ])
+            ->filters([
+                SelectFilter::make('change_type')->label('Type')->options(TechnicalChange::TYPES),
+                SelectFilter::make('status')->options([
+                    TechnicalChange::PENDING => 'Pending',
+                    TechnicalChange::APPROVED => 'Approved',
+                    TechnicalChange::REJECTED => 'Rejected',
+                ]),
             ])
             ->headerActions([
                 CreateAction::make()
                     ->label('Request change')
+                    ->modalWidth('4xl')
                     ->visible(fn (): bool => self::requests() && ! $this->getOwnerRecord()->isArchived())
                     ->mutateDataUsing(function (array $data): array {
                         $data['status'] = TechnicalChange::PENDING;
@@ -136,38 +184,44 @@ class TechnicalChangesRelationManager extends RelationManager
                         return $data;
                     }),
             ])
-            ->recordActions([
+            ->recordActions([ActionGroup::make([
                 Action::make('approve')
                     ->label('Approve')
                     ->icon('heroicon-o-check')
                     ->color('success')
-                    ->visible(fn (?TechnicalChange $r): bool => $r !== null && self::approves() && ! $this->getOwnerRecord()->isArchived() && $r->status === TechnicalChange::PENDING)
-                    ->schema([Textarea::make('decision_note')->label('Note')->rows(2)])
+                    ->visible(fn (?TechnicalChange $r): bool => $r !== null
+                        && $r->status === TechnicalChange::PENDING
+                        && ! $this->getOwnerRecord()->isArchived()
+                        && DecideChangeRequest::mayDecide($r, auth()->user()))
+                    ->modalDescription('An approved cost or schedule impact moves the budget or the target date; the values it replaces are kept on the request.')
+                    ->schema([Textarea::make('decision_note')->label('Rationale')->rows(2)])
                     ->action(function (TechnicalChange $record, array $data): void {
-                        $record->forceFill([
-                            'status' => TechnicalChange::APPROVED,
-                            'approved_by' => Auth::id(),
-                            'approved_at' => now(),
-                            'decision_note' => $data['decision_note'] ?? null,
-                        ])->save();
-
-                        Notification::make()->success()->title('Change approved')->send();
+                        if (DomainStep::attempt(fn () => app(DecideChangeRequest::class)->handle($record, auth()->user(), true, $data['decision_note'] ?? null))) {
+                            $this->dispatch('project-updated');
+                            Notification::make()->success()->title('Change approved')->send();
+                        }
                     }),
 
                 Action::make('reject')
                     ->label('Reject')
                     ->icon('heroicon-o-x-mark')
                     ->color('danger')
-                    ->visible(fn (?TechnicalChange $r): bool => $r !== null && self::approves() && ! $this->getOwnerRecord()->isArchived() && $r->status === TechnicalChange::PENDING)
+                    ->visible(fn (?TechnicalChange $r): bool => $r !== null
+                        && $r->status === TechnicalChange::PENDING
+                        && ! $this->getOwnerRecord()->isArchived()
+                        && DecideChangeRequest::mayDecide($r, auth()->user()))
                     ->schema([Textarea::make('decision_note')->label('Reason')->required()->rows(2)])
                     ->action(function (TechnicalChange $record, array $data): void {
-                        $record->forceFill([
-                            'status' => TechnicalChange::REJECTED,
-                            'approved_by' => Auth::id(),
-                            'approved_at' => now(),
-                            'decision_note' => $data['decision_note'],
-                        ])->save();
+                        if (DomainStep::attempt(fn () => app(DecideChangeRequest::class)->handle($record, auth()->user(), false, $data['decision_note'] ?? null))) {
+                            Notification::make()->warning()->title('Change rejected')->send();
+                        }
                     }),
+            ])
+                ->label('Actions')
+                ->icon('heroicon-m-ellipsis-vertical')
+                ->button()
+                ->size('sm')
+                ->color('gray'),
             ])
             ->defaultSort('created_at', 'desc');
     }

@@ -76,6 +76,23 @@ return [
     'variance_threshold' => 0.10,
 
     /*
+     * Who decides a change request, by its type. The workbook says
+     * "approver based on policy/threshold" and leaves the policy to
+     * Leadership; until it is set, each type goes to the role that owns
+     * that part of the work. Administrators decide any.
+     */
+    'change_approvers' => [
+        'design' => [UserRole::Engineering],
+        'project_type' => [UserRole::Engineering],
+        'cost' => [UserRole::Finance],
+        'site' => [UserRole::Operations],
+        'scope' => [UserRole::Operations],
+        'schedule' => [UserRole::Operations],
+        'partner' => [UserRole::Operations],
+        'other' => [UserRole::Operations],
+    ],
+
+    /*
      * Where completion media is uploaded, per the partner agreements.
      */
     'media_upload_url' => env('WMS_MEDIA_UPLOAD_URL'),

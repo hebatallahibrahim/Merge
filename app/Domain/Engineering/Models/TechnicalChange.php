@@ -10,23 +10,64 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A documented deviation from the agreed specification.
+ * A change request on a well: a documented deviation from what was
+ * approved, of any kind (the client's Change Request Template of 19
+ * November 2026). It began as design changes only; those are now the
+ * "design" type.
  *
- * The contracted specification stays the reference; this records what
- * changed, why, and who approved it.
+ * The approved baseline stays the reference: this records what changed,
+ * why, its impact and who decided, and an approved change that moves the
+ * budget or a target date keeps the values it replaced (DecideChangeRequest).
  */
 class TechnicalChange extends Model
 {
     public const PENDING = 'pending';
+
     public const APPROVED = 'approved';
+
     public const REJECTED = 'rejected';
 
+    /** The template's change types, in its order. */
+    public const TYPES = [
+        'site' => 'Site / location',
+        'project_type' => 'Project type',
+        'design' => 'Design / specification',
+        'scope' => 'Scope',
+        'cost' => 'Cost',
+        'schedule' => 'Schedule',
+        'partner' => 'Partner / contractor',
+        'other' => 'Other',
+    ];
+
     protected $guarded = [];
+
+    protected static function booted(): void
+    {
+        // "Unique request number", from the row's own id.
+        static::created(function (self $change) {
+            if ($change->reference === null) {
+                $change->forceFill(['reference' => sprintf('CR-%05d', $change->getKey())])->saveQuietly();
+            }
+        });
+    }
+
+    public function typeLabel(): string
+    {
+        return self::TYPES[$this->change_type] ?? str((string) $this->change_type)->headline()->toString();
+    }
+
+    public function requestedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'requested_by');
+    }
 
     protected function casts(): array
     {
         return [
             'is_major' => 'boolean',
+            'cost_impact' => 'decimal:2',
+            'schedule_impact_days' => 'integer',
+            'baseline' => 'array',
             'requested_at' => 'datetime',
             'approved_at' => 'datetime',
         ];

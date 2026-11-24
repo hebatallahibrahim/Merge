@@ -156,6 +156,16 @@ final class InvalidProjectTransition extends DomainException
         return new self('Say why the archived record has to be reopened.');
     }
 
+    public static function changeAlreadyDecided(string $change): self
+    {
+        return new self("{$change} has already been decided.");
+    }
+
+    public static function notAuthorisedForChange(string $type): self
+    {
+        return new self("You are not authorised to decide a {$type} change.");
+    }
+
     public static function notAuthorisedForFinance(): self
     {
         return new self('Only Finance can approve a budget or reconcile a project.');
