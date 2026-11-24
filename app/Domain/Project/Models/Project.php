@@ -130,6 +130,12 @@ class Project extends Model
         return $this->hasMany(ProjectDocument::class);
     }
 
+    /** The well's issues and blockers register. */
+    public function issues(): HasMany
+    {
+        return $this->hasMany(ProjectIssue::class);
+    }
+
     /** Every time the well was archived or reopened, newest first. */
     public function archiveEvents(): HasMany
     {

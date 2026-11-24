@@ -156,6 +156,51 @@ final class InvalidProjectTransition extends DomainException
         return new self('Say why the archived record has to be reopened.');
     }
 
+    public static function projectOnHold(string $issues): self
+    {
+        return new self("This project is On Hold until {$issues} ".(str_contains($issues, ',') ? 'are' : 'is').' verified as fixed, or the hold is lifted by exception on the Issues tab.');
+    }
+
+    public static function issueIncomplete(): self
+    {
+        return new self('Choose a category and a priority, and describe the issue.');
+    }
+
+    public static function issueNotOpen(string $issue): self
+    {
+        return new self("{$issue} is already resolved or closed.");
+    }
+
+    public static function issueNotResolved(string $issue): self
+    {
+        return new self("{$issue} has not been marked resolved, so there is nothing to verify.");
+    }
+
+    public static function issueNotHolding(string $issue): self
+    {
+        return new self("{$issue} is not holding the project.");
+    }
+
+    public static function escalationRecipientInvalid(): self
+    {
+        return new self('Escalate to another member of staff who can act on it.');
+    }
+
+    public static function resolutionRequired(): self
+    {
+        return new self('Say what was done, or what is still wrong.');
+    }
+
+    public static function holdExceptionRequired(): self
+    {
+        return new self('Say why the project may proceed while the issue is still open.');
+    }
+
+    public static function notAuthorisedForIssue(string $issue): self
+    {
+        return new self("You are not authorised to do that on {$issue}.");
+    }
+
     public static function formUnknown(string $code): self
     {
         return new self("There is no field form {$code}.");

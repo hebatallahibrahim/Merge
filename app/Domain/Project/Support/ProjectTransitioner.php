@@ -7,6 +7,7 @@ namespace App\Domain\Project\Support;
 use App\Domain\Project\Events\ProjectStageAdvanced;
 use App\Domain\Project\Exceptions\InvalidProjectTransition;
 use App\Domain\Project\Models\Project;
+use App\Domain\Project\States\Cancelled;
 use App\Domain\Project\States\ProjectState;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -41,6 +42,13 @@ final class ProjectTransitioner
         // half-writes a contract or a cancellation reason first.
         if (! $from->canTransitionTo($target)) {
             throw $this->refusal($project, $target);
+        }
+
+        // A blocker on the issues register holds the well (the client's
+        // "On Hold: cannot proceed unless approved exception"). Cancelling
+        // is never held: stopping a well is how some blockers end.
+        if ($target !== Cancelled::class && ($holds = IssueRegister::holds($project))->isNotEmpty()) {
+            throw InvalidProjectTransition::projectOnHold(IssueRegister::references($holds));
         }
 
         try {
