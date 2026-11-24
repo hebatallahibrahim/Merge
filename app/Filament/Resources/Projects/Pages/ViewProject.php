@@ -11,6 +11,7 @@ use App\Domain\Project\States\Cancelled;
 use App\Domain\Project\Support\NextStep;
 use App\Filament\Resources\Projects\ProjectResource;
 use App\Filament\Resources\Projects\Tables\ProjectsTable;
+use App\Filament\Support\ArchiveActions;
 use App\Filament\Support\DomainStep;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -77,6 +78,25 @@ class ViewProject extends ViewRecord
      * Next step panel's button: showing it in both places put two
      * different-looking buttons for the same step on one screen.
      */
+    /** Says plainly why nothing on the page can be changed. */
+    public function getSubheading(): ?string
+    {
+        $project = $this->getRecord();
+
+        if (! $project->isArchived()) {
+            return null;
+        }
+
+        return 'Archived on '.$project->archived_at->format('d M Y')
+            .($project->archivedBy ? " by {$project->archivedBy->name}" : '')
+            .'. The record is locked; an Administrator can reopen it.';
+    }
+
+    private function reload(): void
+    {
+        $this->redirect(ProjectResource::getUrl('view', ['record' => $this->getRecord()]));
+    }
+
     protected function getHeaderActions(): array
     {
         return [
@@ -84,6 +104,10 @@ class ViewProject extends ViewRecord
             ActionGroup::make([
                 ...$this->stageActions()->filter(fn (Action $a): bool => in_array($a->getName(), self::SECONDARY, true))->values()->all(),
                 EditAction::make(),
+                // The tabs are separate components, so the page is loaded again
+                // for them to lock or unlock with the record.
+                ArchiveActions::archive(fn () => $this->reload()),
+                ArchiveActions::reopen(fn () => $this->reload()),
             ])->label('More')->icon('heroicon-m-ellipsis-vertical')->button()->color('gray'),
         ];
     }

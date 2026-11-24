@@ -50,6 +50,7 @@ use Filament\Schemas\Components\Group;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
@@ -97,7 +98,9 @@ class ProjectsTable
                     ->label('Stage')
                     ->badge()
                     ->formatStateUsing(fn (?ProjectState $state): string => $state?->label() ?? '—')
-                    ->color(fn (?ProjectState $state): string => $state?->color() ?? 'gray'),
+                    ->color(fn (?ProjectState $state): string => $state?->color() ?? 'gray')
+                    // Archived is kept apart from the stage, so it reads under it.
+                    ->description(fn (?Project $record): ?string => $record?->isArchived() ? 'Archived' : null),
 
                 TextColumn::make('payment_status')
                     ->label('Funding')
@@ -153,6 +156,13 @@ class ProjectsTable
                         'manual' => 'Entered manually',
                         'imported' => 'Imported',
                     ]),
+
+                TernaryFilter::make('archived_at')
+                    ->label('Archived')
+                    ->nullable()
+                    ->placeholder('All projects')
+                    ->trueLabel('Archived only')
+                    ->falseLabel('Not archived'),
 
                 Filter::make('awaiting_country')
                     ->label('Awaiting country')

@@ -16,6 +16,7 @@ use App\Domain\Implementer\Models\Implementer;
 use App\Domain\Payment\Models\ProjectPayment;
 use App\Domain\Project\States\ProjectState;
 use App\Domain\Report\Models\ProjectReport;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -50,6 +51,7 @@ class Project extends Model
             'longitude' => 'decimal:7',
             'completed_at' => 'date',
             'closed_at' => 'date',
+            'archived_at' => 'datetime',
             'country_assigned_at' => 'datetime',
             'implementer_assigned_at' => 'datetime',
         ];
@@ -126,6 +128,26 @@ class Project extends Model
     public function documents(): HasMany
     {
         return $this->hasMany(ProjectDocument::class);
+    }
+
+    /** Every time the well was archived or reopened, newest first. */
+    public function archiveEvents(): HasMany
+    {
+        return $this->hasMany(ProjectArchiveEvent::class)->latest('id');
+    }
+
+    public function archivedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'archived_by');
+    }
+
+    /**
+     * Archived: the record is kept and routine editing has stopped. Kept
+     * apart from the stage, so an archived well still counts as closed.
+     */
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
     }
 
     public function statusHistory(): HasMany

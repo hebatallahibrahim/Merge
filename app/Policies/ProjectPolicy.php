@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
+use App\Domain\Project\Actions\ReopenArchivedProject;
 use App\Domain\Project\Models\Project;
 use App\Enums\PartnerPermission;
 use App\Enums\UserRole;
@@ -35,12 +36,12 @@ class ProjectPolicy
 
     public function update(User $user, Project $project): bool
     {
-        return $user->role->managesProjects();
+        return $user->role->managesProjects() && ! $project->isArchived();
     }
 
     public function delete(User $user, Project $project): bool
     {
-        return $user->role === UserRole::Administrator;
+        return $user->role === UserRole::Administrator && ! $project->isArchived();
     }
 
     /** Bulk delete removes many wells and their history in one click. */
@@ -52,17 +53,17 @@ class ProjectPolicy
     /** Assign country, assign partner, advance stages. */
     public function manageLifecycle(User $user, Project $project): bool
     {
-        return $user->role->managesProjects();
+        return $user->role->managesProjects() && ! $project->isArchived();
     }
 
     public function approveEngineering(User $user, Project $project): bool
     {
-        return $user->role->approvesEngineering();
+        return $user->role->approvesEngineering() && ! $project->isArchived();
     }
 
     public function recordPayment(User $user, Project $project): bool
     {
-        return $user->role->managesPayments();
+        return $user->role->managesPayments() && ! $project->isArchived();
     }
 
     /**
@@ -71,15 +72,15 @@ class ProjectPolicy
      */
     public function submitEvidence(User $user, Project $project): bool
     {
-        return $user->role->approvesEngineering()
+        return ! $project->isArchived() && ($user->role->approvesEngineering()
             || $user->role->managesProjects()
-            || $user->partnerMay($project, PartnerPermission::HandInEvidence);
+            || $user->partnerMay($project, PartnerPermission::HandInEvidence));
     }
 
     /** The partner telling the charity a stage is ready to check. */
     public function sendForReview(User $user, Project $project): bool
     {
-        return $user->partnerMay($project, PartnerPermission::SendForReview);
+        return ! $project->isArchived() && $user->partnerMay($project, PartnerPermission::SendForReview);
     }
 
     /** Read and print the well's agreement. The charity's staff always may. */
@@ -93,7 +94,25 @@ class ProjectPolicy
     /** Accept the well's agreement, on behalf of the partner named in it. */
     public function acceptAgreement(User $user, Project $project): bool
     {
-        return $user->partnerMay($project, PartnerPermission::AcceptAgreement);
+        return ! $project->isArchived() && $user->partnerMay($project, PartnerPermission::AcceptAgreement);
+    }
+
+    /**
+     * Archive a finished well: whoever runs projects. The record is then
+     * locked for everyone, which is why every method above that changes
+     * something also asks whether the well is archived.
+     */
+    public function archive(User $user, Project $project): bool
+    {
+        return $user->role->managesProjects()
+            && ! $project->isArchived()
+            && $project->status->isTerminal();
+    }
+
+    /** Reopen an archived well: the roles named in config/wms.php. */
+    public function reopenArchive(User $user, Project $project): bool
+    {
+        return $project->isArchived() && ReopenArchivedProject::mayReopen($user);
     }
 
     /**

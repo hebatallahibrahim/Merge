@@ -101,7 +101,7 @@ class PaymentsRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     // Money in and out is Finance's record to keep.
-                    ->visible(fn (): bool => auth()->user()?->role?->managesPayments() ?? false)
+                    ->visible(fn (): bool => (auth()->user()?->role?->managesPayments() ?? false) && ! $this->getOwnerRecord()->isArchived())
                     ->mutateDataUsing(function (array $data): array {
                         $data['recorded_by'] = Auth::id();
                         $data['currency'] = $this->getOwnerRecord()->currency;

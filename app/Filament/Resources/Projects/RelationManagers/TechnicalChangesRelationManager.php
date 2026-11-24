@@ -127,7 +127,7 @@ class TechnicalChangesRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->label('Request change')
-                    ->visible(fn (): bool => self::requests())
+                    ->visible(fn (): bool => self::requests() && ! $this->getOwnerRecord()->isArchived())
                     ->mutateDataUsing(function (array $data): array {
                         $data['status'] = TechnicalChange::PENDING;
                         $data['requested_by'] = Auth::id();
@@ -141,7 +141,7 @@ class TechnicalChangesRelationManager extends RelationManager
                     ->label('Approve')
                     ->icon('heroicon-o-check')
                     ->color('success')
-                    ->visible(fn (?TechnicalChange $r): bool => $r !== null && self::approves() && $r->status === TechnicalChange::PENDING)
+                    ->visible(fn (?TechnicalChange $r): bool => $r !== null && self::approves() && ! $this->getOwnerRecord()->isArchived() && $r->status === TechnicalChange::PENDING)
                     ->schema([Textarea::make('decision_note')->label('Note')->rows(2)])
                     ->action(function (TechnicalChange $record, array $data): void {
                         $record->forceFill([
@@ -158,7 +158,7 @@ class TechnicalChangesRelationManager extends RelationManager
                     ->label('Reject')
                     ->icon('heroicon-o-x-mark')
                     ->color('danger')
-                    ->visible(fn (?TechnicalChange $r): bool => $r !== null && self::approves() && $r->status === TechnicalChange::PENDING)
+                    ->visible(fn (?TechnicalChange $r): bool => $r !== null && self::approves() && ! $this->getOwnerRecord()->isArchived() && $r->status === TechnicalChange::PENDING)
                     ->schema([Textarea::make('decision_note')->label('Reason')->required()->rows(2)])
                     ->action(function (TechnicalChange $record, array $data): void {
                         $record->forceFill([

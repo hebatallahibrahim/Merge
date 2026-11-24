@@ -120,6 +120,42 @@ final class InvalidProjectTransition extends DomainException
         return new self("{$stage} is already approved or not applicable, so what it asks for can no longer change.");
     }
 
+    public static function alreadyArchived(): self
+    {
+        return new self('This project is already archived.');
+    }
+
+    public static function archiveNeedsClosure(string $stage): self
+    {
+        return new self("Only a closed or cancelled project can be archived. This one is at {$stage}.");
+    }
+
+    /** @param  list<string>  $gaps */
+    public static function archiveIncomplete(array $gaps): self
+    {
+        return new self('The record is not complete: '.implode('; ', $gaps).'. Complete it, or write the exception that allows archiving without it.');
+    }
+
+    public static function projectArchived(): self
+    {
+        return new self('This project is archived, so its record can no longer change. An Administrator can reopen it.');
+    }
+
+    public static function notArchived(): self
+    {
+        return new self('This project is not archived, so there is nothing to reopen.');
+    }
+
+    public static function notAuthorisedToReopen(): self
+    {
+        return new self('You are not authorised to reopen an archived project.');
+    }
+
+    public static function reopenReasonRequired(): self
+    {
+        return new self('Say why the archived record has to be reopened.');
+    }
+
     public static function formUnknown(string $code): self
     {
         return new self("There is no field form {$code}.");

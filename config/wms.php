@@ -52,6 +52,15 @@ return [
     ],
 
     /*
+     * Who may reopen an archived project.
+     *
+     * OPEN: the client's workbook asks for "logged authorization" without
+     * naming who gives it. Administrators only, as the narrowest reading,
+     * until the approval matrix is confirmed.
+     */
+    'archive_reopen_roles' => [UserRole::Administrator],
+
+    /*
      * Where completion media is uploaded, per the partner agreements.
      */
     'media_upload_url' => env('WMS_MEDIA_UPLOAD_URL'),

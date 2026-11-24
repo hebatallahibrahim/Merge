@@ -9,6 +9,7 @@ use App\Filament\Resources\Projects\Pages\CreateProject;
 use App\Filament\Resources\Projects\Pages\EditProject;
 use App\Filament\Resources\Projects\Pages\ListProjects;
 use App\Filament\Resources\Projects\Pages\ViewProject;
+use App\Filament\Resources\Projects\RelationManagers\ArchiveLogRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\DocumentsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\EngineeringStagesRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\FieldFormsRelationManager;
@@ -65,6 +66,7 @@ class ProjectResource extends Resource
             DocumentsRelationManager::class,
             TechnicalChangesRelationManager::class,
             PaymentsRelationManager::class,
+            ArchiveLogRelationManager::class,
         ];
     }
 

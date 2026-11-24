@@ -158,7 +158,7 @@ class DocumentsRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->label('Add document')
-                    ->visible(fn (): bool => self::canChange())
+                    ->visible(fn (): bool => self::canChange() && ! $this->getOwnerRecord()->isArchived())
                     ->mutateDataUsing(function (array $data): array {
                         $data['added_by'] = Auth::id();
 
@@ -180,8 +180,8 @@ class DocumentsRelationManager extends RelationManager
                     ->url(fn (?ProjectDocument $record): ?string => $record?->openUrl())
                     ->openUrlInNewTab(),
 
-                EditAction::make()->visible(fn (): bool => self::canChange()),
-                DeleteAction::make()->visible(fn (): bool => self::canChange()),
+                EditAction::make()->visible(fn (): bool => self::canChange() && ! $this->getOwnerRecord()->isArchived()),
+                DeleteAction::make()->visible(fn (): bool => self::canChange() && ! $this->getOwnerRecord()->isArchived()),
             ])
             ->defaultSort('document_date', 'desc');
     }

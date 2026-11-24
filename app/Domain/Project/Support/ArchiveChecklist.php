@@ -1,0 +1,143 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Project\Support;
+
+use App\Domain\Engineering\Models\EngineeringStage;
+use App\Domain\Engineering\Models\FieldFormRecord;
+use App\Domain\Engineering\Models\ProjectEngineeringStage;
+use App\Domain\Engineering\Models\WellTypeStage;
+use App\Domain\Project\Models\Project;
+use App\Domain\Project\States\Cancelled;
+use Illuminate\Support\Collection;
+
+/**
+ * What a well's record should hold before it is archived.
+ *
+ * The client's list: the survey, the drilling and testing records,
+ * technical acceptance, handover evidence, the final project report, the
+ * financial reconciliation and the donor impact report. The first four
+ * the system can see for itself. The last three are not produced here
+ * yet, so whoever archives confirms them by hand.
+ *
+ * A cancelled well never reached most of this, so it is asked only for
+ * what still applies to it.
+ */
+final class ArchiveChecklist
+{
+    /** Confirmed by hand: the system has no way to check them. */
+    private const CONFIRMATIONS = [
+        'final_report' => 'The final project report is filed',
+        'financial_reconciliation' => 'The financial reconciliation is done',
+        'donor_report' => 'The donor impact report has been sent',
+    ];
+
+    /**
+     * What the system checks, with the result for this well.
+     *
+     * @return list<array{key: string, label: string, ok: bool, detail: ?string}>
+     */
+    public static function checks(Project $project): array
+    {
+        $checks = [];
+
+        if (! $project->status instanceof Cancelled) {
+            $stages = $project->engineeringStages()->get()->keyBy(fn (ProjectEngineeringStage $s): string => $s->stage->value);
+
+            $checks[] = self::stages('survey', 'Survey record', $stages, [
+                EngineeringStage::HydrogeologicalSurvey,
+            ]);
+            $checks[] = self::stages('drilling_and_testing', 'Drilling and testing records', $stages, [
+                EngineeringStage::DrillingAndCompletion,
+                EngineeringStage::DevelopmentAndPumpingTest,
+                EngineeringStage::WaterQualityTesting,
+            ]);
+            $checks[] = self::stages('technical_acceptance', 'Technical acceptance', $stages, [
+                EngineeringStage::TechnicalAcceptance,
+            ]);
+            $checks[] = self::stages('handover', 'Handover evidence', $stages, [
+                EngineeringStage::Handover,
+            ]);
+        }
+
+        // A form left half-way would be locked half-way.
+        $unsigned = $project->fieldFormRecords()
+            ->where('status', '!=', FieldFormRecord::CHECKED)
+            ->get()
+            ->map(fn (FieldFormRecord $r): string => $r->reference());
+
+        $checks[] = [
+            'key' => 'field_forms',
+            'label' => 'Field forms all checked',
+            'ok' => $unsigned->isEmpty(),
+            'detail' => $unsigned->isEmpty() ? null : 'Not yet checked: '.$unsigned->implode(', ').'.',
+        ];
+
+        return $checks;
+    }
+
+    /** @return array<string, string> what the archiver confirms by hand, for this well */
+    public static function confirmations(Project $project): array
+    {
+        // Nothing was delivered on a cancelled well; only the money is left to settle.
+        return $project->status instanceof Cancelled
+            ? ['financial_reconciliation' => self::CONFIRMATIONS['financial_reconciliation']]
+            : self::CONFIRMATIONS;
+    }
+
+    /**
+     * Everything still missing, worded for the person archiving.
+     *
+     * @param  array<int, string>  $confirmed  Keys of the confirmations ticked.
+     * @return list<string>
+     */
+    public static function gaps(Project $project, array $confirmed): array
+    {
+        $gaps = [];
+
+        foreach (self::checks($project) as $check) {
+            if (! $check['ok']) {
+                $gaps[] = $check['label'].($check['detail'] ? " ({$check['detail']})" : '');
+            }
+        }
+
+        foreach (self::confirmations($project) as $key => $label) {
+            if (! in_array($key, $confirmed, true)) {
+                $gaps[] = "Not confirmed: {$label}";
+            }
+        }
+
+        return $gaps;
+    }
+
+    /**
+     * A stage counts once it is signed off or waived. One the well never
+     * goes through, or an optional one, owes nothing.
+     *
+     * @param  Collection<string, ProjectEngineeringStage>  $stages
+     * @param  list<EngineeringStage>  $wanted
+     * @return array{key: string, label: string, ok: bool, detail: ?string}
+     */
+    private static function stages(string $key, string $label, $stages, array $wanted): array
+    {
+        $open = [];
+
+        foreach ($wanted as $stage) {
+            $row = $stages->get($stage->value);
+
+            if ($row === null || $row->requirement !== WellTypeStage::REQUIRED || $row->isSettled()) {
+                continue;
+            }
+
+            $open[] = $stage->label();
+        }
+
+        return [
+            'key' => $key,
+            'label' => $label,
+            'ok' => $open === [],
+            'detail' => $open === [] ? null : 'Not signed off: '.implode(', ', $open).'.',
+        ];
+    }
+}

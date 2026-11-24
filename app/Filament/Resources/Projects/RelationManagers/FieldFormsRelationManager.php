@@ -63,7 +63,8 @@ class FieldFormsRelationManager extends RelationManager
     private function isOpen(): bool
     {
         return ! $this->project()->status instanceof Closed
-            && ! $this->project()->status instanceof Cancelled;
+            && ! $this->project()->status instanceof Cancelled
+            && ! $this->project()->isArchived();
     }
 
     /**
