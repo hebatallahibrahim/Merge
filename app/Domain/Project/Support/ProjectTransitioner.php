@@ -7,6 +7,7 @@ namespace App\Domain\Project\Support;
 use App\Domain\Project\Events\ProjectStageAdvanced;
 use App\Domain\Project\Exceptions\InvalidProjectTransition;
 use App\Domain\Project\Models\Project;
+use App\Domain\Project\States\Cancelled;
 use App\Domain\Project\States\ProjectState;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +44,13 @@ final class ProjectTransitioner
             throw $this->refusal($project, $target);
         }
 
+        // A blocker on the issues register holds the well (the client's
+        // "On Hold: cannot proceed unless approved exception"). Cancelling
+        // is never held: stopping a well is how some blockers end.
+        if ($target !== Cancelled::class && ($holds = IssueRegister::holds($project))->isNotEmpty()) {
+            throw InvalidProjectTransition::projectOnHold(IssueRegister::references($holds));
+        }
+
         try {
             DB::transaction(function () use ($project, $target, $note, $sideEffects, $from) {
                 // Read again under a lock: two people acting on the same
@@ -63,6 +71,12 @@ final class ProjectTransitioner
 
                 // Throws if the transition is not declared in ProjectState::config().
                 $project->status->transitionTo($target);
+
+                // A target set by hand belongs to the stage it was set for;
+                // the new stage takes its own from the stage durations.
+                if ($project->stage_target_date !== null) {
+                    $project->forceFill(['stage_target_date' => null])->save();
+                }
 
                 $project->statusHistory()->create([
                     'from_status' => $from::getMorphClass(),

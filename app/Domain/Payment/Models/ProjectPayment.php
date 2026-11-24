@@ -12,7 +12,21 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class ProjectPayment extends Model
 {
     public const DIRECTION_IN = 'funding_in';
+
     public const DIRECTION_OUT = 'installment_out';
+
+    /** Any other cost recorded against the well (the workbook's "expenses"). */
+    public const DIRECTION_EXPENSE = 'expense_out';
+
+    public const EXPENSE_CATEGORIES = [
+        'transport' => 'Transport',
+        'testing' => 'Tests and laboratory',
+        'permits' => 'Permits and fees',
+        'materials' => 'Materials',
+        'supervision' => 'Supervision',
+        'inauguration' => 'Inauguration',
+        'other' => 'Other',
+    ];
 
     protected $guarded = [];
 

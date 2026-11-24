@@ -9,7 +9,6 @@ use App\Domain\Project\Models\Project;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * A document attached to a project: a link to something already stored
@@ -18,6 +17,7 @@ use Illuminate\Support\Facades\Storage;
 class ProjectDocument extends Model
 {
     public const SOURCE_LINK = 'link';
+
     public const SOURCE_UPLOAD = 'upload';
 
     protected $guarded = [];
@@ -46,7 +46,8 @@ class ProjectDocument extends Model
     public function openUrl(): ?string
     {
         if ($this->source === self::SOURCE_UPLOAD && $this->file_path) {
-            return Storage::disk('public')->url($this->file_path);
+            // Behind the login: see ProjectDocumentFileController.
+            return route('documents.file', $this);
         }
 
         return $this->url;

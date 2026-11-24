@@ -63,7 +63,8 @@ class FieldFormsRelationManager extends RelationManager
     private function isOpen(): bool
     {
         return ! $this->project()->status instanceof Closed
-            && ! $this->project()->status instanceof Cancelled;
+            && ! $this->project()->status instanceof Cancelled
+            && ! $this->project()->isArchived();
     }
 
     /**
@@ -84,9 +85,14 @@ class FieldFormsRelationManager extends RelationManager
 
         $role = auth()->user()?->role;
 
-        return $record->status === FieldFormRecord::SUBMITTED
-            ? $this->canFill()
-            : $role !== null && ($role->approvesEngineering() || $role->managesProjects());
+        // A partner may pull back only what it handed in itself, before the
+        // check; anything signed, or recorded by the charity, is the
+        // charity's to reopen.
+        if (auth()->user()?->isPartner()) {
+            return $record->status === FieldFormRecord::SUBMITTED && (int) $record->recorded_by === (int) auth()->id() && $this->canFill();
+        }
+
+        return $role !== null && ($role->approvesEngineering() || $role->managesProjects());
     }
 
     private function canSign(FieldFormRecord $record): bool
@@ -267,6 +273,12 @@ class FieldFormsRelationManager extends RelationManager
                     ->disabledForm()
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Close'),
+
+                Action::make('print')
+                    ->label('Print')
+                    ->icon('heroicon-o-printer')
+                    ->url(fn (FieldFormRecord $record): string => route('field-forms.print', $record))
+                    ->openUrlInNewTab(),
 
                 $this->formWindow(
                     Action::make('edit')->label('Edit')->icon('heroicon-o-pencil-square'),

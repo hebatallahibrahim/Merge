@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use App\Http\Controllers\ChooseLocationController;
 use App\Http\Controllers\PrintAgreementController;
+use App\Http\Controllers\PrintFieldFormController;
+use App\Http\Controllers\PrintProjectReportController;
+use App\Http\Controllers\ProjectDocumentFileController;
 use Illuminate\Support\Facades\Route;
 
 // The site is only the back office, so the bare address goes straight to
@@ -16,6 +19,20 @@ Route::redirect('/', '/admin');
 Route::get('/admin/agreements/{contract}/print', PrintAgreementController::class)
     ->middleware('auth')
     ->name('agreements.print');
+
+// A well's final or donor report, and a filled field form, laid out for
+// printing. Signed-in users only; the controllers check access.
+Route::get('/admin/projects/{project}/reports/{report}/print', PrintProjectReportController::class)
+    ->middleware('auth')
+    ->name('reports.print');
+Route::get('/admin/field-forms/{record}/print', PrintFieldFormController::class)
+    ->middleware('auth')
+    ->name('field-forms.print');
+
+// An uploaded document, only for a signed-in user who may see it.
+Route::get('/admin/documents/{document}/file', ProjectDocumentFileController::class)
+    ->middleware('auth')
+    ->name('documents.file');
 
 // Where a partner or office chooses a well's location, from the link in
 // the email. No login: the token is the key. Throttled, since it is public.

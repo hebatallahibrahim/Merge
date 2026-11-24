@@ -7,7 +7,9 @@ namespace App\Filament\Resources\Implementers\RelationManagers;
 use App\Domain\Implementer\Models\ImplementerAgreement;
 use App\Domain\Project\Models\Region;
 use App\Domain\Project\Models\WellType;
+use App\Models\User;
 use Carbon\Carbon;
+use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -18,6 +20,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\HtmlString;
 
 /**
  * Agreed rates, each under one of the partner's agreements.
@@ -118,8 +121,24 @@ class PricesRelationManager extends RelationManager
             // honest even on pages that skip policy checks.
             ->headerActions([CreateAction::make()->visible(fn (): bool => self::managesRates())])
             ->recordActions([
+                Action::make('history')
+                    ->label('History')
+                    ->icon('heroicon-o-clock')
+                    ->color('gray')
+                    ->visible(fn ($record): bool => $record->history()->isNotEmpty())
+                    ->modalHeading('Earlier values of this rate')
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Close')
+                    ->modalContent(fn ($record) => new HtmlString(
+                        '<ul style="line-height:1.8">'.$record->history()->map(fn ($row): string => '<li>'
+                            .e(\Illuminate\Support\Carbon::parse($row->created_at)->format('d M Y')).': '
+                            .e($row->previous_price ?? '—').' → '.e($row->new_price).' '.e($row->currency)
+                            .($row->changed_by ? ' ('.e(User::find($row->changed_by)?->name).')' : '').'</li>')->implode('').'</ul>',
+                    )),
                 EditAction::make()->visible(fn (): bool => self::managesRates()),
-                DeleteAction::make()->visible(fn (): bool => self::managesRates()),
+                // A rate that has been changed keeps its history, so it is not
+                // deleted (the history would go with it). Let its agreement lapse.
+                DeleteAction::make()->visible(fn ($record): bool => self::managesRates() && $record->history()->isEmpty()),
             ])
             ->defaultSort('valid_to', 'desc');
     }

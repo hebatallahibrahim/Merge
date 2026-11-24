@@ -144,7 +144,8 @@ class EngineeringStagesRelationManager extends RelationManager
     {
         return (auth()->user()?->role?->approvesEngineering() ?? false)
             && ! $project->status instanceof Closed
-            && ! $project->status instanceof Cancelled;
+            && ! $project->status instanceof Cancelled
+            && ! $project->isArchived();
     }
 
     private static function definition(mixed $id): ?StageDeliverableDefinition
@@ -601,7 +602,10 @@ class EngineeringStagesRelationManager extends RelationManager
             // so the table fits the screen. The project page shows what is
             // holding the well up, so it is told whenever a stage changes.
             ->recordActions([ActionGroup::make(array_map(
-                fn (Action $action): Action => $action->after(fn () => $this->dispatch('project-updated')),
+                // An archived well's stages are part of the locked record.
+                fn (Action $action): Action => $action
+                    ->after(fn () => $this->dispatch('project-updated'))
+                    ->hidden(fn (): bool => $this->getOwnerRecord()->isArchived()),
                 [
                     Action::make('start')
                         ->label('Start')
@@ -656,7 +660,8 @@ class EngineeringStagesRelationManager extends RelationManager
                             FileUpload::make('uploads')
                                 ->label('Files')
                                 ->multiple()
-                                ->disk('public')
+                                // Private: opened only through the signed-in route.
+                                ->disk('local')
                                 ->directory('project-documents')
                                 ->acceptedFileTypes(EvidenceUploads::ACCEPTED_TYPES)
                                 ->maxSize(EvidenceUploads::MAX_KILOBYTES)

@@ -120,6 +120,142 @@ final class InvalidProjectTransition extends DomainException
         return new self("{$stage} is already approved or not applicable, so what it asks for can no longer change.");
     }
 
+    public static function alreadyArchived(): self
+    {
+        return new self('This project is already archived.');
+    }
+
+    public static function archiveNeedsClosure(string $stage): self
+    {
+        return new self("Only a closed or cancelled project can be archived. This one is at {$stage}.");
+    }
+
+    /** @param  list<string>  $gaps */
+    public static function archiveIncomplete(array $gaps): self
+    {
+        return new self('The record is not complete: '.implode('; ', $gaps).'. Complete it, or write the exception that allows archiving without it.');
+    }
+
+    public static function projectArchived(): self
+    {
+        return new self('This project is archived, so its record can no longer change. An Administrator can reopen it.');
+    }
+
+    public static function notArchived(): self
+    {
+        return new self('This project is not archived, so there is nothing to reopen.');
+    }
+
+    public static function notAuthorisedToReopen(): self
+    {
+        return new self('You are not authorised to reopen an archived project.');
+    }
+
+    public static function reopenReasonRequired(): self
+    {
+        return new self('Say why the archived record has to be reopened.');
+    }
+
+    public static function notAuthorisedForReport(): self
+    {
+        return new self('Only Donor Care or Operations can mark a report as sent.');
+    }
+
+    public static function reportAlreadySent(string $report): self
+    {
+        return new self("This {$report} has already been sent.");
+    }
+
+    public static function followUpIncomplete(): self
+    {
+        return new self('Say whether the well was found operational.');
+    }
+
+    public static function repairActionRequired(): self
+    {
+        return new self('A well that does not fully work needs the repair action written down.');
+    }
+
+    public static function changeAlreadyDecided(string $change): self
+    {
+        return new self("{$change} has already been decided.");
+    }
+
+    public static function notAuthorisedForChange(string $type): self
+    {
+        return new self("You are not authorised to decide a {$type} change.");
+    }
+
+    public static function correctionIncomplete(): self
+    {
+        return new self('Give the amount to add or take away, and the reason.');
+    }
+
+    public static function correctionBelowZero(): self
+    {
+        return new self('That would take the funds received below zero.');
+    }
+
+    public static function notAuthorisedForFinance(): self
+    {
+        return new self('Only Finance can approve a budget or reconcile a project.');
+    }
+
+    public static function reconciliationNeedsExplanation(): self
+    {
+        return new self('The figures do not balance, or spending is beyond the budget: say why before reconciling.');
+    }
+
+    public static function projectOnHold(string $issues): self
+    {
+        return new self("This project is On Hold until {$issues} ".(str_contains($issues, ',') ? 'are' : 'is').' verified as fixed, or the hold is lifted by exception on the Issues tab.');
+    }
+
+    public static function holdNeedsOwnerAndDate(): self
+    {
+        return new self('A blocker needs an owner and a target resolution date.');
+    }
+
+    public static function issueIncomplete(): self
+    {
+        return new self('Choose a category and a priority, and describe the issue.');
+    }
+
+    public static function issueNotOpen(string $issue): self
+    {
+        return new self("{$issue} is already resolved or closed.");
+    }
+
+    public static function issueNotResolved(string $issue): self
+    {
+        return new self("{$issue} has not been marked resolved, so there is nothing to verify.");
+    }
+
+    public static function issueNotHolding(string $issue): self
+    {
+        return new self("{$issue} is not holding the project.");
+    }
+
+    public static function escalationRecipientInvalid(): self
+    {
+        return new self('Escalate to another member of staff who can act on it.');
+    }
+
+    public static function resolutionRequired(): self
+    {
+        return new self('Say what was done, or what is still wrong.');
+    }
+
+    public static function holdExceptionRequired(): self
+    {
+        return new self('Say why the project may proceed while the issue is still open.');
+    }
+
+    public static function notAuthorisedForIssue(string $issue): self
+    {
+        return new self("You are not authorised to do that on {$issue}.");
+    }
+
     public static function formUnknown(string $code): self
     {
         return new self("There is no field form {$code}.");

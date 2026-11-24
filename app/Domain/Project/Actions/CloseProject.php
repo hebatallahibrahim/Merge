@@ -7,7 +7,9 @@ namespace App\Domain\Project\Actions;
 use App\Domain\Project\Exceptions\InvalidProjectTransition;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\States\Closed;
+use App\Domain\Project\Support\ProjectTimeline;
 use App\Domain\Project\Support\ProjectTransitioner;
+use App\Domain\Report\Actions\ScheduleProjectReports;
 
 /**
  * Closes a delivered project.
@@ -19,7 +21,11 @@ use App\Domain\Project\Support\ProjectTransitioner;
  */
 final readonly class CloseProject
 {
-    public function __construct(private ProjectTransitioner $transitioner) {}
+    public function __construct(
+        private ProjectTransitioner $transitioner,
+        private ScheduleFollowUps $followUps,
+        private ScheduleProjectReports $reports,
+    ) {}
 
     public function handle(Project $project, ?string $note = null): Project
     {
@@ -33,7 +39,10 @@ final readonly class CloseProject
             throw InvalidProjectTransition::outcomesUnrecorded($unrecorded->implode(' and '));
         }
 
-        return $this->transitioner->transition(
+        // Judged against the target as it stands now, before the stage moves.
+        $target = ProjectTimeline::targetDate($project);
+
+        $closed = $this->transitioner->transition(
             project: $project,
             target: Closed::class,
             note: $note,
@@ -43,7 +52,14 @@ final readonly class CloseProject
             sideEffects: fn (Project $project) => $project->forceFill([
                 'closed_at' => now()->toDateString(),
                 'completed_at' => $project->completed_at ?? now()->toDateString(),
+                'closed_on_time' => $target === null ? null : ! today()->isAfter($target),
             ])->save(),
         );
+
+        // The post-handover visits start counting from here.
+        $this->followUps->handle($closed);
+        $this->reports->handle($closed);
+
+        return $closed;
     }
 }

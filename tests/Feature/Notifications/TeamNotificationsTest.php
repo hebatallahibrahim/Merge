@@ -176,6 +176,9 @@ class TeamNotificationsTest extends TestCase
 
     public function test_each_stage_change_reaches_the_crm_once(): void
     {
+        // Phase two: the push is off by default, switched on here to test it.
+        config(['services.virtuous.push_enabled' => true]);
+
         $crm = new FakeVirtuousClient;
         $this->app->instance(VirtuousClient::class, $crm);
         $this->actingAs($this->operations);

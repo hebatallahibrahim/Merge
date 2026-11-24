@@ -9,10 +9,15 @@ use App\Filament\Resources\Projects\Pages\CreateProject;
 use App\Filament\Resources\Projects\Pages\EditProject;
 use App\Filament\Resources\Projects\Pages\ListProjects;
 use App\Filament\Resources\Projects\Pages\ViewProject;
+use App\Filament\Resources\Projects\RelationManagers\ArchiveLogRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\DocumentsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\EngineeringStagesRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\FieldFormsRelationManager;
+use App\Filament\Resources\Projects\RelationManagers\FollowUpsRelationManager;
+use App\Filament\Resources\Projects\RelationManagers\IssuesRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\PaymentsRelationManager;
+use App\Filament\Resources\Projects\RelationManagers\ReportsRelationManager;
+use App\Filament\Resources\Projects\RelationManagers\StageHistoryRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\TechnicalChangesRelationManager;
 use App\Filament\Resources\Projects\Schemas\ProjectForm;
 use App\Filament\Resources\Projects\Tables\ProjectsTable;
@@ -39,7 +44,8 @@ class ProjectResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery();
+        // Work status and targets for every row in the same query (see withWorkFacts).
+        $query = parent::getEloquentQuery()->withWorkFacts()->with('projectOwner');
         $user = auth()->user();
 
         return $user?->isPartner()
@@ -65,6 +71,11 @@ class ProjectResource extends Resource
             DocumentsRelationManager::class,
             TechnicalChangesRelationManager::class,
             PaymentsRelationManager::class,
+            IssuesRelationManager::class,
+            FollowUpsRelationManager::class,
+            ReportsRelationManager::class,
+            StageHistoryRelationManager::class,
+            ArchiveLogRelationManager::class,
         ];
     }
 

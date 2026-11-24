@@ -52,6 +52,64 @@ return [
     ],
 
     /*
+     * Who may reopen an archived project.
+     *
+     * OPEN: the client's workbook asks for "logged authorization" without
+     * naming who gives it. Administrators only, as the narrowest reading,
+     * until the approval matrix is confirmed.
+     */
+    'archive_reopen_roles' => [UserRole::Administrator],
+
+    /*
+     * How many days ahead a stage's target date counts as "due soon" in
+     * the daily alerts. The workbook asks for due-soon alerts without
+     * giving the window; a week until the client says otherwise.
+     */
+    'due_soon_days' => 7,
+
+    /*
+     * How far spending may run beyond the approved budget before Finance
+     * must explain it when reconciling. The workbook asks for "a variance
+     * threshold requiring explanation" without setting it: 10% until the
+     * client does.
+     */
+    'variance_threshold' => 0.10,
+
+    /*
+     * Who decides a change request, by its type. The workbook says
+     * "approver based on policy/threshold" and leaves the policy to
+     * Leadership; until it is set, each type goes to the role that owns
+     * that part of the work. Administrators decide any.
+     */
+    /*
+     * When a closed well's post-handover visits fall due, in months from
+     * its handover. The workbook suggests "3 or 6 months, policy-defined";
+     * 6 and 12 until the client sets the policy.
+     */
+    'follow_up_months' => [6, 12],
+
+    /*
+     * Days after closing by which the final project report and the donor
+     * impact report are due. The workbook asks for due dates without
+     * setting them: provisional until the client does.
+     */
+    'report_due_days' => [
+        'final' => 30,
+        'donor_impact' => 60,
+    ],
+
+    'change_approvers' => [
+        'design' => [UserRole::Engineering],
+        'project_type' => [UserRole::Engineering],
+        'cost' => [UserRole::Finance],
+        'site' => [UserRole::Operations],
+        'scope' => [UserRole::Operations],
+        'schedule' => [UserRole::Operations],
+        'partner' => [UserRole::Operations],
+        'other' => [UserRole::Operations],
+    ],
+
+    /*
      * Where completion media is uploaded, per the partner agreements.
      */
     'media_upload_url' => env('WMS_MEDIA_UPLOAD_URL'),

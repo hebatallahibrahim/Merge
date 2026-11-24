@@ -12,6 +12,7 @@ use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Implementer\Models\ImplementerAgreement;
 use App\Domain\Project\Models\LocationRequest;
 use App\Domain\Project\Models\Project;
+use App\Domain\Project\Models\ProjectIssue;
 use App\Domain\Project\States\Cancelled;
 use App\Domain\Project\States\Closed;
 use App\Domain\Project\States\ImplementerAssigned;
@@ -276,6 +277,56 @@ final readonly class TeamNotifier
         } catch (Throwable $e) {
             report($e);
         }
+    }
+
+    /**
+     * Something on a well is due soon or late (wms:due-alerts). It goes to
+     * whoever owns that thing, or to Operations where nobody does.
+     */
+    public function dueAlert(Project $project, string $title, string $body, ?User $owner, bool $overdue = false): void
+    {
+        $this->send(
+            Notification::make()
+                ->title($title)
+                ->body($body)
+                ->icon($overdue ? 'heroicon-o-exclamation-circle' : 'heroicon-o-clock')
+                ->iconColor($overdue ? 'danger' : 'warning')
+                ->actions([$this->openProject($project)]),
+            $owner !== null
+                ? fn (UserRole $r, User $u): bool => $u->is($owner)
+                : fn (UserRole $r): bool => $r === UserRole::Operations,
+            $this->isTest($project),
+        );
+    }
+
+    /** Someone has been made owner of an issue on a well. */
+    public function issueAssigned(ProjectIssue $issue, User $owner): void
+    {
+        $this->send(
+            Notification::make()
+                ->title("Issue assigned to you: {$issue->reference}")
+                ->body("{$issue->project->project_id}: ".str($issue->description)->limit(120))
+                ->icon('heroicon-o-exclamation-triangle')
+                ->iconColor($issue->blocks_progress ? 'danger' : 'warning')
+                ->actions([$this->openProject($issue->project)]),
+            fn (UserRole $r, User $u): bool => $u->is($owner),
+            $this->isTest($issue->project),
+        );
+    }
+
+    /** An issue has been escalated to someone. */
+    public function issueEscalated(ProjectIssue $issue, User $to): void
+    {
+        $this->send(
+            Notification::make()
+                ->title("Escalated to you: {$issue->reference} (level {$issue->escalation_level})")
+                ->body("{$issue->project->project_id}: ".str($issue->description)->limit(120))
+                ->icon('heroicon-o-arrow-trending-up')
+                ->iconColor('danger')
+                ->actions([$this->openProject($issue->project)]),
+            fn (UserRole $r, User $u): bool => $u->is($to),
+            $this->isTest($issue->project),
+        );
     }
 
     /** @return callable(UserRole, User): bool  The logins of the partner building the well. */

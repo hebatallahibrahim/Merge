@@ -29,6 +29,9 @@ use App\Domain\Project\States\Drilling;
 use App\Domain\Project\States\ImplementerAssigned;
 use App\Domain\Project\States\Inauguration;
 use App\Domain\Project\States\ProjectState;
+use App\Domain\Project\Support\ProjectTimeline;
+use App\Domain\Project\Support\WorkStatus;
+use App\Domain\Report\Support\KpiExport;
 use App\Enums\UserRole;
 use App\Filament\Support\DomainStep;
 use Filament\Actions\Action;
@@ -48,8 +51,10 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
@@ -97,7 +102,25 @@ class ProjectsTable
                     ->label('Stage')
                     ->badge()
                     ->formatStateUsing(fn (?ProjectState $state): string => $state?->label() ?? '—')
-                    ->color(fn (?ProjectState $state): string => $state?->color() ?? 'gray'),
+                    ->color(fn (?ProjectState $state): string => $state?->color() ?? 'gray')
+                    // Archived is kept apart from the stage, so it reads under it.
+                    ->description(fn (?Project $record): ?string => $record?->isArchived() ? 'Archived' : null),
+
+                // Kept apart from the stage, as the client asks.
+                TextColumn::make('work_status')
+                    ->label('Status')
+                    ->badge()
+                    ->state(fn (?Project $record): ?string => $record ? WorkStatus::of($record)->label() : null)
+                    ->color(fn (?Project $record): string => $record ? WorkStatus::of($record)->color() : 'gray')
+                    ->description(fn (?Project $record): ?string => match (true) {
+                        $record === null => null,
+                        ProjectTimeline::isOverdue($record) => 'Overdue since '.ProjectTimeline::targetDate($record)->format('d M Y'),
+                        ProjectTimeline::isDueSoon($record) => 'Due '.ProjectTimeline::targetDate($record)->format('d M Y'),
+                        default => null,
+                    })
+                    ->hidden(self::forPartner(...)),
+
+                TextColumn::make('projectOwner.name')->label('Owner')->placeholder('—')->toggleable()->hidden(self::forPartner(...)),
 
                 TextColumn::make('payment_status')
                     ->label('Funding')
@@ -154,6 +177,23 @@ class ProjectsTable
                         'imported' => 'Imported',
                     ]),
 
+                Filter::make('on_hold')
+                    ->label('On Hold')
+                    ->hidden(self::forPartner(...))
+                    ->query(fn (Builder $q) => $q->whereHas('issues', fn (Builder $i) => $i->holding())),
+
+                SelectFilter::make('project_owner_id')
+                    ->label('Owner')
+                    ->relationship('projectOwner', 'name')
+                    ->hidden(self::forPartner(...)),
+
+                TernaryFilter::make('archived_at')
+                    ->label('Archived')
+                    ->nullable()
+                    ->placeholder('All projects')
+                    ->trueLabel('Archived only')
+                    ->falseLabel('Not archived'),
+
                 Filter::make('awaiting_country')
                     ->label('Awaiting country')
                     ->hidden(self::forPartner(...))
@@ -173,6 +213,14 @@ class ProjectsTable
                 EditAction::make(),
             ])
             ->headerActions([
+                // The list as filtered on screen, with each well's record and money.
+                Action::make('exportExcel')
+                    ->label('Export to Excel')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('gray')
+                    ->hidden(self::forPartner(...))
+                    ->action(fn (HasTable $livewire) => KpiExport::projectsDownload($livewire->getFilteredTableQuery())),
+
                 Action::make('importHistorical')
                     ->label('Import historical projects')
                     ->icon('heroicon-o-arrow-up-tray')
