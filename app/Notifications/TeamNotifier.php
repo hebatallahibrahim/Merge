@@ -279,6 +279,26 @@ final readonly class TeamNotifier
         }
     }
 
+    /**
+     * Something on a well is due soon or late (wms:due-alerts). It goes to
+     * whoever owns that thing, or to Operations where nobody does.
+     */
+    public function dueAlert(Project $project, string $title, string $body, ?User $owner, bool $overdue = false): void
+    {
+        $this->send(
+            Notification::make()
+                ->title($title)
+                ->body($body)
+                ->icon($overdue ? 'heroicon-o-exclamation-circle' : 'heroicon-o-clock')
+                ->iconColor($overdue ? 'danger' : 'warning')
+                ->actions([$this->openProject($project)]),
+            $owner !== null
+                ? fn (UserRole $r, User $u): bool => $u->is($owner)
+                : fn (UserRole $r): bool => $r === UserRole::Operations,
+            $this->isTest($project),
+        );
+    }
+
     /** Someone has been made owner of an issue on a well. */
     public function issueAssigned(ProjectIssue $issue, User $owner): void
     {

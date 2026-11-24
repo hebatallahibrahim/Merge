@@ -9,6 +9,8 @@ use App\Domain\Contract\Actions\UpdateAgreementTerms;
 use App\Domain\Contract\Models\Contract;
 use App\Domain\Project\States\Cancelled;
 use App\Domain\Project\Support\NextStep;
+use App\Domain\Project\Support\ProjectTimeline;
+use App\Domain\Project\Support\WorkStatus;
 use App\Filament\Resources\Projects\ProjectResource;
 use App\Filament\Resources\Projects\Tables\ProjectsTable;
 use App\Filament\Support\ArchiveActions;
@@ -84,7 +86,19 @@ class ViewProject extends ViewRecord
         $project = $this->getRecord();
 
         if (! $project->isArchived()) {
-            return null;
+            // Owners and next actions are the charity's own business.
+            if (auth()->user()?->isPartner()) {
+                return null;
+            }
+
+            $status = WorkStatus::of($project);
+            $target = ProjectTimeline::targetDate($project);
+
+            return collect([
+                $status->label(),
+                $target ? (ProjectTimeline::isOverdue($project) ? 'stage overdue since ' : 'stage due ').$target->format('d M Y') : null,
+                $project->next_action ? "next: {$project->next_action}".($project->nextActionOwner ? " ({$project->nextActionOwner->name}".($project->next_action_due ? ", by {$project->next_action_due->format('d M Y')}" : '').')' : '') : null,
+            ])->filter()->implode(' · ');
         }
 
         return 'Archived on '.$project->archived_at->format('d M Y')

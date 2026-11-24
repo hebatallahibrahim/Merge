@@ -8,6 +8,7 @@ use App\Domain\Implementer\Models\Implementer;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Region;
 use App\Domain\Project\Models\WellType;
+use App\Models\User;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -33,6 +34,15 @@ class ProjectForm
     private static function forPartner(): bool
     {
         return auth()->user()?->isPartner() ?? false;
+    }
+
+    /** @return array<int, string> the charity's working staff */
+    private static function staff(): array
+    {
+        return User::query()->orderBy('name')->get()
+            ->filter(fn (User $u): bool => $u->role !== null && ! $u->role->isReadOnly())
+            ->mapWithKeys(fn (User $u): array => [$u->getKey() => $u->name])
+            ->all();
     }
 
     public static function configure(Schema $schema): Schema
@@ -109,6 +119,7 @@ class ProjectForm
                             : [])
                         ->placeholder('Whole country'),
 
+                    TextInput::make('district')->label('District')->maxLength(255),
                     TextInput::make('village')->label('Village / site')->maxLength(255),
 
                     Select::make('implementer_id')
@@ -140,6 +151,27 @@ class ProjectForm
                     TextInput::make('actual_depth')->label('Actual depth (m)')->numeric(),
                     DatePicker::make('completed_at')->label('Completion date'),
                     DatePicker::make('closed_at')->label('Closed on'),
+                ]),
+
+            // The workbook's named Project Owner and next action owner, and its
+            // master-record people fields. Internal to the charity.
+            Section::make('Ownership and next action')
+                ->columnSpanFull()
+                ->hidden(self::forPartner(...))
+                ->columns(3)
+                ->schema([
+                    Select::make('project_owner_id')->label('Project owner')->options(fn (): array => self::staff())->searchable(),
+                    Select::make('engineer_id')->label('Engineer')->options(fn (): array => self::staff())->searchable(),
+                    TextInput::make('contractor_name')->label('Contractor')->maxLength(255),
+
+                    TextInput::make('next_action')->label('Next action')->maxLength(255)->columnSpan(1),
+                    Select::make('next_action_owner_id')->label('Next action owner')->options(fn (): array => self::staff())->searchable()
+                        ->requiredWith('next_action'),
+                    DatePicker::make('next_action_due')->label('Next action due'),
+
+                    DatePicker::make('stage_target_date')
+                        ->label('Target date for the current stage')
+                        ->helperText('Leave empty to use the stage durations.'),
                 ]),
 
             Section::make('Donor')

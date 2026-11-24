@@ -29,6 +29,8 @@ use App\Domain\Project\States\Drilling;
 use App\Domain\Project\States\ImplementerAssigned;
 use App\Domain\Project\States\Inauguration;
 use App\Domain\Project\States\ProjectState;
+use App\Domain\Project\Support\ProjectTimeline;
+use App\Domain\Project\Support\WorkStatus;
 use App\Enums\UserRole;
 use App\Filament\Support\DomainStep;
 use Filament\Actions\Action;
@@ -102,6 +104,22 @@ class ProjectsTable
                     // Archived is kept apart from the stage, so it reads under it.
                     ->description(fn (?Project $record): ?string => $record?->isArchived() ? 'Archived' : null),
 
+                // Kept apart from the stage, as the client asks.
+                TextColumn::make('work_status')
+                    ->label('Status')
+                    ->badge()
+                    ->state(fn (?Project $record): ?string => $record ? WorkStatus::of($record)->label() : null)
+                    ->color(fn (?Project $record): string => $record ? WorkStatus::of($record)->color() : 'gray')
+                    ->description(fn (?Project $record): ?string => match (true) {
+                        $record === null => null,
+                        ProjectTimeline::isOverdue($record) => 'Overdue since '.ProjectTimeline::targetDate($record)->format('d M Y'),
+                        ProjectTimeline::isDueSoon($record) => 'Due '.ProjectTimeline::targetDate($record)->format('d M Y'),
+                        default => null,
+                    })
+                    ->hidden(self::forPartner(...)),
+
+                TextColumn::make('projectOwner.name')->label('Owner')->placeholder('—')->toggleable()->hidden(self::forPartner(...)),
+
                 TextColumn::make('payment_status')
                     ->label('Funding')
                     ->hidden(self::forPartner(...))
@@ -156,6 +174,16 @@ class ProjectsTable
                         'manual' => 'Entered manually',
                         'imported' => 'Imported',
                     ]),
+
+                Filter::make('on_hold')
+                    ->label('On Hold')
+                    ->hidden(self::forPartner(...))
+                    ->query(fn (Builder $q) => $q->whereHas('issues', fn (Builder $i) => $i->holding())),
+
+                SelectFilter::make('project_owner_id')
+                    ->label('Owner')
+                    ->relationship('projectOwner', 'name')
+                    ->hidden(self::forPartner(...)),
 
                 TernaryFilter::make('archived_at')
                     ->label('Archived')

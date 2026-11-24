@@ -52,6 +52,8 @@ class Project extends Model
             'completed_at' => 'date',
             'closed_at' => 'date',
             'archived_at' => 'datetime',
+            'next_action_due' => 'date',
+            'stage_target_date' => 'date',
             'country_assigned_at' => 'datetime',
             'implementer_assigned_at' => 'datetime',
         ];
@@ -140,6 +142,22 @@ class Project extends Model
     public function archiveEvents(): HasMany
     {
         return $this->hasMany(ProjectArchiveEvent::class)->latest('id');
+    }
+
+    /** The named Project Owner the client's workbook asks for on every active well. */
+    public function projectOwner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'project_owner_id');
+    }
+
+    public function engineer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'engineer_id');
+    }
+
+    public function nextActionOwner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'next_action_owner_id');
     }
 
     public function archivedBy(): BelongsTo

@@ -61,6 +61,13 @@ return [
     'archive_reopen_roles' => [UserRole::Administrator],
 
     /*
+     * How many days ahead a stage's target date counts as "due soon" in
+     * the daily alerts. The workbook asks for due-soon alerts without
+     * giving the window; a week until the client says otherwise.
+     */
+    'due_soon_days' => 7,
+
+    /*
      * Where completion media is uploaded, per the partner agreements.
      */
     'media_upload_url' => env('WMS_MEDIA_UPLOAD_URL'),
