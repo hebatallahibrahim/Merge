@@ -55,6 +55,7 @@ class Project extends Model
             'archived_at' => 'datetime',
             'next_action_due' => 'date',
             'approved_budget' => 'decimal:2',
+            'closed_on_time' => 'boolean',
             'admin_fee' => 'decimal:2',
             'budget_approved_at' => 'datetime',
             'stage_target_date' => 'date',

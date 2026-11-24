@@ -269,6 +269,12 @@ class FieldFormsRelationManager extends RelationManager
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Close'),
 
+                Action::make('print')
+                    ->label('Print')
+                    ->icon('heroicon-o-printer')
+                    ->url(fn (FieldFormRecord $record): string => route('field-forms.print', $record))
+                    ->openUrlInNewTab(),
+
                 $this->formWindow(
                     Action::make('edit')->label('Edit')->icon('heroicon-o-pencil-square'),
                     'Edit record',

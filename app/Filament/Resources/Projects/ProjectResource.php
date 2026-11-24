@@ -16,6 +16,8 @@ use App\Filament\Resources\Projects\RelationManagers\FieldFormsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\FollowUpsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\IssuesRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\PaymentsRelationManager;
+use App\Filament\Resources\Projects\RelationManagers\ReportsRelationManager;
+use App\Filament\Resources\Projects\RelationManagers\StageHistoryRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\TechnicalChangesRelationManager;
 use App\Filament\Resources\Projects\Schemas\ProjectForm;
 use App\Filament\Resources\Projects\Tables\ProjectsTable;
@@ -70,6 +72,8 @@ class ProjectResource extends Resource
             PaymentsRelationManager::class,
             IssuesRelationManager::class,
             FollowUpsRelationManager::class,
+            ReportsRelationManager::class,
+            StageHistoryRelationManager::class,
             ArchiveLogRelationManager::class,
         ];
     }

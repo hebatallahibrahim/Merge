@@ -31,6 +31,7 @@ use App\Domain\Project\States\Inauguration;
 use App\Domain\Project\States\ProjectState;
 use App\Domain\Project\Support\ProjectTimeline;
 use App\Domain\Project\Support\WorkStatus;
+use App\Domain\Report\Support\KpiExport;
 use App\Enums\UserRole;
 use App\Filament\Support\DomainStep;
 use Filament\Actions\Action;
@@ -50,6 +51,7 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
@@ -211,6 +213,14 @@ class ProjectsTable
                 EditAction::make(),
             ])
             ->headerActions([
+                // The list as filtered on screen, with each well's record and money.
+                Action::make('exportExcel')
+                    ->label('Export to Excel')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('gray')
+                    ->hidden(self::forPartner(...))
+                    ->action(fn (HasTable $livewire) => KpiExport::projectsDownload($livewire->getFilteredTableQuery())),
+
                 Action::make('importHistorical')
                     ->label('Import historical projects')
                     ->icon('heroicon-o-arrow-up-tray')

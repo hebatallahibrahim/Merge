@@ -156,6 +156,16 @@ final class InvalidProjectTransition extends DomainException
         return new self('Say why the archived record has to be reopened.');
     }
 
+    public static function notAuthorisedForReport(): self
+    {
+        return new self('Only Donor Care or Operations can mark a report as sent.');
+    }
+
+    public static function reportAlreadySent(string $report): self
+    {
+        return new self("This {$report} has already been sent.");
+    }
+
     public static function followUpIncomplete(): self
     {
         return new self('Say whether the well was found operational.');

@@ -88,6 +88,16 @@ return [
      */
     'follow_up_months' => [6, 12],
 
+    /*
+     * Days after closing by which the final project report and the donor
+     * impact report are due. The workbook asks for due dates without
+     * setting them: provisional until the client does.
+     */
+    'report_due_days' => [
+        'final' => 30,
+        'donor_impact' => 60,
+    ],
+
     'change_approvers' => [
         'design' => [UserRole::Engineering],
         'project_type' => [UserRole::Engineering],
