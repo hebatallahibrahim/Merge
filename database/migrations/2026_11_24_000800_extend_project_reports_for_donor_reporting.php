@@ -20,6 +20,15 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // On MySQL the unique index also serves the foreign key on
+        // project_id, so the key needs an index of its own before the
+        // unique one can go (it failed on the live database, 24 November
+        // 2026; SQLite never asked). Corrected in place, since this
+        // migration had not completed on any MySQL database.
+        Schema::table('project_reports', function (Blueprint $table) {
+            $table->index('project_id', 'project_reports_project_id_index');
+        });
+
         Schema::table('project_reports', function (Blueprint $table) {
             $table->dropUnique(['project_id', 'type']);
         });

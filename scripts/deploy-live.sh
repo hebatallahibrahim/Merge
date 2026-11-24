@@ -20,7 +20,10 @@
 # phase two; a worker would send the updates waiting in the queue.
 
 set -euo pipefail
-umask 077
+# Not umask 077 for the whole run: files the merge and the asset unpack
+# create must stay readable by the web server (the first deploy with this
+# script served 404s for the stylesheet). Only the backup is kept private.
+umask 022
 
 APP="${WMS_APP_DIR:-$HOME/domains/touristella.com/waterwells-app}"
 BACKUPS="${WMS_BACKUP_DIR:-$HOME/backups/wms}"
@@ -75,6 +78,8 @@ STEP="unpack assets"
 rm -rf public/build-new "$INCOMING/unpacked"
 mkdir "$INCOMING/unpacked"
 tar -C "$INCOMING/unpacked" -xzf "$INCOMING/build.tar.gz"
+# Readable by the web server, whatever the archive or umask carried.
+chmod -R u=rwX,go=rX "$INCOMING/unpacked/build"
 test -f "$INCOMING/unpacked/build/manifest.json"
 mv "$INCOMING/unpacked/build" public/build-new
 
@@ -101,7 +106,7 @@ PHP
 
 DB=$(php "$PHPF" "$CNF")
 DUMP="$BACKUPS/db-before-update-$STAMP.sql.gz"
-mysqldump --defaults-extra-file="$CNF" --single-transaction --no-tablespaces --routines "$DB" | gzip > "$DUMP"
+( umask 077; mysqldump --defaults-extra-file="$CNF" --single-transaction --no-tablespaces --routines "$DB" | gzip > "$DUMP" )
 
 # A dump cut short still makes a file; only a complete one ends this way.
 zcat "$DUMP" | tail -1 | grep -q "Dump completed"
