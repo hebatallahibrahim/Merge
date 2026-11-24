@@ -68,6 +68,14 @@ return [
     'due_soon_days' => 7,
 
     /*
+     * How far spending may run beyond the approved budget before Finance
+     * must explain it when reconciling. The workbook asks for "a variance
+     * threshold requiring explanation" without setting it: 10% until the
+     * client does.
+     */
+    'variance_threshold' => 0.10,
+
+    /*
      * Where completion media is uploaded, per the partner agreements.
      */
     'media_upload_url' => env('WMS_MEDIA_UPLOAD_URL'),

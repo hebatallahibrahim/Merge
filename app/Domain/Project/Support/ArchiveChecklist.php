@@ -17,9 +17,10 @@ use Illuminate\Support\Collection;
  *
  * The client's list: the survey, the drilling and testing records,
  * technical acceptance, handover evidence, the final project report, the
- * financial reconciliation and the donor impact report. The first four
- * the system can see for itself. The last three are not produced here
- * yet, so whoever archives confirms them by hand.
+ * financial reconciliation and the donor impact report. The system sees
+ * the first four and the reconciliation for itself. The final report and
+ * the donor report are not produced here yet, so whoever archives
+ * confirms them by hand.
  *
  * A cancelled well never reached most of this, so it is asked only for
  * what still applies to it.
@@ -29,7 +30,6 @@ final class ArchiveChecklist
     /** Confirmed by hand: the system has no way to check them. */
     private const CONFIRMATIONS = [
         'final_report' => 'The final project report is filed',
-        'financial_reconciliation' => 'The financial reconciliation is done',
         'donor_report' => 'The donor impact report has been sent',
     ];
 
@@ -61,6 +61,16 @@ final class ArchiveChecklist
             ]);
         }
 
+        // Finance's final reconciliation, on every well, cancelled or not:
+        // money given for a well has to be accounted for either way.
+        $reconciled = $project->reconciliations()->exists();
+        $checks[] = [
+            'key' => 'financial_reconciliation',
+            'label' => 'Financial reconciliation',
+            'ok' => $reconciled,
+            'detail' => $reconciled ? null : 'Finance has not reconciled this well.',
+        ];
+
         // A form left half-way would be locked half-way.
         $unsigned = $project->fieldFormRecords()
             ->where('status', '!=', FieldFormRecord::CHECKED)
@@ -80,10 +90,8 @@ final class ArchiveChecklist
     /** @return array<string, string> what the archiver confirms by hand, for this well */
     public static function confirmations(Project $project): array
     {
-        // Nothing was delivered on a cancelled well; only the money is left to settle.
-        return $project->status instanceof Cancelled
-            ? ['financial_reconciliation' => self::CONFIRMATIONS['financial_reconciliation']]
-            : self::CONFIRMATIONS;
+        // Nothing was delivered on a cancelled well, so there is nothing to report on.
+        return $project->status instanceof Cancelled ? [] : self::CONFIRMATIONS;
     }
 
     /**

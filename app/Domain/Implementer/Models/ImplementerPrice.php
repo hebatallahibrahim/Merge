@@ -9,6 +9,9 @@ use App\Domain\Project\Models\Region;
 use App\Domain\Project\Models\WellType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 class ImplementerPrice extends Model
@@ -34,6 +37,8 @@ class ImplementerPrice extends Model
      */
     protected static function booted(): void
     {
+        self::bootRateHistory();
+
         static::saving(function (self $price) {
             if ($price->agreement_id === null) {
                 if ($price->valid_from === null || $price->valid_to === null) {
@@ -74,6 +79,38 @@ class ImplementerPrice extends Model
             $price->valid_to = $agreement->valid_to;
             $price->agreement_reference = $agreement->title;
         });
+    }
+
+    /**
+     * A changed rate keeps its old value on record (price_change_log), so
+     * an edit no longer wipes out what the partner was paid before. The
+     * table was there from the start; nothing wrote to it.
+     */
+    private static function bootRateHistory(): void
+    {
+        static::updated(function (self $price) {
+            if (! $price->wasChanged('price')) {
+                return;
+            }
+
+            DB::table('price_change_log')->insert([
+                'implementer_price_id' => $price->getKey(),
+                'previous_price' => $price->getOriginal('price'),
+                'new_price' => $price->price,
+                'currency' => $price->currency ?? 'USD',
+                'effective_from' => today()->toDateString(),
+                'reason' => 'Changed on the partner\'s Rates tab.',
+                'changed_by' => Auth::id(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+    }
+
+    /** @return Collection<int, object> the rate's earlier values, newest first */
+    public function history()
+    {
+        return DB::table('price_change_log')->where('implementer_price_id', $this->getKey())->orderByDesc('id')->get();
     }
 
     public function implementer(): BelongsTo

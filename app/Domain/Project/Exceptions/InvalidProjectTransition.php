@@ -156,6 +156,16 @@ final class InvalidProjectTransition extends DomainException
         return new self('Say why the archived record has to be reopened.');
     }
 
+    public static function notAuthorisedForFinance(): self
+    {
+        return new self('Only Finance can approve a budget or reconcile a project.');
+    }
+
+    public static function reconciliationNeedsExplanation(): self
+    {
+        return new self('The figures do not balance, or spending is beyond the budget: say why before reconciling.');
+    }
+
     public static function projectOnHold(string $issues): self
     {
         return new self("This project is On Hold until {$issues} ".(str_contains($issues, ',') ? 'are' : 'is').' verified as fixed, or the hold is lifted by exception on the Issues tab.');

@@ -71,8 +71,14 @@ class ProjectArchiveTest extends TestCase
     {
         $project = $this->project();
         $project->engineeringStages()->update(['status' => ProjectEngineeringStage::APPROVED]);
+        $this->reconcile($project);
 
         return $project->refresh();
+    }
+
+    private function reconcile(Project $project): void
+    {
+        $project->reconciliations()->create(['figures' => [], 'reconciled_at' => now()]);
     }
 
     private function allConfirmed(Project $project): array
@@ -116,6 +122,7 @@ class ProjectArchiveTest extends TestCase
         $this->assertNotEmpty($gaps);
         $this->assertTrue(collect($gaps)->contains(fn (string $g): bool => str_contains($g, 'Technical acceptance')));
         $this->assertTrue(collect($gaps)->contains(fn (string $g): bool => str_contains($g, 'final project report')));
+        $this->assertTrue(collect($gaps)->contains(fn (string $g): bool => str_contains($g, 'Financial reconciliation')));
 
         try {
             app(ArchiveProject::class)->handle($project, [], '   ');
@@ -137,10 +144,14 @@ class ProjectArchiveTest extends TestCase
     {
         $project = $this->project('cancelled');
 
-        $this->assertSame(['financial_reconciliation'], array_keys(ArchiveChecklist::confirmations($project)));
-        $this->assertSame([], ArchiveChecklist::gaps($project, ['financial_reconciliation']));
+        // Nothing to confirm by hand, but the money still has to be reconciled.
+        $this->assertSame([], ArchiveChecklist::confirmations($project));
+        $this->assertSame(['Financial reconciliation (Finance has not reconciled this well.)'], ArchiveChecklist::gaps($project, []));
 
-        app(ArchiveProject::class)->handle($project, ['financial_reconciliation']);
+        $this->reconcile($project);
+        $this->assertSame([], ArchiveChecklist::gaps($project, []));
+
+        app(ArchiveProject::class)->handle($project, []);
         $this->assertTrue($project->refresh()->isArchived());
     }
 

@@ -928,7 +928,7 @@ class CoreFlowsTest extends TestCase
         $project = $this->readyToDrill();
 
         $tab = Livewire::test(PaymentsRelationManager::class, ['ownerRecord' => $project, 'pageClass' => EditProject::class])
-            ->callAction(TestAction::make('create')->table(), data: [
+            ->callAction(TestAction::make('record')->table(), data: [
                 'direction' => ProjectPayment::DIRECTION_IN, 'amount' => -500, 'occurred_at' => '2026-10-01',
             ]);
 
@@ -1300,13 +1300,13 @@ class CoreFlowsTest extends TestCase
         $tab = fn () => Livewire::test(PaymentsRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class]);
 
         $this->signInAs(UserRole::Finance);
-        $tab()->callAction(TestAction::make('create')->table(), data: [
+        $tab()->callAction(TestAction::make('record')->table(), data: [
             'direction' => ProjectPayment::DIRECTION_IN, 'amount' => 250, 'occurred_at' => '2026-10-01',
         ])->assertHasNoActionErrors();
         $this->assertSame(1, ProjectPayment::count(), 'Finance could not add a payment from the project page.');
 
         $this->signInAs(UserRole::Viewer);
-        $tab()->assertActionHidden(TestAction::make('create')->table());
+        $tab()->assertActionHidden(TestAction::make('record')->table());
     }
 
     public function test_the_other_tabs_take_new_rows_on_the_project_page_but_not_from_a_viewer(): void
