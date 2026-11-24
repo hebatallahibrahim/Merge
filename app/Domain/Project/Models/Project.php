@@ -18,10 +18,13 @@ use App\Domain\Payment\Models\ProjectPayment;
 use App\Domain\Project\States\ProjectState;
 use App\Domain\Report\Models\ProjectReport;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Spatie\ModelStates\HasStates;
 
 /**
@@ -39,6 +42,41 @@ class Project extends Model
     use HasStates;
 
     protected $guarded = [];
+
+    /**
+     * Fields whose every change is written to project_field_changes: the
+     * well's identity, place, partner and money. Its stage has its own
+     * history (ProjectTransitioner).
+     */
+    public const AUDITED_FIELDS = [
+        'project_id', 'well_type_id', 'country_id', 'region_id', 'district', 'village',
+        'latitude', 'longitude', 'implementer_id', 'contracted_amount', 'approved_budget',
+    ];
+
+    protected static function booted(): void
+    {
+        static::updated(function (self $project) {
+            foreach (self::AUDITED_FIELDS as $field) {
+                if (! $project->wasChanged($field)) {
+                    continue;
+                }
+
+                DB::table('project_field_changes')->insert([
+                    'project_id' => $project->getKey(),
+                    'field' => $field,
+                    'old_value' => self::scalar($project->getRawOriginal($field)),
+                    'new_value' => self::scalar($project->getAttributes()[$field] ?? null),
+                    'changed_by' => Auth::id(),
+                    'changed_at' => now(),
+                ]);
+            }
+        });
+    }
+
+    private static function scalar(mixed $value): ?string
+    {
+        return $value === null ? null : (string) $value;
+    }
 
     protected function casts(): array
     {
@@ -207,6 +245,40 @@ class Project extends Model
     }
 
     /** Predates the system: entered by hand, with no gift behind it. */
+    /**
+     * Loads in the same query what WorkStatus and ProjectTimeline would
+     * otherwise ask for one well at a time: whether a blocker holds it,
+     * whether a stage or a field form waits for a check, and when it
+     * entered its current stage. Used by the lists, the KPIs and the
+     * alerts, which deal with hundreds of wells at once.
+     */
+    public function scopeWithWorkFacts(Builder $query): Builder
+    {
+        if ($query->getQuery()->columns === null) {
+            $query->select($query->getModel()->getTable().'.*');
+        }
+
+        return $query
+            ->withExists(['issues as facts_on_hold' => fn ($q) => $q->holding()])
+            ->withExists(['engineeringStages as facts_stage_submitted' => fn ($q) => $q->where('status', ProjectEngineeringStage::SUBMITTED)])
+            ->withExists(['fieldFormRecords as facts_form_submitted' => fn ($q) => $q->where('status', FieldFormRecord::SUBMITTED)])
+            ->addSelect(['facts_stage_entered_at' => ProjectStatusHistory::query()
+                ->selectRaw('max(changed_at)')
+                ->whereColumn('project_status_histories.project_id', 'projects.id')
+                ->whereColumn('project_status_histories.to_status', 'projects.status')]);
+    }
+
+    /** A fact loaded by withWorkFacts(), or null when it was not loaded. */
+    public function workFact(string $name): mixed
+    {
+        return array_key_exists($name, $this->attributes) ? $this->attributes[$name] : null;
+    }
+
+    public function hasWorkFacts(): bool
+    {
+        return array_key_exists('facts_on_hold', $this->attributes);
+    }
+
     public function isHistorical(): bool
     {
         return in_array($this->entry_source, ['manual', 'imported'], true);

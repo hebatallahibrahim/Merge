@@ -78,6 +78,9 @@ class ProjectIssuesTest extends TestCase
             'priority' => 'high',
             'description' => 'Water-rights permit not yet issued by the district office.',
             'blocks_progress' => $blocks,
+            // A blocker needs an owner and a target date.
+            'owner_id' => $this->operations->id,
+            'target_date' => today()->addWeek()->toDateString(),
             ...$extra,
         ]);
     }
@@ -249,6 +252,8 @@ class ProjectIssuesTest extends TestCase
                 'priority' => 'critical',
                 'description' => 'Landowner has closed the access road.',
                 'blocks_progress' => true,
+                'owner_id' => $this->operations->id,
+                'target_date' => today()->addWeek()->toDateString(),
             ])
             ->assertHasNoActionErrors();
 

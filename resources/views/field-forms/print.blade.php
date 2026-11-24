@@ -106,9 +106,14 @@
 
         <h2>{{ chr(ord('B') + count($form['sections'])) }}. Signatures</h2>
         <div class="signatures">
-            <div class="sign"><strong>Recorded by</strong>{{ $record->recorded_by_name ?: $record->recordedBy?->name }}<br>{{ $record->submitted_at?->format('d M Y') }}</div>
-            <div class="sign"><strong>{{ $form['signer'] === \App\Domain\Engineering\Support\FieldFormCatalogue::SIGNER_ENGINEER ? 'Approving engineer' : 'Checked by' }}</strong>{{ $record->checkedBy?->name }}</div>
-            <div class="sign"><strong>Verified date</strong>{{ $record->checked_at?->format('d M Y') }}</div>
+            <div class="sign"><strong>Recorded by</strong>{{ $record->recorded_by_name ?: $record->recordedBy?->name }}<br>{{ $record->submitted_at?->format('Y-m-d') }}</div>
+            @if ($record->status === \App\Domain\Engineering\Models\FieldFormRecord::RETURNED)
+                <div class="sign"><strong>Returned by</strong>{{ $record->checkedBy?->name }}<br>{{ $record->check_note }}</div>
+                <div class="sign"><strong>Returned on</strong>{{ $record->checked_at?->format('Y-m-d') }}</div>
+            @else
+                <div class="sign"><strong>{{ $form['signer'] === \App\Domain\Engineering\Support\FieldFormCatalogue::SIGNER_ENGINEER ? 'Approving engineer' : 'Checked by' }}</strong>{{ $record->checkedBy?->name }}</div>
+                <div class="sign"><strong>Verified date</strong>{{ $record->checked_at?->format('Y-m-d') }}</div>
+            @endif
         </div>
     </main>
 </body>

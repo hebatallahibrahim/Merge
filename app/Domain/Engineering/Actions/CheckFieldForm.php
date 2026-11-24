@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\DB;
  *
  * The sheets name two kinds of signer. "Checked by" is anyone who works
  * the engineering checklist; "Approving engineer" (E04, E09, E15, E17) is
- * Engineering alone. A partner records, and never signs its own work off.
+ * Engineering alone. Either way it is someone other than whoever recorded
+ * the form. A partner records, and never signs its own work off.
  */
 final readonly class CheckFieldForm
 {
@@ -58,7 +59,9 @@ final readonly class CheckFieldForm
     {
         $role = $user?->role;
 
-        if ($role === null) {
+        // The second signature is a second person: never the one who
+        // recorded the form.
+        if ($role === null || (int) $record->recorded_by === (int) $user->getKey()) {
             return false;
         }
 

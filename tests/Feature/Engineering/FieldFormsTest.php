@@ -43,6 +43,9 @@ class FieldFormsTest extends TestCase
 
     private User $engineer;
 
+    /** A second engineer: a form is never signed by whoever recorded it. */
+    private User $checker;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -51,6 +54,7 @@ class FieldFormsTest extends TestCase
         $this->seed([ReferenceDataSeeder::class, WellTypeStageSeeder::class, StageDeliverableSeeder::class]);
 
         $this->engineer = User::factory()->create(['role' => UserRole::Engineering]);
+        $this->checker = User::factory()->create(['role' => UserRole::Engineering]);
         $this->actingAs($this->engineer);
     }
 
@@ -249,7 +253,9 @@ class FieldFormsTest extends TestCase
         $sample = $this->save($project, 'E08', ['sample_id' => 'S1'], submit: true);
 
         $this->assertFalse(CheckFieldForm::maySign($design, $operations));
-        $this->assertTrue(CheckFieldForm::maySign($design, $this->engineer));
+        $this->assertTrue(CheckFieldForm::maySign($design, $this->checker));
+        // Never the person who recorded it.
+        $this->assertFalse(CheckFieldForm::maySign($design, $this->engineer));
         $this->assertTrue(CheckFieldForm::maySign($sample, $operations));
         // A partner records; it never signs.
         $this->assertFalse(CheckFieldForm::maySign($sample, $partner));
@@ -262,7 +268,7 @@ class FieldFormsTest extends TestCase
     {
         $project = $this->project();
         $record = $this->save($project, 'E08', ['sample_id' => 'S1'], submit: true);
-        app(CheckFieldForm::class)->handle($record, $this->engineer, true);
+        app(CheckFieldForm::class)->handle($record, $this->checker, true);
 
         app(ReviseFieldForm::class)->handle($record->refresh());
 
@@ -303,7 +309,7 @@ class FieldFormsTest extends TestCase
         $this->assertSame('E02-001', $stage->submissions()->first()->metadata['location']);
 
         // Sent back: the evidence no longer counts.
-        app(CheckFieldForm::class)->handle($record->refresh(), $this->engineer, false, 'Coordinates are swapped.');
+        app(CheckFieldForm::class)->handle($record->refresh(), $this->checker, false, 'Coordinates are swapped.');
         $this->assertContains("{$item} (0 of 1)", $stage->refresh()->missingDeliverables());
 
         // Corrected and handed in again: it counts once more, as one item.
@@ -355,12 +361,17 @@ class FieldFormsTest extends TestCase
 
         $this->assertSame(FieldFormRecord::SUBMITTED, $record->refresh()->status);
 
+        // Whoever recorded it is not offered the second signature.
         $this->tab($project)
             ->assertTableActionHidden('edit', $record)
+            ->assertTableActionHidden('check', $record);
+
+        $this->actingAs($this->checker);
+        $this->tab($project)
             ->callTableAction('check', $record, data: ['note' => 'Agrees with the report.']);
 
         $this->assertSame(FieldFormRecord::CHECKED, $record->refresh()->status);
-        $this->assertSame($this->engineer->id, $record->checked_by);
+        $this->assertSame($this->checker->id, $record->checked_by);
     }
 
     public function test_save_and_hand_in_does_both_from_the_form_window(): void
@@ -420,5 +431,46 @@ class FieldFormsTest extends TestCase
         $this->tab($project)
             ->assertTableActionHidden('check', $record)
             ->assertTableActionHidden('return', $record);
+    }
+
+    public function test_nobody_signs_a_form_they_recorded(): void
+    {
+        $record = $this->save($this->project(), 'E08', ['sample_id' => 'S1'], submit: true);
+
+        $this->assertFalse(CheckFieldForm::maySign($record, $this->engineer));
+
+        $this->expectException(InvalidProjectTransition::class);
+        app(CheckFieldForm::class)->handle($record, $this->engineer, true);
+    }
+
+    public function test_reopening_keeps_the_signed_version(): void
+    {
+        $record = $this->save($this->project(), 'E08', ['sample_id' => 'S1'], submit: true);
+        app(CheckFieldForm::class)->handle($record, $this->checker, true, 'Matches the lab.');
+
+        app(ReviseFieldForm::class)->handle($record->refresh());
+        $this->save($record->project, 'E08', ['sample_id' => 'S1-corrected'], record: $record->refresh());
+
+        $record->refresh();
+        $this->assertSame('S1-corrected', $record->data['sample_id']);
+        $this->assertCount(1, $record->versions);
+        $this->assertSame(1, $record->versions[0]['revision']);
+        $this->assertSame('S1', $record->versions[0]['data']['sample_id']);
+        $this->assertSame($this->checker->id, $record->versions[0]['checked_by']);
+    }
+
+    public function test_a_partner_cannot_reopen_a_form_the_charity_recorded(): void
+    {
+        $partnerOrg = Implementer::where('name', 'Help In Need')->firstOrFail();
+        $project = $this->project(['implementer_id' => $partnerOrg->id, 'status' => 'contracted']);
+        $record = $this->save($project, 'E08', ['sample_id' => 'S1'], submit: true);
+
+        $this->actingAs(User::factory()->create([
+            'role' => UserRole::Partner,
+            'implementer_id' => $partnerOrg->id,
+            'partner_permissions' => [PartnerPermission::HandInEvidence->value],
+        ]));
+
+        $this->tab($project)->assertTableActionHidden('revise', $record);
     }
 }

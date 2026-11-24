@@ -186,6 +186,16 @@ final class InvalidProjectTransition extends DomainException
         return new self("You are not authorised to decide a {$type} change.");
     }
 
+    public static function correctionIncomplete(): self
+    {
+        return new self('Give the amount to add or take away, and the reason.');
+    }
+
+    public static function correctionBelowZero(): self
+    {
+        return new self('That would take the funds received below zero.');
+    }
+
     public static function notAuthorisedForFinance(): self
     {
         return new self('Only Finance can approve a budget or reconcile a project.');
@@ -199,6 +209,11 @@ final class InvalidProjectTransition extends DomainException
     public static function projectOnHold(string $issues): self
     {
         return new self("This project is On Hold until {$issues} ".(str_contains($issues, ',') ? 'are' : 'is').' verified as fixed, or the hold is lifted by exception on the Issues tab.');
+    }
+
+    public static function holdNeedsOwnerAndDate(): self
+    {
+        return new self('A blocker needs an owner and a target resolution date.');
     }
 
     public static function issueIncomplete(): self

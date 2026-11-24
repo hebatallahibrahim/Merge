@@ -106,7 +106,7 @@
             <div class="photos">
                 @foreach ($photos as $photo)
                     @if ($photo->file_path)
-                        <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($photo->file_path) }}" alt="">
+                        <img src="{{ $photo->openUrl() }}" alt="">
                     @elseif ($photo->url)
                         <a href="{{ $photo->url }}">{{ $photo->title }}</a>
                     @endif

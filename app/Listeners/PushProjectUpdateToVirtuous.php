@@ -30,6 +30,16 @@ class PushProjectUpdateToVirtuous implements ShouldQueue
 
     public function __construct(private readonly VirtuousClient $client) {}
 
+    /**
+     * Sending to Virtuous is phase two (client decision, 23 November 2026):
+     * nothing is queued unless config services.virtuous.push_enabled is on,
+     * so a queue worker started on live has nothing held to send.
+     */
+    public function shouldQueue(ProjectStageAdvanced $event): bool
+    {
+        return (bool) config('services.virtuous.push_enabled');
+    }
+
     public function handle(ProjectStageAdvanced $event): void
     {
         $project = $event->project;

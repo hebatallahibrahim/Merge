@@ -175,8 +175,10 @@ class IssuesRelationManager extends RelationManager
                         Toggle::make('blocks_progress')
                             ->label('This blocks the well (put it On Hold)')
                             ->helperText('The stage cannot move until the issue is verified as fixed, or the hold is lifted by exception.'),
-                        Select::make('owner_id')->label('Owner')->options(fn (): array => self::staff())->searchable(),
-                        DatePicker::make('target_date')->label('Target resolution date'),
+                        Select::make('owner_id')->label('Owner')->options(fn (): array => self::staff())->searchable()
+                            ->required(fn (callable $get): bool => (bool) $get('blocks_progress')),
+                        DatePicker::make('target_date')->label('Target resolution date')
+                            ->required(fn (callable $get): bool => (bool) $get('blocks_progress')),
                         Textarea::make('action_plan')->label('Action plan')->rows(2),
                     ])
                     ->action(function (array $data): void {

@@ -8,6 +8,7 @@ use App\Domain\Payment\Actions\ApproveProjectBudget;
 use App\Domain\Payment\Actions\ReconcileProjectFinances;
 use App\Domain\Payment\Models\ProjectPayment;
 use App\Domain\Payment\Support\ProjectFinances;
+use App\Domain\Project\Actions\CorrectProjectFunding;
 use App\Domain\Project\Actions\RecordProjectFunding;
 use App\Domain\Project\Models\Project;
 use App\Enums\PartnerPermission;
@@ -193,6 +194,26 @@ class PaymentsRelationManager extends RelationManager
                         ]);
 
                         Notification::make()->success()->title('Payment recorded')->send();
+                    }),
+
+                // A mistyped amount or a refund to the donor: its own row, with the reason.
+                Action::make('correctFunds')
+                    ->label('Correct funds received')
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->color('gray')
+                    ->visible(fn (): bool => $this->isFinance())
+                    ->modalDescription('Enter a negative amount to take money off (a refund, or an amount typed too high), positive to add. The original row stays.')
+                    ->schema([
+                        TextInput::make('amount')->numeric()->prefix('$')->required(),
+                        Textarea::make('reason')->required()->rows(2),
+                    ])
+                    ->action(function (array $data): void {
+                        if (DomainStep::attempt(fn () => app(CorrectProjectFunding::class)->handle(
+                            $this->project(), auth()->user(), (float) $data['amount'], $data['reason'] ?? null,
+                        ))) {
+                            $this->dispatch('project-updated');
+                            Notification::make()->success()->title('Funds corrected')->send();
+                        }
                     }),
 
                 Action::make('budget')

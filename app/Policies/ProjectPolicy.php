@@ -34,9 +34,18 @@ class ProjectPolicy
         return $user->role->managesProjects();
     }
 
+    /**
+     * A closed or cancelled well's record is settled (the client's status
+     * list: "Closed: restrict edits"); an Administrator can still correct it
+     * until it is archived.
+     */
     public function update(User $user, Project $project): bool
     {
-        return $user->role->managesProjects() && ! $project->isArchived();
+        if ($project->isArchived() || ! $user->role->managesProjects()) {
+            return false;
+        }
+
+        return ! $project->status->isTerminal() || $user->role === UserRole::Administrator;
     }
 
     public function delete(User $user, Project $project): bool

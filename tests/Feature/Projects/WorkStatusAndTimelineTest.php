@@ -78,6 +78,7 @@ class WorkStatusAndTimelineTest extends TestCase
 
         app(RaiseProjectIssue::class)->handle($project, [
             'category' => 'construction', 'priority' => 'high', 'description' => 'Tank stand cracked.', 'blocks_progress' => true,
+            'owner_id' => $this->operations->id, 'target_date' => today()->addWeek()->toDateString(),
         ]);
         $this->assertSame(WorkStatus::OnHold, WorkStatus::of($project));
 
@@ -179,7 +180,9 @@ class WorkStatusAndTimelineTest extends TestCase
 
     public function test_owners_and_the_next_action_are_set_on_the_project_form(): void
     {
-        $project = $this->project();
+        // Still being placed, so its district can be set here; once contracted
+        // the place is fixed and changes go through a change request.
+        $project = $this->project('country_assigned');
         $engineer = User::factory()->create(['role' => UserRole::Engineering]);
 
         Livewire::test(EditProject::class, ['record' => $project->getRouteKey()])

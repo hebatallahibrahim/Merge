@@ -660,7 +660,8 @@ class EngineeringStagesRelationManager extends RelationManager
                             FileUpload::make('uploads')
                                 ->label('Files')
                                 ->multiple()
-                                ->disk('public')
+                                // Private: opened only through the signed-in route.
+                                ->disk('local')
                                 ->directory('project-documents')
                                 ->acceptedFileTypes(EvidenceUploads::ACCEPTED_TYPES)
                                 ->maxSize(EvidenceUploads::MAX_KILOBYTES)

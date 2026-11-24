@@ -106,7 +106,7 @@ class KpisReportsAndExportsTest extends TestCase
         $this->closedWell(late: true);
 
         $held = $this->project();
-        app(RaiseProjectIssue::class)->handle($held, ['category' => 'permit', 'priority' => 'high', 'description' => 'Permit lapsed.', 'blocks_progress' => true]);
+        app(RaiseProjectIssue::class)->handle($held, ['category' => 'permit', 'priority' => 'high', 'description' => 'Permit lapsed.', 'blocks_progress' => true, 'owner_id' => $this->operations->id, 'target_date' => today()->addWeek()->toDateString()]);
         $this->project(attributes: ['stage_target_date' => today()->subDays(3)->toDateString()]);
 
         $closed = Project::where('status', 'closed')->first();
@@ -134,7 +134,7 @@ class KpisReportsAndExportsTest extends TestCase
     public function test_the_queues_list_the_wells_waiting_on_someone(): void
     {
         $held = $this->project();
-        app(RaiseProjectIssue::class)->handle($held, ['category' => 'funding', 'priority' => 'high', 'description' => 'Gift bounced.', 'blocks_progress' => true]);
+        app(RaiseProjectIssue::class)->handle($held, ['category' => 'funding', 'priority' => 'high', 'description' => 'Gift bounced.', 'blocks_progress' => true, 'owner_id' => $this->operations->id, 'target_date' => today()->addWeek()->toDateString()]);
         $this->project('inauguration');
 
         $queues = (new ProjectKpis)->queues();

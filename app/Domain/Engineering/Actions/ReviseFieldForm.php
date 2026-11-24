@@ -9,6 +9,7 @@ use App\Domain\Engineering\Support\FieldFormEvidence;
 use App\Domain\Project\Exceptions\InvalidProjectTransition;
 use App\Domain\Project\States\Cancelled;
 use App\Domain\Project\States\Closed;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -38,7 +39,23 @@ final readonly class ReviseFieldForm
         return DB::transaction(function () use ($record) {
             $this->evidence->withdraw($record, "{$record->reference()} was reopened for revision.");
 
+            // The version being replaced is kept as it was handed in and signed.
+            $versions = $record->versions ?? [];
+            $versions[] = [
+                'revision' => $record->revision,
+                'status' => $record->status,
+                'data' => $record->data,
+                'recorded_by_name' => $record->recorded_by_name,
+                'submitted_at' => $record->submitted_at?->toIso8601String(),
+                'checked_by' => $record->checked_by,
+                'checked_at' => $record->checked_at?->toIso8601String(),
+                'check_note' => $record->check_note,
+                'reopened_by' => Auth::id(),
+                'reopened_at' => now()->toIso8601String(),
+            ];
+
             $record->forceFill([
+                'versions' => $versions,
                 'status' => FieldFormRecord::DRAFT,
                 'revision' => $record->revision + 1,
                 'checked_by' => null,

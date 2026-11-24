@@ -38,7 +38,7 @@ enum WorkStatus: string
             $project->status instanceof Cancelled => self::Cancelled,
             $project->status instanceof Closed => self::Closed,
             // A blocker on the issues register.
-            IssueRegister::holdsProject($project) => self::OnHold,
+            ($project->hasWorkFacts() ? (bool) $project->workFact('facts_on_hold') : IssueRegister::holdsProject($project)) => self::OnHold,
             self::awaitsApproval($project) => self::PendingApproval,
             // Built and inaugurated; closing is what remains.
             $project->status instanceof Inauguration => self::Completed,
@@ -79,6 +79,10 @@ enum WorkStatus: string
      */
     private static function awaitsApproval(Project $project): bool
     {
+        if ($project->hasWorkFacts()) {
+            return (bool) $project->workFact('facts_stage_submitted') || (bool) $project->workFact('facts_form_submitted');
+        }
+
         return $project->engineeringStages()->where('status', ProjectEngineeringStage::SUBMITTED)->exists()
             || $project->fieldFormRecords()->where('status', FieldFormRecord::SUBMITTED)->exists();
     }

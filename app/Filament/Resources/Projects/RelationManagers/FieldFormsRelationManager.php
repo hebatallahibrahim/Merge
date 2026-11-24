@@ -85,9 +85,14 @@ class FieldFormsRelationManager extends RelationManager
 
         $role = auth()->user()?->role;
 
-        return $record->status === FieldFormRecord::SUBMITTED
-            ? $this->canFill()
-            : $role !== null && ($role->approvesEngineering() || $role->managesProjects());
+        // A partner may pull back only what it handed in itself, before the
+        // check; anything signed, or recorded by the charity, is the
+        // charity's to reopen.
+        if (auth()->user()?->isPartner()) {
+            return $record->status === FieldFormRecord::SUBMITTED && (int) $record->recorded_by === (int) auth()->id() && $this->canFill();
+        }
+
+        return $role !== null && ($role->approvesEngineering() || $role->managesProjects());
     }
 
     private function canSign(FieldFormRecord $record): bool

@@ -45,6 +45,8 @@ final class ProjectKpis
     public function scope(): Builder
     {
         return Project::query()
+            ->withWorkFacts()
+            ->with(['projectOwner', 'donation'])
             ->when($this->filters['country_id'] ?? null, fn ($q, $v) => $q->where('country_id', $v))
             ->when($this->filters['implementer_id'] ?? null, fn ($q, $v) => $q->where('implementer_id', $v))
             ->when($this->filters['well_type_id'] ?? null, fn ($q, $v) => $q->where('well_type_id', $v))
@@ -77,7 +79,10 @@ final class ProjectKpis
         $onTime = $judged->where('closed_on_time', true)->count();
 
         // Cycle time: from the gift's arrival (the well's record) to completion.
-        $cycles = $closed->filter(fn (Project $p): bool => $p->completed_at !== null)
+        // Wells imported from earlier records are left out: their record was
+        // made on the import day, after the work, so the time is meaningless.
+        $cycles = $closed->filter(fn (Project $p): bool => $p->completed_at !== null && ! $p->isHistorical()
+            && ! $p->completed_at->isBefore($p->created_at->startOfDay()))
             ->map(fn (Project $p): int => (int) $p->created_at->startOfDay()->diffInDays($p->completed_at));
 
         $overdue = $active->filter(fn (Project $p): bool => ProjectTimeline::isOverdue($p) || ProjectTimeline::nextActionOverdue($p));

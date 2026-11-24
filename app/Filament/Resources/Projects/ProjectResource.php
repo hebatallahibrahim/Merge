@@ -44,7 +44,8 @@ class ProjectResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery();
+        // Work status and targets for every row in the same query (see withWorkFacts).
+        $query = parent::getEloquentQuery()->withWorkFacts()->with('projectOwner');
         $user = auth()->user();
 
         return $user?->isPartner()

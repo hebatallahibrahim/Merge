@@ -72,6 +72,12 @@ final class ProjectTransitioner
                 // Throws if the transition is not declared in ProjectState::config().
                 $project->status->transitionTo($target);
 
+                // A target set by hand belongs to the stage it was set for;
+                // the new stage takes its own from the stage durations.
+                if ($project->stage_target_date !== null) {
+                    $project->forceFill(['stage_target_date' => null])->save();
+                }
+
                 $project->statusHistory()->create([
                     'from_status' => $from::getMorphClass(),
                     'to_status' => $target::getMorphClass(),

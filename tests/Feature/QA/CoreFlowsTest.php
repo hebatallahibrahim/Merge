@@ -314,6 +314,12 @@ class CoreFlowsTest extends TestCase
                 }
                 // Rate managers also edit partners, because the rates live there.
                 $mayEdit = $managesProjects || ($resource === ImplementerResource::class && $role->managesRates());
+
+                // A closed or cancelled well's record is settled: only an
+                // Administrator may still correct it (24 November 2026).
+                if ($resource === ProjectResource::class && $record->status->isTerminal()) {
+                    $mayEdit = $role === UserRole::Administrator;
+                }
                 $urls[$resource::getUrl('edit', ['record' => $record])] = $mayEdit ? 200 : 403;
             }
         }

@@ -40,6 +40,12 @@ final readonly class RaiseProjectIssue
             throw InvalidProjectTransition::issueIncomplete();
         }
 
+        // On Hold needs an owner and a target resolution date (the client's
+        // Status & Issue Controls), so a blocker is never left with nobody on it.
+        if (($data['blocks_progress'] ?? false) && (empty($data['owner_id']) || empty($data['target_date']))) {
+            throw InvalidProjectTransition::holdNeedsOwnerAndDate();
+        }
+
         $issue = DB::transaction(function () use ($project, $data) {
             $issue = $project->issues()->create([
                 // Replaced below once the row has its number.

@@ -36,6 +36,12 @@ class StageDurationResource extends Resource
 
     protected static ?int $navigationSort = 12;
 
+    /** The charity's own planning: not shown to partner logins. */
+    public static function canViewAny(): bool
+    {
+        return ! (auth()->user()?->isPartner() ?? true);
+    }
+
     /** Setting timelines is running projects; everyone else reads them. */
     public static function canCreate(): bool
     {

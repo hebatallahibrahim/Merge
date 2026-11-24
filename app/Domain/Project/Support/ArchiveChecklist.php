@@ -10,6 +10,7 @@ use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Engineering\Models\WellTypeStage;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\States\Cancelled;
+use App\Domain\Report\Models\ProjectReport;
 use Illuminate\Support\Collection;
 
 /**
@@ -27,7 +28,17 @@ use Illuminate\Support\Collection;
  */
 final class ArchiveChecklist
 {
-    /** Confirmed by hand: the system has no way to check them. */
+    /** The report each confirmation stands for, where the system holds one. */
+    private const REPORTS = [
+        'final_report' => ProjectReport::FINAL,
+        'donor_report' => ProjectReport::DONOR_IMPACT,
+    ];
+
+    /**
+     * Confirmed by hand only where the well has no such report in the
+     * system (wells closed before reports were booked); otherwise the
+     * report itself is checked.
+     */
     private const CONFIRMATIONS = [
         'final_report' => 'The final project report is filed',
         'donor_report' => 'The donor impact report has been sent',
@@ -84,6 +95,26 @@ final class ArchiveChecklist
             'detail' => $unsigned->isEmpty() ? null : 'Not yet checked: '.$unsigned->implode(', ').'.',
         ];
 
+        // The final and donor reports, where the system holds them: sent?
+        if (! $project->status instanceof Cancelled) {
+            foreach (self::REPORTS as $key => $type) {
+                $reports = $project->reports()->where('type', $type)->get();
+
+                if ($reports->isEmpty()) {
+                    continue;
+                }
+
+                $unsent = $reports->reject(fn (ProjectReport $r): bool => $r->isSent());
+
+                $checks[] = [
+                    'key' => $key,
+                    'label' => ProjectReport::TYPES[$type],
+                    'ok' => $unsent->isEmpty(),
+                    'detail' => $unsent->isEmpty() ? null : 'Not sent yet; due '.$unsent->first()->due_date?->format('d M Y').'.',
+                ];
+            }
+        }
+
         return $checks;
     }
 
@@ -91,7 +122,15 @@ final class ArchiveChecklist
     public static function confirmations(Project $project): array
     {
         // Nothing was delivered on a cancelled well, so there is nothing to report on.
-        return $project->status instanceof Cancelled ? [] : self::CONFIRMATIONS;
+        if ($project->status instanceof Cancelled) {
+            return [];
+        }
+
+        return array_filter(
+            self::CONFIRMATIONS,
+            fn (string $key): bool => ! $project->reports()->where('type', self::REPORTS[$key])->exists(),
+            ARRAY_FILTER_USE_KEY,
+        );
     }
 
     /**

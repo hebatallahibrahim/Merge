@@ -38,6 +38,7 @@ class FieldFormRecord extends Model
     {
         return [
             'data' => 'array',
+            'versions' => 'array',
             'record_no' => 'integer',
             'revision' => 'integer',
             'submitted_at' => 'datetime',

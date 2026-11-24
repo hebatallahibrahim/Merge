@@ -52,6 +52,30 @@ class DocumentsRelationManager extends RelationManager
     }
 
     /**
+     * Changing or removing a document already filed. Engineering evidence
+     * (filed from a stage) and anything on a finished well is for those who
+     * run projects or sign engineering; other roles, such as Finance and
+     * Donor Care, may correct only what they filed themselves (the
+     * workbook: Donor Care "do not edit technical source records").
+     */
+    private function mayAlter(ProjectDocument $record): bool
+    {
+        $role = auth()->user()?->role;
+
+        if ($role === null || $role->isReadOnly() || $this->getOwnerRecord()->isArchived()) {
+            return false;
+        }
+
+        if ($role->managesProjects() || $role->approvesEngineering()) {
+            return true;
+        }
+
+        return $record->engineering_stage_id === null
+            && ! $this->getOwnerRecord()->status->isTerminal()
+            && (int) $record->added_by === (int) auth()->id();
+    }
+
+    /**
      * Filament makes a tab read-only on a view page, and the edit page is
      * for Operations alone, which left Finance, Engineering and the other
      * working roles with no way to add a row. Each action here carries its
@@ -114,7 +138,8 @@ class DocumentsRelationManager extends RelationManager
 
             FileUpload::make('file_path')
                 ->label('File')
-                ->disk('public')
+                // Private: opened only through the signed-in route.
+                ->disk('local')
                 ->directory('project-documents')
                 ->acceptedFileTypes(EvidenceUploads::ACCEPTED_TYPES)
                 ->maxSize(EvidenceUploads::MAX_KILOBYTES)
@@ -180,8 +205,8 @@ class DocumentsRelationManager extends RelationManager
                     ->url(fn (?ProjectDocument $record): ?string => $record?->openUrl())
                     ->openUrlInNewTab(),
 
-                EditAction::make()->visible(fn (): bool => self::canChange() && ! $this->getOwnerRecord()->isArchived()),
-                DeleteAction::make()->visible(fn (): bool => self::canChange() && ! $this->getOwnerRecord()->isArchived()),
+                EditAction::make()->visible(fn (ProjectDocument $record): bool => $this->mayAlter($record)),
+                DeleteAction::make()->visible(fn (ProjectDocument $record): bool => $this->mayAlter($record)),
             ])
             ->defaultSort('document_date', 'desc');
     }

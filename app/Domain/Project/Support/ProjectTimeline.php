@@ -23,6 +23,12 @@ final class ProjectTimeline
     /** When the well entered the stage it is at now. */
     public static function stageStartedAt(Project $project): ?Carbon
     {
+        if ($project->hasWorkFacts()) {
+            $loaded = $project->workFact('facts_stage_entered_at');
+
+            return $loaded !== null ? Carbon::parse($loaded) : $project->created_at?->copy();
+        }
+
         $stage = $project->status::getMorphClass();
 
         $entered = $project->statusHistory()
@@ -36,10 +42,11 @@ final class ProjectTimeline
     /** How many days this stage should take for this well, or null if none is set. */
     public static function durationFor(Project $project): ?int
     {
-        $rows = StageDuration::where('stage', $project->status::getMorphClass())
-            ->where(fn ($q) => $q->whereNull('country_id')->orWhere('country_id', $project->country_id))
-            ->where(fn ($q) => $q->whereNull('well_type_id')->orWhere('well_type_id', $project->well_type_id))
-            ->get();
+        // The whole (short) list, read once per request rather than per well.
+        $rows = once(fn () => StageDuration::all())
+            ->where('stage', $project->status::getMorphClass())
+            ->filter(fn (StageDuration $d): bool => ($d->country_id === null || (int) $d->country_id === (int) $project->country_id)
+                && ($d->well_type_id === null || (int) $d->well_type_id === (int) $project->well_type_id));
 
         // Country and type together, then either one, then the general row.
         return $rows->sortByDesc(fn (StageDuration $d): int => ($d->country_id !== null ? 2 : 0) + ($d->well_type_id !== null ? 1 : 0))

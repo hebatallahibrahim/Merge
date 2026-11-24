@@ -23,13 +23,15 @@ class IntegrationServiceProvider extends ServiceProvider
         // calls instead of making them, because there is no sandbox.
         $this->app->bind(VirtuousClient::class, function () {
             return app()->environment('production')
-                ? new HttpVirtuousClient()
-                : new FakeVirtuousClient();
+                ? new HttpVirtuousClient
+                : new FakeVirtuousClient;
         });
     }
 
     public function boot(): void
     {
+        // Nothing is queued while the push is off (phase two): the listener
+        // asks the switch itself (PushProjectUpdateToVirtuous::shouldQueue).
         Event::listen(ProjectStageAdvanced::class, PushProjectUpdateToVirtuous::class);
     }
 }

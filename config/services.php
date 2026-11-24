@@ -39,6 +39,10 @@ return [
         'base_url' => env('VIRTUOUS_BASE_URL', 'https://api.virtuoussoftware.com'),
         'api_key' => env('VIRTUOUS_API_KEY'),
         'webhook_secret' => env('VIRTUOUS_WEBHOOK_SECRET'),
+        // Sending well updates to Virtuous is phase two (client decision,
+        // 23 November 2026). Off unless switched on, so starting a queue
+        // worker on live cannot send the held updates to the real CRM.
+        'push_enabled' => (bool) env('VIRTUOUS_PUSH_ENABLED', false),
         'donor_care_user_id' => env('VIRTUOUS_DONOR_CARE_USER_ID'),
     ],
 

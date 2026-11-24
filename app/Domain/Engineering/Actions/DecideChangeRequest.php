@@ -19,7 +19,10 @@ use Illuminate\Support\Facades\DB;
  * well's approved budget, and one with a schedule impact moves the
  * current stage's target date; the values it replaced are kept on the
  * change as its baseline, as the template asks ("keep original baseline
- * and approved changes; never silently overwrite").
+ * and approved changes; never silently overwrite"). A site, type or partner
+ * change is applied to the record by an Administrator afterwards, since
+ * those fields are locked once the well is contracted; that edit is logged
+ * too (project_field_changes). Nobody decides a request they raised.
  */
 final readonly class DecideChangeRequest
 {
@@ -66,7 +69,8 @@ final readonly class DecideChangeRequest
     {
         $role = $user?->role;
 
-        if ($role === null) {
+        // A request is never decided by whoever raised it.
+        if ($role === null || ($change->requested_by !== null && (int) $change->requested_by === (int) $user->getKey())) {
             return false;
         }
 

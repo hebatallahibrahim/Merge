@@ -34,6 +34,7 @@ final class DueAlerts extends Command
         $sent = 0;
 
         Project::query()
+            ->withWorkFacts()
             ->whereNull('archived_at')
             ->whereNotIn('status', ['closed', 'cancelled'])
             ->with(['projectOwner', 'nextActionOwner'])

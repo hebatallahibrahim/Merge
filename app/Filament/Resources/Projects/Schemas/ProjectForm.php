@@ -6,8 +6,10 @@ namespace App\Filament\Resources\Projects\Schemas;
 
 use App\Domain\Implementer\Models\Implementer;
 use App\Domain\Project\Models\Country;
+use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\Region;
 use App\Domain\Project\Models\WellType;
+use App\Enums\UserRole;
 use App\Models\User;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -36,6 +38,21 @@ class ProjectForm
         return auth()->user()?->isPartner() ?? false;
     }
 
+    /**
+     * The well's identity and place are fixed once it is contracted: a
+     * change then goes through a change request, and an Administrator
+     * applies the approved one here (every such edit is logged in
+     * project_field_changes). Before that, the team is still deciding them.
+     */
+    private static function lockedOnEdit(string $operation, ?Project $record): bool
+    {
+        if ($operation !== 'edit' || auth()->user()?->role === UserRole::Administrator) {
+            return false;
+        }
+
+        return $record !== null && ! in_array($record->status::getMorphClass(), ['donation_received', 'country_assigned', 'implementer_assigned'], true);
+    }
+
     /** @return array<int, string> the charity's working staff */
     private static function staff(): array
     {
@@ -55,13 +72,16 @@ class ProjectForm
                     TextInput::make('project_id')
                         ->label('Project ID')
                         ->maxLength(255)
-                        ->helperText('CRS format, e.g. P-IH-WSH-2026-00437. Leave empty and the next one is issued.'),
+                        ->helperText('CRS format, e.g. P-IH-WSH-2026-00437. Leave empty and the next one is issued. Permanent once saved.')
+                        // The permanent Project ID: set once, changed only by an Administrator.
+                        ->disabled(fn (string $operation): bool => $operation === 'edit' && auth()->user()?->role !== UserRole::Administrator),
 
                     Select::make('well_type_id')
                         ->label('Project type')
                         ->options(fn (): array => WellType::where('is_active', true)
                             ->orderBy('name')->pluck('name', 'id')->all())
                         ->searchable()
+                        ->disabled(fn (string $operation, ?Project $record): bool => self::lockedOnEdit($operation, $record))
                         ->required(),
 
                     Select::make('status')
@@ -109,6 +129,7 @@ class ProjectForm
                         ->options(fn (): array => Country::where('is_active', true)
                             ->orderBy('name')->pluck('name', 'id')->all())
                         ->searchable()
+                        ->disabled(fn (string $operation, ?Project $record): bool => self::lockedOnEdit($operation, $record))
                         ->live(),
 
                     Select::make('region_id')
@@ -117,10 +138,15 @@ class ProjectForm
                             ? Region::where('country_id', $get('country_id'))
                                 ->orderBy('name')->pluck('name', 'id')->all()
                             : [])
+                        ->disabled(fn (string $operation, ?Project $record): bool => self::lockedOnEdit($operation, $record))
                         ->placeholder('Whole country'),
 
-                    TextInput::make('district')->label('District')->maxLength(255),
-                    TextInput::make('village')->label('Village / site')->maxLength(255),
+                    TextInput::make('district')->label('District')->maxLength(255)
+                        ->disabled(fn (string $operation, ?Project $record): bool => self::lockedOnEdit($operation, $record)),
+                    TextInput::make('village')->label('Village / site')->maxLength(255)
+                        ->disabled(fn (string $operation, ?Project $record): bool => self::lockedOnEdit($operation, $record))
+                        ->helperText(fn (string $operation, ?Project $record): ?string => self::lockedOnEdit($operation, $record)
+                            ? 'Fixed once contracted: request a change on the Change requests tab.' : null),
 
                     Select::make('implementer_id')
                         ->label('Partner')
@@ -167,7 +193,8 @@ class ProjectForm
                     TextInput::make('next_action')->label('Next action')->maxLength(255)->columnSpan(1),
                     Select::make('next_action_owner_id')->label('Next action owner')->options(fn (): array => self::staff())->searchable()
                         ->requiredWith('next_action'),
-                    DatePicker::make('next_action_due')->label('Next action due'),
+                    // The workbook: "due date required for next action".
+                    DatePicker::make('next_action_due')->label('Next action due')->requiredWith('next_action'),
 
                     DatePicker::make('stage_target_date')
                         ->label('Target date for the current stage')
