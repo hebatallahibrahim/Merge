@@ -1,0 +1,234 @@
+/* ==========================================================================
+   Top menu bar, "Main menu / ..." trail and greeting (CRS dashboard design)
+   ========================================================================== */
+
+.fi-topbar {
+    position: relative;
+}
+
+.wms-top-menu {
+    --tm-bg: #1f1f1f;
+    --tm-text: #e7e5df;
+    --tm-hover-bg: #2f2f2f;
+    --tm-active-bg: #ffc900;
+    --tm-active-text: #1f1f1f;
+
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.3125rem;
+    border-radius: 9999px;
+    background-color: var(--tm-bg);
+    margin-inline-end: 0.75rem;
+}
+
+/* Centred in the bar on wide screens, as in the design. */
+@media (min-width: 1440px) {
+    .wms-top-menu {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        margin: 0;
+    }
+}
+
+.wms-top-menu-group {
+    position: relative;
+}
+
+.wms-top-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    border-radius: 9999px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.25rem;
+    white-space: nowrap;
+    color: var(--tm-text);
+    transition: background-color 150ms, color 150ms;
+}
+
+.wms-top-menu-btn:hover {
+    background-color: var(--tm-hover-bg);
+}
+
+.wms-top-menu-btn.wms-active {
+    background-color: var(--tm-active-bg);
+    color: var(--tm-active-text);
+}
+
+.wms-top-menu-icon {
+    height: 18px;
+    width: 18px;
+    flex-shrink: 0;
+}
+
+.wms-top-menu-chevron {
+    height: 16px;
+    width: 16px;
+    opacity: 0.8;
+}
+
+.wms-top-menu-list {
+    position: absolute;
+    top: calc(100% + 0.625rem);
+    left: 0;
+    z-index: 40;
+    min-width: 14rem;
+    padding: 0.375rem;
+    border-radius: 0.875rem;
+    border: 1px solid #e8e4da;
+    background-color: #ffffff;
+    box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.18);
+}
+
+.wms-top-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    font-size: 13px;
+    font-weight: 500;
+    color: #3a3a3a;
+}
+
+.wms-top-menu-item .wms-top-menu-icon {
+    color: #77746d;
+}
+
+.wms-top-menu-item:hover {
+    background-color: #f5f0e3;
+    color: #1f1f1f;
+}
+
+.wms-top-menu-item.wms-active {
+    background-color: #fff4cf;
+    color: #1f1f1f;
+    font-weight: 600;
+}
+
+/* Narrow screens: icons only, so the bar still fits. */
+@media (max-width: 1023px) {
+    .wms-top-menu-btn > span,
+    .wms-top-menu-btn > .wms-top-menu-chevron {
+        display: none;
+    }
+
+    .wms-top-menu-btn {
+        padding: 0.5rem;
+    }
+}
+
+.wms-menu-trail {
+    display: none;
+    align-items: center;
+    gap: 0.375rem;
+    margin-inline-start: 1rem;
+    font-size: 15px;
+    color: #77746d;
+    white-space: nowrap;
+}
+
+@media (min-width: 1280px) {
+    .wms-menu-trail {
+        display: flex;
+    }
+}
+
+.wms-menu-trail a:hover {
+    color: #262626;
+}
+
+.wms-menu-trail-here {
+    font-weight: 600;
+    color: #1f1f1f;
+}
+
+.wms-user-greeting {
+    display: none;
+    margin-inline-end: 0.5rem;
+    font-size: 14px;
+    font-weight: 500;
+    color: #262626;
+    white-space: nowrap;
+}
+
+@media (min-width: 1280px) {
+    .wms-user-greeting {
+        display: inline;
+    }
+}
+
+/* ==========================================================================
+   Page actions as a toolbar above the heading (icon over label)
+   Only pages with actions have it: Filament leaves the box out otherwise.
+   ========================================================================== */
+
+.fi-header {
+    flex-direction: column-reverse !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+}
+
+.fi-header.fi-header-has-breadcrumbs .fi-header-actions-ctn {
+    margin-top: 0 !important;
+}
+
+.fi-header-actions-ctn {
+    flex-wrap: wrap;
+    padding: 0.5rem 0.75rem;
+    border-radius: 1rem;
+    border: 1px solid #efebe1;
+    background-color: #ffffff;
+}
+
+.fi-header-actions-ctn > .fi-ac {
+    flex: 0 1 auto !important;
+    flex-wrap: wrap;
+    justify-content: flex-start !important;
+    gap: 0 !important;
+}
+
+/* Each action, or action menu, after the first gets a divider. */
+.fi-header-actions-ctn > .fi-ac > * + * {
+    border-inline-start: 1px solid #ece9e1;
+}
+
+.fi-header-actions-ctn .fi-ac .fi-btn {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 6.5rem;
+    margin: 0 0.25rem;
+    padding: 0.625rem 1rem;
+    border: 0 !important;
+    border-radius: 0.625rem;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    font-size: 13px;
+    font-weight: 500;
+    color: #262626 !important;
+    transform: none !important;
+}
+
+.fi-header-actions-ctn .fi-ac .fi-btn:hover {
+    background-color: #f7f3e8 !important;
+}
+
+.fi-header-actions-ctn .fi-ac .fi-btn svg,
+.fi-header-actions-ctn .fi-ac .fi-btn .fi-icon {
+    height: 20px;
+    width: 20px;
+    color: #262626 !important;
+}
+
+.fi-header-actions-ctn .fi-ac .fi-btn.fi-color-danger,
+.fi-header-actions-ctn .fi-ac .fi-btn.fi-color-danger svg,
+.fi-header-actions-ctn .fi-ac .fi-btn.fi-color-danger .fi-icon {
+    color: #dc2626 !important;
+}

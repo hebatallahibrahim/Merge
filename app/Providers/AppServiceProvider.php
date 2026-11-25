@@ -22,6 +22,7 @@ use App\Policies\ProjectPolicy;
 use App\Policies\SponsorshipItemPolicy;
 use App\Policies\StageDeliverableDefinitionPolicy;
 use App\Policies\WaitingListEntryPolicy;
+use Filament\Actions\CreateAction;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -50,5 +51,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(StageDeliverableDefinition::class, StageDeliverableDefinitionPolicy::class);
         Gate::policy(EngineeringTemplate::class, EngineeringTemplatePolicy::class);
         Gate::policy(WaitingListEntry::class, WaitingListEntryPolicy::class);
+
+        // Page actions show as a toolbar of icons over labels (the CRS
+        // dashboard design), so the "New ..." buttons need an icon too.
+        CreateAction::configureUsing(fn (CreateAction $action) => $action->icon('heroicon-o-document-plus'));
     }
 }
