@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Domain\Implementer\Models\Implementer;
 use App\Domain\Project\Models\Project;
 use App\Enums\PartnerPermission;
+use App\Enums\StaffPermission;
 use App\Enums\UserRole;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -24,6 +25,7 @@ class User extends Authenticatable implements FilamentUser
         'role',
         'implementer_id',
         'partner_permissions',
+        'staff_permissions',
     ];
 
     protected $hidden = [
@@ -38,6 +40,7 @@ class User extends Authenticatable implements FilamentUser
             'password' => 'hashed',
             'role' => UserRole::class,
             'partner_permissions' => 'array',
+            'staff_permissions' => 'array',
         ];
     }
 
@@ -74,6 +77,27 @@ class User extends Authenticatable implements FilamentUser
     {
         return $this->partner_permissions === null
             || in_array($permission->value, $this->partner_permissions, true);
+    }
+
+    /**
+     * A grant ticked on this staff member (StaffPermission). An
+     * Administrator has every one; a partner login has none.
+     */
+    public function hasStaffPermission(StaffPermission $permission): bool
+    {
+        if ($this->role === UserRole::Administrator) {
+            return true;
+        }
+
+        if ($this->role === null || $this->isPartner()) {
+            return false;
+        }
+
+        $granted = $this->staff_permissions ?? [];
+
+        // Managing reports includes running them.
+        return in_array($permission->value, $granted, true)
+            || ($permission === StaffPermission::ViewReports && in_array(StaffPermission::ManageReports->value, $granted, true));
     }
 
     public function canAccessPanel(Panel $panel): bool

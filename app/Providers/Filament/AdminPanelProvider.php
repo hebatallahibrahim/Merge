@@ -89,6 +89,21 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::TOPBAR_LOGO_AFTER,
                 fn (): View => view('filament.partials.back-button'),
             )
+            // The CRS dashboard's top bar (client design, 24 November 2026):
+            // "Main menu / group" by the logo, the black menu bar in the
+            // middle, and a greeting by the avatar. The side menu stays.
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_LOGO_AFTER,
+                fn (): View => view('filament.partials.menu-trail'),
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn (): View => view('filament.partials.top-menu'),
+            )
+            ->renderHook(
+                PanelsRenderHook::USER_MENU_BEFORE,
+                fn (): View => view('filament.partials.user-greeting'),
+            )
             ->discoverResources(
                 in: app_path('Filament/Resources'),
                 for: 'App\Filament\Resources'
