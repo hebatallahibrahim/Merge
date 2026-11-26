@@ -1,0 +1,108 @@
+@import "leaflet/dist/leaflet.css";
+
+.fi-section.program-map-section > .fi-section-header {
+    border-top: 4px solid #ffb81c;
+    background-color: rgb(255 184 28 / 12%);
+}
+
+.program-map-layout {
+    --program-map-height: 440px;
+}
+
+.program-map-canvas {
+    width: 100%;
+    height: var(--program-map-height);
+    background: #f8fafc;
+    border-radius: 12px;
+}
+
+.program-map-canvas .leaflet-container {
+    width: 100%;
+    height: 100%;
+    font: inherit;
+}
+
+.program-map-popup {
+    min-width: 180px;
+    display: grid;
+    gap: 7px;
+    font-size: 13px;
+}
+
+.program-map-popup__title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #111827;
+}
+
+.program-map-popup__detail {
+    color: #6b7280;
+    line-height: 1.5;
+}
+
+.dark .program-map-popup__title {
+    color: #f9fafb;
+}
+
+.dark .leaflet-popup-content-wrapper,
+.dark .leaflet-popup-tip {
+    background: #1f2937;
+    color: #f9fafb;
+}
+
+.dark .program-map-popup__detail {
+    color: #d1d5db;
+}
+
+/* Country list scrollbar */
+
+.program-country-list {
+    scrollbar-width: thin;
+    scrollbar-color: #9ca3af transparent;
+    overscroll-behavior: contain;
+}
+
+.program-country-list::-webkit-scrollbar {
+    width: 5px;
+}
+
+.program-country-list::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.program-country-list::-webkit-scrollbar-thumb {
+    background: #9ca3af;
+    border-radius: 10px;
+}
+
+.program-country-list::-webkit-scrollbar-thumb:hover {
+    background: #6b7280;
+}
+
+@media (max-width: 640px) {
+    .program-map-layout {
+        --program-map-height: 360px;
+    }
+}
+
+@media (min-width: 80rem) {
+    .program-map-layout {
+        grid-template-rows: calc(var(--program-map-height) + 2px);
+    }
+
+    .program-map-sidebar {
+        display: flex;
+        min-height: 0;
+        flex-direction: column;
+    }
+
+    .program-map-sidebar .program-country-list {
+        flex: 1;
+        min-height: 0;
+        max-height: none;
+    }
+}
+
+[x-cloak] {
+    display: none !important;
+}

@@ -1,0 +1,75 @@
+.limit-5-options {
+    max-height: 180px; /* roughly 5 checkbox rows — adjust to taste */
+    overflow-y: auto;
+    padding-left: 0.1rem; /* keeps the scrollbar from overlapping the labels */
+}
+
+.fi-btn.dashboard-mobile-filter-button {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    width: 3.25rem;
+    height: 3.25rem;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 0.625rem;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.fi-btn.dashboard-mobile-filter-button > .fi-icon {
+    width: 1.125rem;
+    height: 1.125rem;
+    color: currentColor;
+}
+
+.dashboard-mobile-filter-button .fi-btn-badge-ctn {
+    inset-inline-start: auto;
+    inset-inline-end: -0.125rem;
+    top: -0.125rem;
+    border-radius: 9999px;
+    translate: none;
+}
+
+.dashboard-mobile-filter-button .fi-btn-badge-ctn > .fi-badge {
+    min-width: 1rem;
+    height: 1rem;
+    padding: 0 0.1875rem;
+    border-radius: inherit;
+    font-size: 0.625rem;
+    line-height: 1;
+}
+
+.dashboard-filter-position {
+    --dashboard-filter-sticky-top: calc(var(--dashboard-topbar-height, 4rem) + 0.375rem);
+    top: var(--dashboard-filter-sticky-top);
+}
+
+.dashboard-desktop-filter-fields .fi-select-input-value-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@starting-style {
+    .dashboard-desktop-filter-fields.opacity-100 {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #dashboard-desktop-filter-fields {
+        transition-duration: 0s !important;
+    }
+}
+
+@media (width < 48rem) {
+    .dashboard-filter-position {
+        top: max(var(--dashboard-filter-sticky-top), var(--dashboard-mobile-filter-top, 0px));
+    }
+
+    .dashboard-filters-page > .fi-page-header-main-ctn > .fi-header {
+        padding-inline-end: 4rem;
+    }
+}

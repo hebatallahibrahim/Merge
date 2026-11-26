@@ -1,0 +1,216 @@
+/* =========================================================
+   SCOPED STYLES (applies ONLY to the Report Page Tabs)
+   Filament native tabs (.fi-tabs / .fi-tabs-item)
+
+   - One line, never wraps, nothing overflows its tab
+   - Scrolls sideways when the tabs don't fit (phone, small PC, zoomed-in)
+   - Tabs share the full width when there IS room
+   - Mouse: scrollbar appears only while hovering. Touch: a small bar is always visible
+   ========================================================= */
+
+.custom-report-tabs .fi-tabs {
+    /* Filament already lays tabs out as a scrollable flex row; the old
+       "grid with 5 / 2 columns" forced long labels into narrow cells. */
+    display: flex;
+    flex-wrap: nowrap;
+    width: 100%;
+    max-width: 100%;
+    gap: 0.25rem;
+
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+
+    border-bottom: 1px solid #e5e7eb;
+
+    /* scrollbar: hidden by default */
+    scrollbar-width: none;
+}
+
+.custom-report-tabs .fi-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.dark .custom-report-tabs .fi-tabs {
+    border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+/* ---------- Each tab ---------- */
+.custom-report-tabs .fi-tabs-item {
+    flex: 1 0 auto;
+    /* grow to fill free space, but never shrink below the text */
+    width: auto;
+    min-width: max-content;
+    justify-content: center;
+    text-align: center;
+    white-space: nowrap;
+    /* the label stays on one line */
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    scroll-snap-align: center;
+
+    /* Inactive tab: same shape as the active one, in gray */
+    background-color: rgba(243, 244, 246, 0.9);
+    color: #6b7280;
+    border-bottom: 2px solid #d1d5db;
+    transition:
+        background-color 0.15s ease,
+        color 0.15s ease,
+        border-color 0.15s ease;
+}
+
+.custom-report-tabs
+    .fi-tabs-item:not([aria-selected="true"]):not(.fi-active):hover {
+    background-color: #e5e7eb;
+    color: #374151;
+    border-bottom-color: #9ca3af;
+}
+
+.dark .custom-report-tabs .fi-tabs-item {
+    background-color: rgba(255, 255, 255, 0.05);
+    color: #a1a1aa;
+    border-bottom-color: rgba(255, 255, 255, 0.15);
+}
+
+.dark
+    .custom-report-tabs
+    .fi-tabs-item:not([aria-selected="true"]):not(.fi-active):hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: #e4e4e7;
+    border-bottom-color: rgba(255, 255, 255, 0.3);
+}
+
+.custom-report-tabs .fi-tabs-item > * {
+    white-space: nowrap;
+}
+
+/* ---------- Active tab ---------- */
+.custom-report-tabs .fi-tabs-item[aria-selected="true"],
+.custom-report-tabs .fi-tabs-item.fi-active {
+    background-color: rgba(254, 243, 199, 0.8);
+    color: #92400e;
+    border-bottom-color: #facc15;
+}
+
+.dark .custom-report-tabs .fi-tabs-item[aria-selected="true"],
+.dark .custom-report-tabs .fi-tabs-item.fi-active {
+    background-color: rgba(69, 26, 3, 0.4);
+    color: #fcd34d;
+}
+
+/* ---------- Mouse devices: slim scrollbar, only while hovering ---------- */
+@media (hover: hover) and (pointer: fine) {
+    .custom-report-tabs .fi-tabs {
+        scrollbar-width: thin;
+        scrollbar-color: transparent transparent;
+    }
+
+    .custom-report-tabs .fi-tabs:hover {
+        scrollbar-color: rgba(107, 114, 128, 0.5) transparent;
+    }
+
+    .custom-report-tabs .fi-tabs::-webkit-scrollbar {
+        display: block;
+        height: 6px;
+    }
+
+    .custom-report-tabs .fi-tabs::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .custom-report-tabs .fi-tabs::-webkit-scrollbar-thumb {
+        background: transparent;
+        border-radius: 999px;
+    }
+
+    .custom-report-tabs .fi-tabs:hover::-webkit-scrollbar-thumb {
+        background: rgba(107, 114, 128, 0.4);
+    }
+}
+
+/* ---------- Phones: slightly tighter tabs ---------- */
+@media (max-width: 640px) {
+    .custom-report-tabs .fi-tabs-item {
+        padding: 0.65rem 0.85rem;
+        font-size: 0.8125rem;
+    }
+}
+
+/* ---------- Touch screens: small, always-visible scrollbar ----------
+   Phones normally hide the scrollbar, so people don't realise the tabs
+   scroll. This keeps a thin amber bar under the tabs as the hint.
+   The bar is 3px thick, lifted off the bottom edge and inset from the sides
+   so it stays inside the card's rounded corners. */
+@media (hover: none), (pointer: coarse) {
+    .custom-report-tabs .fi-tabs {
+        scrollbar-width: thin;
+        scrollbar-color: #facc15 transparent;
+
+        /* Browsers don't round a scrollbar to the card's border-radius, so the bar's
+           ends poke out of the corners. clip-path DOES clip it. The card's shadow/ring
+           would be clipped too (they are drawn outside the box), so a thin border
+           replaces them on touch screens. Keep both radii equal. */
+        border: 1px solid #e5e7eb;
+        border-radius: 0.75rem;
+        box-shadow: none;
+        clip-path: inset(0 round 0.75rem);
+    }
+
+    .dark .custom-report-tabs .fi-tabs {
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .custom-report-tabs .fi-tabs::-webkit-scrollbar {
+        display: block;
+        height: 8px;
+        /* 3px visible bar + 5px transparent lift */
+    }
+
+    /* Empty "buttons" at both ends of the bar: they take up space, which pulls the
+       track in from the left/right edges so it stays inside the rounded corners.
+       (margin on the track itself is ignored by most browsers) */
+    .custom-report-tabs
+        .fi-tabs::-webkit-scrollbar-button:horizontal:start:decrement,
+    .custom-report-tabs
+        .fi-tabs::-webkit-scrollbar-button:horizontal:end:increment {
+        display: block;
+        width: 1.25rem;
+        height: 8px;
+        background: transparent;
+    }
+
+    .custom-report-tabs .fi-tabs::-webkit-scrollbar-track {
+        background: #f3f4f6;
+        border-bottom: 5px solid transparent;
+        background-clip: padding-box;
+        border-radius: 999px;
+    }
+
+    .custom-report-tabs .fi-tabs::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+
+    .custom-report-tabs .fi-tabs::-webkit-scrollbar-thumb {
+        background: #facc15;
+        border-bottom: 5px solid transparent;
+        background-clip: padding-box;
+        border-radius: 999px;
+    }
+
+    .dark .custom-report-tabs .fi-tabs {
+        scrollbar-color: #fcd34d transparent;
+    }
+
+    .dark .custom-report-tabs .fi-tabs::-webkit-scrollbar-track {
+        background: rgba(255, 255, 255, 0.1);
+        background-clip: padding-box;
+    }
+
+    .dark .custom-report-tabs .fi-tabs::-webkit-scrollbar-thumb {
+        background: #fcd34d;
+        background-clip: padding-box;
+    }
+}

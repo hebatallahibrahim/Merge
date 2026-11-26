@@ -1,0 +1,401 @@
+/* ==========================================================================
+   Sidebar Navigation
+   ========================================================================== */
+
+.fi-sidebar {
+    --sb-bg: #fdfbf4;
+    --sb-border: #e8e4da;
+    --sb-group-label: #77746d;
+
+    --sb-item-text: #565656;
+    --sb-item-icon: #77746d;
+    --sb-item-hover-bg: #f5f0e3;
+    --sb-item-hover-text: #262626;
+
+    --sb-active-bg: #ffc900;
+    --sb-active-text: #1f1f1f;
+
+    --sb-sub-line: #ece9e1;
+    --sb-sub-text: #666666;
+    --sb-sub-hover-text: #222222;
+    --sb-sub-active-text: #252525;
+
+    --sb-highlight-bg: #fff4cf;
+    --sb-highlight-text: #303030;
+
+    --sb-width-collapsed: 4.2rem;
+    --sb-width-expanded: 16rem;
+    --sb-nav-px: 1.25rem;
+    --sb-icon-size: 18px;
+
+    --sb-ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+    border-right-width: 1px;
+    background-color: var(--sb-bg);
+    border-color: var(--sb-border);
+}
+
+.fi-sidebar-nav-groups {
+    row-gap: calc(var(--spacing) * 3);
+}
+
+.fi-sidebar-nav {
+    padding-left: var(--sb-nav-px);
+    padding-right: var(--sb-nav-px);
+    padding-top: 1rem;
+}
+
+.fi-sidebar-group-label {
+    padding: 0 0.625rem;
+    font-size: 9px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: normal;
+    color: var(--sb-group-label);
+}
+
+.fi-sidebar-group-items > .fi-sidebar-item > .fi-sidebar-item-button,
+.fi-sidebar .fi-sidebar-footer-item {
+    min-height: 34px;
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    justify-content: flex-start; /* never re-centered => no jump */
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1rem;
+    transition:
+        color 150ms,
+        background-color 150ms;
+}
+
+.fi-sidebar-group-items > .fi-sidebar-item > .fi-sidebar-item-button {
+    color: var(--sb-item-text);
+}
+
+.fi-sidebar .fi-sidebar-footer-actions {
+    margin-inline: var(--sb-nav-px);
+    row-gap: 0;
+}
+
+.fi-sidebar-group-items
+    > .fi-sidebar-item
+    > .fi-sidebar-item-button
+    .fi-sidebar-item-icon,
+.fi-sidebar .fi-sidebar-footer-item .fi-sidebar-footer-icon {
+    height: var(--sb-icon-size);
+    width: var(--sb-icon-size);
+}
+
+.fi-sidebar-group-items
+    > .fi-sidebar-item
+    > .fi-sidebar-item-button
+    .fi-sidebar-item-icon {
+    color: var(--sb-item-icon);
+}
+
+.fi-sidebar-group-items
+    > .fi-sidebar-item
+    > .fi-sidebar-item-button
+    .fi-sidebar-item-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--sb-item-text);
+}
+
+.fi-sidebar-group-items
+    > .fi-sidebar-item:not(.fi-sidebar-item-active)
+    > .fi-sidebar-item-button:hover {
+    background-color: var(--sb-item-hover-bg);
+    color: var(--sb-item-hover-text);
+}
+
+.fi-sidebar-group-items
+    > .fi-sidebar-item.fi-sidebar-item-active
+    > .fi-sidebar-item-button {
+    font-weight: 500;
+    box-shadow: none;
+    background-color: var(--sb-active-bg);
+    color: var(--sb-active-text);
+}
+
+.fi-sidebar-group-items
+    > .fi-sidebar-item.fi-sidebar-item-active
+    > .fi-sidebar-item-button
+    .fi-sidebar-item-icon,
+.fi-sidebar-group-items
+    > .fi-sidebar-item.fi-sidebar-item-active
+    > .fi-sidebar-item-button
+    svg,
+.fi-sidebar-group-items
+    > .fi-sidebar-item.fi-sidebar-item-active
+    > .fi-sidebar-item-button
+    .fi-sidebar-item-label {
+    color: var(--sb-active-text);
+}
+
+/* Collapse Button */
+.fi-sidebar-item > .fi-sidebar-item-collapse-button {
+    position: absolute;
+    inset-inline-start: auto;
+    inset-inline-end: 0.5rem;
+    top: 0.375rem;
+}
+
+/* Sub Group Items */
+.fi-sidebar-sub-group-items {
+    position: relative;
+    margin-left: 1.5rem;
+    margin-top: 0rem;
+    row-gap: 0;
+}
+
+.fi-sidebar-sub-group-items::before {
+    content: "";
+    position: absolute;
+    inset-block: 0.55rem 0.8rem;
+    left: 0.35rem;
+    width: 1px;
+    background: var(--sb-sub-line);
+    pointer-events: none;
+}
+
+.fi-sidebar-sub-group-items .fi-sidebar-item-grouped-border {
+    display: none;
+}
+
+.fi-sidebar-sub-group-items > .fi-sidebar-item {
+    position: relative;
+    margin-left: 0;
+    padding-left: 1.25rem;
+}
+
+.fi-sidebar-sub-group-items > .fi-sidebar-item::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0.35rem;
+    width: 0.8rem;
+    height: 0.55rem;
+    transform: translateY(-100%);
+    border-bottom: 1px solid var(--sb-sub-line);
+    border-bottom-left-radius: 0.3rem;
+}
+
+.fi-sidebar-sub-group-items > .fi-sidebar-item > .fi-sidebar-item-button {
+    min-height: 0;
+    background-color: transparent;
+    padding: 7px 0;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 0.75rem;
+    box-shadow: none;
+    transition:
+        color 150ms,
+        background-color 150ms;
+    color: var(--sb-sub-text);
+}
+
+.fi-sidebar-sub-group-items > .fi-sidebar-item > .fi-sidebar-item-button:hover {
+    background-color: transparent;
+    color: var(--sb-sub-hover-text);
+}
+
+.fi-sidebar-sub-group-items
+    > .fi-sidebar-item
+    > .fi-sidebar-item-button
+    .fi-sidebar-item-label {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--sb-sub-text);
+}
+
+.fi-sidebar-sub-group-items
+    > .fi-sidebar-item.fi-sidebar-item-active
+    > .fi-sidebar-item-button {
+    background-color: transparent;
+    font-weight: 500;
+    box-shadow: none;
+    color: var(--sb-sub-active-text);
+}
+
+.fi-sidebar-sub-group-items
+    > .fi-sidebar-item.fi-sidebar-item-active
+    > .fi-sidebar-item-button
+    .fi-sidebar-item-label {
+    font-weight: 500;
+    color: var(--sb-sub-active-text);
+}
+
+.fi-sidebar-item-button.is-highlighted {
+    border-radius: 0.5rem;
+    background-color: var(--sb-highlight-bg);
+    color: var(--sb-highlight-text);
+}
+
+/* ==========================================================================
+   Desktop: collapsed rail that expands on hover / when pinned
+   ========================================================================== */
+@media (min-width: 1024px) {
+    .fi-sidebar .fi-sidebar-footer-item {
+        /* Keep the icon on the collapsed rail's centerline when the sidebar opens. */
+        padding-inline: calc((var(--sb-width-collapsed) - 2 * var(--sb-nav-px) - var(--sb-icon-size)) / 2);
+    }
+
+    /* 1. Container: fixed overlay, so expanding never shifts page content */
+    .fi-sidebar {
+        width: var(--sb-width-collapsed);
+        position: fixed;
+        top: 4rem;
+        height: calc(100vh - 4rem);
+        z-index: 35;
+        display: flex;
+        flex-direction: column;
+        overflow-x: hidden;
+        will-change: width;
+        transition:
+            width 0.28s var(--sb-ease),
+            box-shadow 0.28s ease;
+    }
+
+    /* 2. Expanded state */
+    .fi-sidebar:hover,
+    html[data-sidebar-pinned] .fi-sidebar {
+        width: var(--sb-width-expanded) !important;
+        box-shadow: 20px 25px 50px -12px rgb(0 0 0 / 0.25);
+    }
+
+    /* 3. Remove redundant sidebar header */
+    .fi-sidebar-header {
+        display: none;
+    }
+
+    /* 4. Navigation container */
+    .fi-sidebar-nav {
+        padding-top: 1rem;
+        flex: 1;
+        overflow-y: auto;
+        overflow-x: hidden;
+    }
+
+    /* ----------------------------------------------------------------------
+       Text-like elements are NEVER removed from layout (no display:none),
+       they only fade. This keeps the icon column and vertical rhythm
+       identical in both states => zero jumping.
+       ---------------------------------------------------------------------- */
+    .fi-sidebar-item-label,
+    .fi-sidebar-group-label,
+    .fi-sidebar-item-badge,
+    .fi-sidebar-item-collapse-button,
+    .fi-sidebar-footer-label {
+        white-space: nowrap;
+        transition: opacity 0.18s ease;
+    }
+
+    /* Collapsed: hidden text (fade out fast, no delay) */
+    html:not([data-sidebar-pinned])
+        .fi-sidebar:not(:hover)
+        .fi-sidebar-item-label,
+    html:not([data-sidebar-pinned])
+        .fi-sidebar:not(:hover)
+        .fi-sidebar-group-label,
+    html:not([data-sidebar-pinned])
+        .fi-sidebar:not(:hover)
+        .fi-sidebar-item-badge,
+    html:not([data-sidebar-pinned])
+        .fi-sidebar:not(:hover)
+        .fi-sidebar-item-collapse-button,
+    html:not([data-sidebar-pinned])
+        .fi-sidebar:not(:hover)
+        .fi-sidebar-footer-label {
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    /* Expanded: text fades in slightly after the width starts growing */
+    .fi-sidebar:hover .fi-sidebar-item-label,
+    html[data-sidebar-pinned] .fi-sidebar .fi-sidebar-item-label,
+    .fi-sidebar:hover .fi-sidebar-group-label,
+    html[data-sidebar-pinned] .fi-sidebar .fi-sidebar-group-label,
+    .fi-sidebar:hover .fi-sidebar-item-badge,
+    html[data-sidebar-pinned] .fi-sidebar .fi-sidebar-item-badge,
+    .fi-sidebar:hover .fi-sidebar-item-collapse-button,
+    html[data-sidebar-pinned] .fi-sidebar .fi-sidebar-item-collapse-button,
+    .fi-sidebar:hover .fi-sidebar-footer-label,
+    html[data-sidebar-pinned] .fi-sidebar .fi-sidebar-footer-label {
+        opacity: 1;
+        pointer-events: auto;
+        transition: opacity 0.2s ease 0.1s;
+    }
+
+    /* Sub-menus: hidden while collapsed (no animation: state only) */
+    html:not([data-sidebar-pinned])
+        .fi-sidebar:not(:hover)
+        .fi-sidebar-sub-group-items {
+        display: none;
+    }
+
+    /* Scrollbar: hidden while collapsed, thin when expanded */
+    html:not([data-sidebar-pinned]) .fi-sidebar:not(:hover) .fi-sidebar-nav {
+        overflow-y: hidden;
+        scrollbar-width: none;
+    }
+
+    html:not([data-sidebar-pinned])
+        .fi-sidebar:not(:hover)
+        .fi-sidebar-nav::-webkit-scrollbar {
+        display: none;
+    }
+
+    .fi-sidebar:hover .fi-sidebar-nav,
+    html[data-sidebar-pinned] .fi-sidebar .fi-sidebar-nav {
+        overflow-y: auto;
+        scrollbar-width: thin;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fi-sidebar,
+    .fi-sidebar * {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-delay: 0s !important;
+    }
+}
+
+/* ==========================================================================
+   Collapsed rail: divider line ON THE SAME ROW as the hidden group title
+   (MAIN, MENU SETTINGS...). It is drawn on the title's own row, so it uses
+   the space the title already takes and nothing moves when the sidebar opens.
+   ========================================================================== */
+@media (min-width: 1024px) {
+    :root {
+        --sb-divider: #cfc8b4;
+    }
+
+    .fi-sidebar-group :has(> .fi-sidebar-group-label) {
+        position: relative;
+    }
+
+    .fi-sidebar-group:not(:first-child) :has(> .fi-sidebar-group-label)::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 0;
+        right: 0;
+        height: 2px;
+        transform: translateY(-50%);
+        border-radius: 2px;
+        background: var(--sb-divider);
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.18s ease;
+    }
+
+    html:not([data-sidebar-pinned])
+        .fi-sidebar:not(:hover)
+        .fi-sidebar-group:not(:first-child)
+        :has(> .fi-sidebar-group-label)::after {
+        opacity: 1;
+        transition: opacity 0.2s ease 0.1s;
+    }
+}

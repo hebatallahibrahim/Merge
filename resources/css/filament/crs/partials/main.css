@@ -1,0 +1,17 @@
+@media (min-width: 1024px) {
+    /* 1. Ensure the main content container respects the 5rem left offset */
+    .fi-main-ctn {
+        margin-left: 5rem;
+        width: calc(100% - 5rem);
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+    }
+
+    /* 2. Make the inner page content expand fluidly instead of locking to a narrow centered box */
+    .fi-main {
+        max-width: 100%;
+        padding-left: 2rem;
+        padding-right: 2rem;
+    }
+}

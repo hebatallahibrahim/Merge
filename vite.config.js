@@ -10,6 +10,10 @@ export default defineConfig({
                 'resources/css/app.css',
                 'resources/js/app.js',
                 'resources/css/filament/admin/theme.css',
+                // CRS module
+                'resources/css/filament/crs/theme.css',
+                'resources/css/filament/crs/program-map.css',
+                'resources/js/crs/program-map.js',
             ],
             refresh: true,
             fonts: [

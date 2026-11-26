@@ -1,0 +1,64 @@
+.fi-topbar {
+    --topbar-surface: #fdfbf4;
+
+    @apply border-b;
+    background-color: var(--topbar-surface);
+    border-color: #e8e4da;
+}
+
+.fi-topbar-start {
+    align-items: center;
+    margin-inline-end: calc(var(--spacing) * 1);
+}
+
+.fi-topbar-start .fi-logo {
+    margin-inline-start: calc(var(--spacing) * 0);
+}
+
+.fi-topbar .fi-topbar-database-notifications-btn > .fi-icon-btn-badge-ctn {
+    inset-inline-start: 75%;
+    top: 0.375rem;
+    border-radius: 9999px;
+    background: transparent;
+    pointer-events: none;
+}
+
+.fi-no-database.fi-modal .fi-modal-header .fi-modal-heading:has(> .fi-badge) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.fi-topbar
+    .fi-topbar-database-notifications-btn
+    > .fi-icon-btn-badge-ctn
+    > .fi-badge,
+.fi-no-database.fi-modal .fi-modal-header .fi-modal-heading > .fi-badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1rem;
+    height: 1rem;
+    /* Center the visible numerals within the badge, accounting for font spacing. */
+    padding: 1px 2.5px 0 2.5px;
+    border-radius: 9999px;
+    background-color: #c52232;
+    color: #fff;
+    box-shadow: none;
+    font-size: 0.625rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    letter-spacing: normal;
+}
+
+.fi-topbar
+    .fi-topbar-database-notifications-btn
+    > .fi-icon-btn-badge-ctn
+    > .fi-badge {
+    box-shadow: 0 0 0 2px var(--topbar-surface);
+}
+
+.fi-no-database.fi-modal .fi-modal-header .fi-modal-heading > .fi-badge {
+    position: static;
+    margin-inline-start: 0;
+}

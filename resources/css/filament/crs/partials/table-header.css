@@ -1,0 +1,13 @@
+/* Apply background and align top corners */
+.fi-ta-header {
+    overflow: hidden;
+    background-color: #f6f7f9;
+    border-top-left-radius: inherit;
+    border-top-right-radius: inherit;
+}
+
+/* if we uncommented this part it will not display the bulk action when activated at the table */
+
+/* .fi-ta-ctn .fi-ta-header-toolbar > :first-child {
+    display: none;
+} */

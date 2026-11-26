@@ -1,0 +1,470 @@
+/* ==========================================================================
+   Program Discussion Panel & Window Card Tabs
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Window Tab Bar
+   -------------------------------------------------------------------------- */
+.rw-tabs {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    border-bottom: 1px solid rgb(229 231 235); /* gray-200 */
+    background-color: rgb(249 250 251); /* gray-50 */
+    flex-shrink: 0;
+}
+
+.dark .rw-tabs {
+    border-bottom-color: rgb(255 255 255 / 0.08);
+    background-color: rgb(24 24 27); /* was rgb(255 255 255 / 0.03) */
+}
+
+.rw-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem 0.875rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: rgb(107 114 128); /* gray-500 */
+    border-bottom: 2px solid transparent;
+    transition:
+        color 0.15s,
+        border-color 0.15s,
+        background-color 0.15s;
+    cursor: pointer;
+    background: transparent;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    white-space: nowrap;
+    user-select: none;
+}
+
+.rw-tab:hover {
+    color: rgb(55 65 81); /* gray-700 */
+    background-color: rgb(243 244 246); /* gray-100 */
+}
+
+.dark .rw-tab {
+    color: rgb(156 163 175); /* gray-400 */
+}
+
+.dark .rw-tab:hover {
+    color: rgb(209 213 219); /* gray-300 */
+    background-color: rgb(255 255 255 / 0.05);
+}
+
+.rw-tab--active {
+    color: rgb(79 70 229); /* primary / indigo-600 */
+    border-bottom-color: rgb(79 70 229);
+    font-weight: 600;
+}
+
+.dark .rw-tab--active {
+    color: rgb(129 140 248); /* indigo-400 */
+    border-bottom-color: rgb(129 140 248);
+}
+
+.rw-tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.125rem;
+    height: 1.125rem;
+    padding: 0 0.3rem;
+    border-radius: 9999px;
+    background-color: rgb(79 70 229 / 0.12);
+    color: rgb(79 70 229);
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.dark .rw-tab-badge {
+    background-color: rgb(129 140 248 / 0.15);
+    color: rgb(129 140 248);
+}
+.rw-frame .fi-modal {
+    z-index: 100;
+}
+
+/* --------------------------------------------------------------------------
+   Discussion Panel
+   -------------------------------------------------------------------------- */
+/* The window body (.rw-body) is the ONLY scroller. Its padding stays as before. */
+.rw-body > .rw-tabs {
+    position: sticky;
+    top: -1rem; /* cancel the body padding so the bar sits flush */
+    z-index: 20;
+    margin: -1rem -1rem 1rem; /* cancel the body padding so the bar sits flush */
+}
+
+.rw-frame.is-mobile .rw-body > .rw-tabs {
+    margin: -0.75rem -0.75rem 0.75rem;
+}
+
+/* Content fills the window, so a short discussion still pushes the composer to the bottom */
+.rw-body > .rw-tab-content {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.rw-tab-content > .pd-panel {
+    flex: 1 0 auto;
+}
+
+.rw-tab-loading {
+    animation: rw-content-reveal 0ms 180ms backwards;
+}
+
+@keyframes rw-content-reveal {
+    from {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .rw-tab-loading {
+        animation-duration: 120ms;
+        animation-timing-function: ease-out;
+    }
+}
+
+.pd-panel {
+    display: flex;
+    flex-direction: column;
+    /* no height, min-height or padding here */
+}
+
+/* Composer pinned to the bottom of the scroll area */
+.pd-composer-bar {
+    position: sticky;
+    bottom: -1rem;
+    z-index: 10;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    background: var(--rw-surface, #fff);
+    border-top: 1px solid var(--rw-border, rgb(229 231 235));
+}
+
+.dark .pd-composer-bar {
+    background: var(--rw-surface, #18181b);
+}
+.rw-body .pd-composer-bar {
+    margin-inline: -1rem;
+    margin-bottom: -1rem;
+    padding: 0.5rem 1rem;
+}
+
+.rw-frame.is-mobile .rw-body .pd-composer-bar {
+    margin-inline: -0.75rem;
+    margin-bottom: -0.75rem;
+    padding: 0.5rem 0.75rem;
+}
+/* --------------------------------------------------------------------------
+   Comment Cards
+   -------------------------------------------------------------------------- */
+.pd-comment {
+    border-radius: 0.75rem;
+    padding: 0.75rem;
+    background-color: rgb(249 250 251); /* gray-50 */
+    border: 1px solid rgb(243 244 246); /* gray-100 */
+    transition:
+        border-color 0.2s,
+        background-color 0.2s,
+        box-shadow 0.2s;
+}
+
+.dark .pd-comment {
+    background-color: rgb(255 255 255 / 0.03);
+    border-color: rgb(255 255 255 / 0.07);
+}
+
+.pd-comment:hover {
+    border-color: rgb(229 231 235);
+}
+
+.dark .pd-comment:hover {
+    border-color: rgb(255 255 255 / 0.1);
+}
+
+/* Reply cards (indented) */
+.pd-reply {
+    border-radius: 0.625rem;
+    padding: 0.5rem 0.75rem;
+    background-color: rgb(255 255 255);
+    border: 1px solid rgb(243 244 246);
+    transition: border-color 0.15s;
+}
+
+.dark .pd-reply {
+    background-color: rgb(255 255 255 / 0.02);
+    border-color: rgb(255 255 255 / 0.06);
+}
+
+/* --------------------------------------------------------------------------
+   Comment body rendered HTML
+   -------------------------------------------------------------------------- */
+.pd-comment-body p {
+    margin: 0;
+}
+
+.pd-comment-body p + p {
+    margin-top: 0.375rem;
+}
+
+/* --------------------------------------------------------------------------
+   Mention chips (rendered by MentionParser)
+   -------------------------------------------------------------------------- */
+.pd-mention {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.1em 0.45em;
+    border-radius: 9999px;
+    background-color: rgb(224 231 255); /* indigo-100 */
+    color: rgb(67 56 202); /* indigo-700 */
+    font-size: 0.8em;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: default;
+}
+
+.dark .pd-mention {
+    background-color: rgb(129 140 248 / 0.15);
+    color: rgb(165 180 252); /* indigo-300 */
+}
+
+/* --------------------------------------------------------------------------
+   Attachment cards
+   -------------------------------------------------------------------------- */
+.pd-attachment {
+    /* base styles already in Tailwind utility classes on the element */
+    text-decoration: none;
+}
+
+/* --------------------------------------------------------------------------
+   Composer
+   -------------------------------------------------------------------------- */
+.pd-composer {
+    /* Layout handled inline via Tailwind */
+}
+
+/* Both layers must have IDENTICAL typography and box metrics, or the text drifts apart */
+.pd-mention-field textarea {
+    scrollbar-width: thin;
+}
+
+/* ===== Yellow theme (matches the window accent) ===== */
+
+/* Tabs */
+.rw-tab--active {
+    color: #92400e;
+    border-bottom-color: #facc15;
+}
+.dark .rw-tab--active {
+    color: #fde047;
+    border-bottom-color: #facc15;
+}
+.rw-tab-badge {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+.dark .rw-tab-badge {
+    background-color: rgb(250 204 21 / 0.15);
+    color: #fde047;
+}
+
+/* Selected (focused) text area */
+.pd-field:focus {
+    border-color: #facc15 !important;
+    box-shadow: 0 0 0 3px rgb(250 204 21 / 0.3) !important;
+    outline: none !important;
+}
+
+/* Mentions: chips in comments and the chips under the field */
+.pd-mention {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+.dark .pd-mention {
+    background-color: rgb(250 204 21 / 0.15);
+    color: #fde047;
+}
+
+/* Mention dropdown */
+.pd-mention-option:hover,
+.pd-mention-option:focus {
+    background-color: #fef3c7;
+}
+.dark .pd-mention-option:hover,
+.dark .pd-mention-option:focus {
+    background-color: rgb(250 204 21 / 0.12);
+}
+
+/* Deep-linked comment highlight (soft yellow instead of indigo) */
+.pd-comment--focused {
+    border-color: rgb(250 204 21 / 0.6);
+    background-color: #fffbeb;
+}
+.dark .pd-comment--focused {
+    border-color: rgb(250 204 21 / 0.4);
+    background-color: rgb(250 204 21 / 0.07);
+}
+@keyframes pd-highlight-pulse {
+    0%,
+    100% {
+        box-shadow: 0 0 0 0 rgb(250 204 21 / 0);
+    }
+    40% {
+        box-shadow: 0 0 0 4px rgb(250 204 21 / 0.4);
+    }
+}
+
+@keyframes pd-reveal {
+    from {
+        opacity: var(--pd-reveal-start-opacity, 0.65);
+        translate: 0 -4px;
+    }
+}
+
+.pd-comment--highlight,
+.dark .pd-comment--highlight {
+    border-color: #facc15;
+}
+
+/* ===== Tab hover ===== */
+
+.rw-tab {
+    position: relative;
+    background: transparent;
+    transition:
+        color 0.15s ease,
+        background-color 0.15s ease;
+}
+
+/* inactive tabs: soft yellow tint, no gray box */
+.rw-tab:not(.rw-tab--active):hover {
+    background-color: rgb(250 204 21 / 0.12);
+    color: #92400e;
+}
+.dark .rw-tab:not(.rw-tab--active):hover {
+    background-color: rgb(250 204 21 / 0.1);
+    color: #fde047;
+}
+
+/* the active tab keeps its look on hover */
+.rw-tab--active:hover {
+    background-color: rgb(250 204 21 / 0.08);
+    color: #92400e;
+}
+.dark .rw-tab--active:hover {
+    background-color: rgb(250 204 21 / 0.08);
+    color: #fde047;
+}
+
+/* underline preview on hover for inactive tabs */
+.rw-tab:not(.rw-tab--active):hover {
+    border-bottom-color: rgb(250 204 21 / 0.5);
+}
+
+/* keyboard focus */
+.rw-tab:focus-visible {
+    outline: 2px solid #facc15;
+    outline-offset: -2px;
+}
+
+.pd-mention-option.is-active {
+    background-color: #fef3c7;
+}
+.dark .pd-mention-option.is-active {
+    background-color: rgb(250 204 21 / 0.12);
+}
+
+/* --------------------------- */
+
+/* Collapsible main composer */
+.pd-composer-toggle {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.625rem;
+    border: 1px solid var(--rw-border, rgb(229 231 235));
+    border-radius: 0.625rem;
+    background: transparent;
+    color: rgb(107 114 128);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.25;
+    cursor: pointer;
+    transition:
+        background-color 0.15s ease,
+        color 0.15s ease,
+        border-color 0.15s ease;
+}
+
+.dark .pd-composer-toggle {
+    color: rgb(161 161 170);
+}
+
+.pd-composer-toggle:hover {
+    background-color: rgb(250 204 21 / 0.1);
+    border-color: rgb(250 204 21 / 0.6);
+    color: #92400e;
+}
+
+.dark .pd-composer-toggle:hover {
+    color: #fde047;
+}
+
+.pd-composer-toggle:focus-visible {
+    outline: 2px solid #facc15;
+    outline-offset: 2px;
+}
+
+.pd-composer-chevron {
+    transition: transform 0.2s ease;
+}
+
+/* --------------------------- */
+
+/* New comments pill */
+.pd-new-pill {
+    position: sticky;
+    top: 2.75rem; /* just below the sticky window tabs */
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    width: fit-content;
+    margin-inline: auto;
+    padding: 0.25rem 0.75rem;
+    border: 0;
+    border-radius: 9999px;
+    background: #facc15;
+    color: #422006;
+    font-size: 0.75rem;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+.pd-new-pill:hover {
+    background: #eab308;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .pd-new-pill {
+        --pd-reveal-start-opacity: 0;
+        animation: pd-reveal 180ms ease-out;
+    }
+
+    .pd-comment--highlight {
+        animation: pd-reveal 180ms ease-out, pd-highlight-pulse 1.4s ease-out;
+    }
+}

@@ -1,0 +1,76 @@
+/* Custom Cancel Button Styling */
+.fi-btn.fi-ac-cancel {
+    @apply rounded-lg border transition-colors;
+    background-color: #ffffff;
+    border-color: #e5e7eb;
+    color: var(--fab-cancel-text);
+}
+.fi-btn.fi-ac-cancel:hover {
+    background-color: var(--fab-cancel-hover-bg);
+    border-color: var(--fab-cancel-hover-border);
+}
+
+/* Custom "Save As Draft" Button Styling */
+.fi-btn.fi-ac-secondary {
+    @apply rounded-lg border font-semibold transition-colors;
+    background-color: var(--fab-secondary-bg);
+    border-color: var(--fab-secondary-border);
+    color: var(--fab-secondary-text);
+}
+.fi-btn.fi-ac-secondary:hover {
+    background-color: var(--fab-secondary-hover-bg);
+}
+
+/* Custom "Create Project" Button Styling */
+.fi-btn.fi-ac-primary {
+    @apply rounded-lg border font-bold tracking-wide transition-all scale-100 hover:scale-[1.02] active:scale-[0.98];
+    background-color: var(--fab-primary-bg);
+    border-color: var(--fab-primary-border);
+    color: var(--fab-primary-text);
+}
+.fi-btn.fi-ac-primary:hover {
+    background-color: var(--fab-primary-hover-bg);
+    color: var(--fab-primary-hover-text);
+}
+
+.fi-btn.fi-ac-cancel {
+    margin-inline-end: auto; /* ← this is what pushes everything else to the right */
+}
+
+.fi-sc-actions.fi-sticky .fi-ac {
+    margin-inline: calc(
+        var(--spacing) * -0
+    ); /* here we can increase the width of the sticky  bottom form action bar */
+    --tw-ring-color: rgb(202, 192, 192);
+}
+
+.fi-modal-window {
+    transition-duration: 600ms; /* Adjust: 500ms - 800ms for desired speed */
+    transition-timing-function: cubic-bezier(
+        0.16,
+        1,
+        0.3,
+        1
+    ); /* Smooth elastic ease-out */
+}
+
+/* Slow down the dark background backdrop overlay fade */
+.fi-modal-close-overlay {
+    transition-duration: 500ms;
+}
+
+/* --------------- */
+
+.report-type-toggle-tabs {
+    gap: 0.75rem;
+}
+
+.report-type-toggle-tabs button {
+    border-radius: 0.75rem;
+    padding: 0.625rem 1.25rem;
+    font-weight: 600;
+}
+
+.report-type-toggle-tabs button[aria-checked="true"] {
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+}

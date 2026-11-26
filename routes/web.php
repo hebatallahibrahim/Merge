@@ -40,3 +40,6 @@ Route::middleware('throttle:30,1')->group(function () {
     Route::get('/choose-location/{token}', [ChooseLocationController::class, 'show'])->name('choose-location.show');
     Route::post('/choose-location/{token}', [ChooseLocationController::class, 'store'])->name('choose-location.store');
 });
+
+// The CRS module's own routes.
+require __DIR__.'/crs.php';

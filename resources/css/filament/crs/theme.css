@@ -1,0 +1,27 @@
+@import "../../../../vendor/filament/filament/resources/css/theme.css";
+
+@import "./partials/main.css";
+@import "./partials/form-filter.css";
+@import "./partials/grid-content.css";
+@import "./partials/report-tabs.css";
+@import "./partials/resource-list-tabs.css";
+@import "./partials/table-header.css";
+@import "./partials/nav-scroll-bar.css";
+@import "./partials/widget-icons.css";
+@import "./partials/search-table.css";
+@import "./partials/form-actions.css";
+@import "./partials/topbar.css";
+@import "./partials/sidebar.css";
+@import "./partials/sections.css";
+@import "./partials/forms.css";
+@import "./partials/breadcrumbs.css";
+@import "./partials/discussion.css";
+@import "./partials/profile-photo.css";
+@import "./partials/module-menu.css";
+@import "./partials/action-bar.css";
+
+@source '../../../../app/Crs/Filament/**/*';
+@source '../../../../resources/views/crs/filament/**/*';
+@source '../../../../resources/views/vendor/**/*';
+@source '../../../../resources/views/crs/livewire/**/*';
+@source '../../../../resources/views/components/crs/user-avatar.blade.php';

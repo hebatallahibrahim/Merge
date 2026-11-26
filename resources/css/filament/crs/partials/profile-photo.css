@@ -1,0 +1,29 @@
+.user-avatar__photo:not([src]),
+.user-avatar__photo:not([src]) ~ .user-avatar__preview {
+    display: none;
+}
+
+.user-avatar__photo[src] + .user-avatar__initials {
+    visibility: hidden;
+}
+
+.fi-topbar-ctn:has(.fi-modal-open .profile-photo-modal) {
+    z-index: 100;
+    overflow: visible;
+}
+
+.fi-modal-window-ctn:has(> .profile-photo-modal) {
+    grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+.profile-photo-modal [data-field-wrapper] {
+    text-align: center;
+}
+
+.profile-photo-modal .fi-fo-file-upload-editor :is(.cropper-view-box, .cropper-face) {
+    border-radius: 50%;
+}
+
+.user-avatar__preview {
+    cursor: zoom-in;
+}
