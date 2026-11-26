@@ -6,11 +6,14 @@ namespace App\Filament\Resources\EngineeringTemplates\Pages;
 
 use App\Filament\Resources\EngineeringTemplates\EngineeringTemplateResource;
 use App\Filament\Resources\EngineeringTemplates\Schemas\EngineeringTemplateForm;
+use App\Filament\Support\EditToolbar;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 
 class EditEngineeringTemplate extends EditRecord
 {
+    use EditToolbar;
+
     protected static string $resource = EngineeringTemplateResource::class;
 
     /** @var array<int, int> */
@@ -18,7 +21,7 @@ class EditEngineeringTemplate extends EditRecord
 
     protected function getHeaderActions(): array
     {
-        return [DeleteAction::make()];
+        return [...$this->editToolbarActions(), DeleteAction::make()];
     }
 
     protected function mutateFormDataBeforeFill(array $data): array
