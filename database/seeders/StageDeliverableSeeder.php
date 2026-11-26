@@ -6,6 +6,7 @@ namespace Database\Seeders;
 
 use App\Domain\Engineering\Models\EngineeringStage;
 use App\Domain\Engineering\Models\StageDeliverableDefinition;
+use App\Domain\Engineering\Support\FieldFormCatalogue;
 use Illuminate\Database\Seeder;
 
 /**
@@ -127,11 +128,12 @@ class StageDeliverableSeeder extends Seeder
             ]);
         }
 
-        // The one item that is a field form under the sheet's own name: filling
-        // E02 in on screen hands it in (see the engineering_form_records migration).
-        StageDeliverableDefinition::where('type', 'form')
-            ->where('name', 'Recommended drilling location and target depth')
-            ->whereNull('form_code')
-            ->update(['form_code' => 'E02']);
+        // Each "form" item is handed in by filling its form in on screen.
+        foreach (FieldFormCatalogue::EVIDENCE_FORMS as $name => $code) {
+            StageDeliverableDefinition::where('type', 'form')
+                ->where('name', $name)
+                ->whereNull('form_code')
+                ->update(['form_code' => $code]);
+        }
     }
 }

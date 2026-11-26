@@ -8,6 +8,7 @@ use App\Domain\Document\Models\ProjectDocument;
 use App\Domain\Engineering\Actions\ApproveEngineeringStage;
 use App\Domain\Engineering\Actions\ChooseEngineeringStages;
 use App\Domain\Engineering\Actions\RemoveEngineeringTemplate;
+use App\Domain\Engineering\Actions\SaveFieldForm;
 use App\Domain\Engineering\Actions\SaveStagesAsTemplate;
 use App\Domain\Engineering\Actions\SetStageRequirements;
 use App\Domain\Engineering\Actions\SubmitStageDeliverable;
@@ -17,11 +18,13 @@ use App\Domain\Engineering\Models\EngineeringTemplate;
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Engineering\Models\StageDeliverableDefinition;
 use App\Domain\Engineering\Models\WellTypeStage;
+use App\Domain\Engineering\Support\FieldFormCatalogue;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\States\Cancelled;
 use App\Domain\Project\States\Closed;
 use App\Filament\Support\DomainStep;
 use App\Filament\Support\EvidenceUploads;
+use App\Filament\Support\FieldFormSchema;
 use App\Notifications\TeamNotifier;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -37,6 +40,7 @@ use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Fieldset;
+use Filament\Schemas\Components\Group;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\DB;
@@ -159,6 +163,23 @@ class EngineeringStagesRelationManager extends RelationManager
         $definition = self::definition($definitionId);
 
         return $definition === null || (! $definition->isText() && ! $definition->isLink());
+    }
+
+    /** "How is it stored?" for an item filled in on screen. */
+    private const SOURCE_FORM = 'form';
+
+    /**
+     * The on-screen form that hands this item in, if it has one. A form
+     * tied to another stage would file its record there, so it is not
+     * offered here.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function screenForm(mixed $definitionId, ProjectEngineeringStage $stage): ?array
+    {
+        $form = FieldFormCatalogue::find(self::definition($definitionId)?->form_code);
+
+        return $form !== null && ($form['stage'] === null || $form['stage'] === $stage->stage) ? $form : null;
     }
 
     private static function wantsLinks(callable $get): bool
@@ -641,13 +662,23 @@ class EngineeringStagesRelationManager extends RelationManager
                                         .($d->is_required ? " (needs {$d->minimum_count})" : ' (optional)')])
                                     ->all())
                                 ->live()
+                                // A form item opens on its form; the scanned
+                                // paper sheet can still be linked or uploaded.
+                                ->afterStateUpdated(function (mixed $state, callable $set) use ($record): void {
+                                    $form = self::screenForm($state, $record);
+                                    $set('source', $form !== null ? self::SOURCE_FORM : ProjectDocument::SOURCE_LINK);
+                                    $set('form', $form !== null
+                                        ? FieldFormSchema::blank($form) + ['recorded_by_name' => auth()->user()?->name]
+                                        : []);
+                                })
                                 ->required(),
                             Radio::make('source')
                                 ->label('How is it stored?')
-                                ->options([
-                                    ProjectDocument::SOURCE_LINK => 'Links (Drive, or anywhere else)',
-                                    ProjectDocument::SOURCE_UPLOAD => 'Upload files',
-                                ])
+                                ->options(fn (callable $get): array => (self::screenForm($get('definition_id'), $record) !== null
+                                    ? [self::SOURCE_FORM => 'Fill in the form on screen'] : []) + [
+                                        ProjectDocument::SOURCE_LINK => 'Links (Drive, or anywhere else)',
+                                        ProjectDocument::SOURCE_UPLOAD => 'Upload files',
+                                    ])
                                 ->default(ProjectDocument::SOURCE_LINK)
                                 ->live()
                                 ->visible(fn (callable $get): bool => self::takesFiles($get('definition_id')))
@@ -672,11 +703,45 @@ class EngineeringStagesRelationManager extends RelationManager
                                 ->rows(4)
                                 ->visible(fn (callable $get): bool => self::definition($get('definition_id'))?->isText() ?? false)
                                 ->required(fn (callable $get): bool => self::definition($get('definition_id'))?->isText() ?? false),
-                            Textarea::make('note')->rows(2),
+                            Group::make(fn (callable $get): array => ($form = self::screenForm($get('definition_id'), $record)) !== null
+                                ? FieldFormSchema::components($form) : [])
+                                ->statePath('form')
+                                ->visible(fn (callable $get): bool => $get('source') === self::SOURCE_FORM
+                                    && self::screenForm($get('definition_id'), $record) !== null),
+                            Textarea::make('note')->rows(2)
+                                ->visible(fn (callable $get): bool => $get('source') !== self::SOURCE_FORM),
                         ])
                         ->action(function (ProjectEngineeringStage $record, array $data): void {
                             $added = 0;
                             $definition = StageDeliverableDefinition::findOrFail($data['definition_id']);
+
+                            // Handed in as a field form record: it counts as
+                            // this item (FieldFormEvidence) and waits for its
+                            // check under Field forms, like one filled in there.
+                            if (($data['source'] ?? null) === self::SOURCE_FORM && ($form = self::screenForm($definition->getKey(), $record)) !== null) {
+                                $saved = null;
+                                $answers = (array) ($data['form'] ?? []);
+
+                                $done = DomainStep::attempt(function () use ($record, $form, $answers, &$saved) {
+                                    $saved = app(SaveFieldForm::class)->handle(
+                                        project: $record->project,
+                                        code: $form['code'],
+                                        answers: $answers,
+                                        submit: true,
+                                        recordedByName: $answers['recorded_by_name'] ?? null,
+                                    );
+                                });
+
+                                if ($done) {
+                                    $this->dispatch('project-updated');
+                                    Notification::make()->success()
+                                        ->title("{$saved->reference()} handed in")
+                                        ->body('It counts for this stage and waits for its check under Field forms.')
+                                        ->send();
+                                }
+
+                                return;
+                            }
                             $source = $definition->isLink() ? ProjectDocument::SOURCE_LINK : ($data['source'] ?? null);
 
                             $done = DomainStep::attempt(function () use ($record, $data, $definition, $source, &$added) {

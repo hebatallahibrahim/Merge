@@ -94,8 +94,9 @@ class FieldFormsTest extends TestCase
     {
         $forms = FieldFormCatalogue::all();
 
+        // P01 to P03 are our own, for the form items the workbook has no sheet for.
         $this->assertSame(
-            array_map(fn (int $n): string => sprintf('E%02d', $n), range(1, 18)),
+            ['P01', 'P02', 'P03', ...array_map(fn (int $n): string => sprintf('E%02d', $n), range(1, 18))],
             array_keys($forms),
         );
 
@@ -323,7 +324,8 @@ class FieldFormsTest extends TestCase
         $project = $this->project();
         $stage = $this->stage($project, EngineeringStage::DrillingAndCompletion);
 
-        $this->save($project, 'E05', ['shift_date' => '2026-11-20'], submit: true);
+        // E06 is filled in at this stage but no evidence item names it.
+        $this->save($project, 'E06', ['completion_date' => '2026-11-20'], submit: true);
 
         $this->assertSame(0, $stage->submissions()->count());
         $this->assertSame(ProjectEngineeringStage::PENDING, $stage->refresh()->status);
