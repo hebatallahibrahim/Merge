@@ -330,6 +330,9 @@
 
     html:not(.wms-nav-open) .fi-sidebar-group-items > .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-label {
         font-weight: 700;
+        /* Bold "Performance" was 1px wider than the rail and broke as
+           "Performanc / e"; a hair tighter keeps it on one line. */
+        letter-spacing: -0.02em;
     }
 
     /* Badge on the icon's corner. */

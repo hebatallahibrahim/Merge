@@ -216,4 +216,23 @@ class ProjectFinanceTest extends TestCase
         $this->assertSame($this->finance->id, (int) $log->changed_by);
         $this->assertCount(1, $price->history());
     }
+
+    public function test_an_instalment_cannot_be_more_than_its_share_of_the_contract(): void
+    {
+        // QA recorded $10,000 as the 70% of a $4,500 contract.
+        $project = $this->project(['contracted_amount' => 4500]);
+        $tab = fn () => Livewire::test(PaymentsRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class]);
+        $out = fn (float $amount): array => [
+            'direction' => ProjectPayment::DIRECTION_OUT, 'installment_percentage' => 70,
+            'amount' => $amount, 'occurred_at' => today()->toDateString(),
+        ];
+
+        $tab()->callAction(TestAction::make('record')->table(), data: $out(10000))
+            ->assertHasActionErrors(['amount']);
+
+        $tab()->callAction(TestAction::make('record')->table(), data: $out(3150))
+            ->assertHasNoActionErrors();
+
+        $this->assertSame(1, $project->payments()->where('direction', ProjectPayment::DIRECTION_OUT)->count());
+    }
 }

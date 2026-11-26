@@ -95,7 +95,12 @@ class User extends Authenticatable implements FilamentUser
 
         $granted = $this->staff_permissions ?? [];
 
-        // Managing reports includes running them.
+        // Managing reports includes running them. A Viewer is read-only, so
+        // a "manage" tick on one only lets them run reports.
+        if ($this->role === UserRole::Viewer && $permission === StaffPermission::ManageReports) {
+            return false;
+        }
+
         return in_array($permission->value, $granted, true)
             || ($permission === StaffPermission::ViewReports && in_array(StaffPermission::ManageReports->value, $granted, true));
     }

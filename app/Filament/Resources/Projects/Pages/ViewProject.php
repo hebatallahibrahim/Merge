@@ -149,7 +149,11 @@ class ViewProject extends ViewRecord
                     : 'The charity has not finished the terms yet. Still missing: '.implode(', ', $contract()?->missingTerms() ?? []).'.')
                 ->modalContent(fn (): ViewContract => view('filament.projects.agreement-summary', ['contract' => $contract()]))
                 ->modalSubmitActionLabel('Accept')
-                ->schema([
+                // Terms not finished: the partner may read what there is,
+                // but there is nothing to accept yet (QA filled the form in
+                // only to be refused on submit).
+                ->modalSubmitAction(fn (Action $action): Action|false => $contract()?->missingTerms() === [] ? $action : false)
+                ->schema(fn (): array => $contract()?->missingTerms() !== [] ? [] : [
                     Checkbox::make('read')
                         ->label('I have read the agreement and accept its terms on behalf of the partner.')
                         ->accepted()

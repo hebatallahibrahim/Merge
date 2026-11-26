@@ -76,6 +76,18 @@ class PaymentsRelationManager extends RelationManager
         return $amount === null ? '—' : (string) Number::currency($amount, $this->project()->currency ?? 'USD');
     }
 
+    /** The most an instalment to the partner can be, when the contract has a price. */
+    private function installmentShare(?string $direction, mixed $percentage): ?float
+    {
+        $price = $this->project()->contracted_amount;
+
+        if ($direction !== ProjectPayment::DIRECTION_OUT || blank($percentage) || $price === null || (float) $price <= 0) {
+            return null;
+        }
+
+        return round((float) $price * (int) $percentage / 100, 2);
+    }
+
     /** The figures in one line, for the charity's staff. */
     private function summary(): string
     {
@@ -110,7 +122,17 @@ class PaymentsRelationManager extends RelationManager
                 ->disabledOn('edit'),
 
             // A negative "payment" would quietly cut the funds on record.
-            TextInput::make('amount')->numeric()->prefix('$')->minValue(0.01)->required(),
+            TextInput::make('amount')->numeric()->prefix('$')->minValue(0.01)->required()
+                // An instalment is its share of the contract price (70% or
+                // 30%). QA recorded $10,000 as the 70% of a $4,500 contract;
+                // anything beyond the contract is an "Other expense".
+                ->rule(fn (callable $get): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($get): void {
+                    $share = $this->installmentShare($get('direction'), $get('installment_percentage'));
+
+                    if ($share !== null && (float) $value > $share + 0.005) {
+                        $fail('The '.$get('installment_percentage').'% instalment of this contract is '.$this->money($share).'. Record anything beyond it as an other expense.');
+                    }
+                }),
 
             Select::make('installment_percentage')
                 ->label('Installment')

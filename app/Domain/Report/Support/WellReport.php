@@ -42,6 +42,12 @@ final class WellReport
     /** Shown when a new report is opened, as in the CRS. */
     public const DEFAULT_COLUMNS = ['project_id', 'stage', 'country', 'well_type', 'partner', 'funding', 'received_on'];
 
+    /** Amounts, shown with two decimals on screen. */
+    public const MONEY_COLUMNS = ['budget', 'received', 'committed', 'paid', 'expenses', 'gap', 'balance'];
+
+    /** How a well came in, in words. */
+    public const SOURCES = ['gift' => 'From a gift', 'manual' => 'Entered manually', 'imported' => 'Imported'];
+
     /**
      * @return array<string, array{label: string, options: ?Closure}>
      *                                                                options null: a free text or year field
@@ -56,7 +62,7 @@ final class WellReport
             'implementer_id' => ['label' => 'Partner', 'options' => fn (): array => Implementer::orderBy('name')->pluck('name', 'id')->all()],
             'status' => ['label' => 'Stage', 'options' => fn (): array => self::stages()],
             'payment_status' => ['label' => 'Funding', 'options' => fn (): array => collect(PaymentStatus::cases())->mapWithKeys(fn (PaymentStatus $c): array => [$c->value => $c->label()])->all()],
-            'entry_source' => ['label' => 'Source', 'options' => fn (): array => ['gift' => 'From a gift', 'manual' => 'Entered manually', 'imported' => 'Imported']],
+            'entry_source' => ['label' => 'Source', 'options' => fn (): array => self::SOURCES],
             'project_owner_id' => ['label' => 'Owner', 'options' => fn (): array => User::orderBy('name')->get()->reject(fn (User $u): bool => $u->isPartner())->pluck('name', 'id')->all()],
             'archived' => ['label' => 'Archived', 'options' => fn (): array => ['no' => 'Not archived', 'yes' => 'Archived only']],
         ];
@@ -99,7 +105,7 @@ final class WellReport
                 'village' => ['label' => 'Village', 'value' => fn (Project $p) => $p->village],
                 'well_type' => ['label' => 'Well type', 'value' => fn (Project $p) => $p->wellType?->name],
                 'partner' => ['label' => 'Partner', 'value' => fn (Project $p) => $p->implementer?->name],
-                'source' => ['label' => 'Source', 'value' => fn (Project $p) => $p->entry_source],
+                'source' => ['label' => 'Source', 'value' => fn (Project $p) => self::SOURCES[$p->entry_source] ?? $p->entry_source],
                 'dedication' => ['label' => 'Dedication', 'value' => fn (Project $p) => $p->dedication],
             ],
             'Dates & tracking' => [

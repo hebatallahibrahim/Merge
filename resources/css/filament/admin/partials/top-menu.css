@@ -22,8 +22,10 @@
     margin-inline-end: 0.75rem;
 }
 
-/* Centred in the bar on wide screens, as in the design. */
-@media (min-width: 1440px) {
+/* Centred in the bar on wide screens, as in the design. Only from 1680px:
+   below that the centred bar covered the "Main Menu / System Settings"
+   trail, so it sits at the right instead. */
+@media (min-width: 1680px) {
     .wms-top-menu {
         position: absolute;
         left: 50%;
@@ -231,4 +233,10 @@
 .fi-header-actions-ctn .fi-ac .fi-btn.fi-color-danger svg,
 .fi-header-actions-ctn .fi-ac .fi-btn.fi-color-danger .fi-icon {
     color: #dc2626 !important;
+}
+
+/* A page whose actions are all hidden for this person (a Viewer) still
+   gets the box from Filament; leave the empty card out. */
+.fi-header-actions-ctn:not(:has(.fi-btn, .fi-icon-btn, .fi-link)) {
+    display: none !important;
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Donations\Schemas;
 
+use App\Domain\Donation\Models\Donation;
 use App\Domain\Project\Models\Country;
 use App\Domain\Sponsorship\Models\SponsorshipItem;
 use Filament\Forms\Components\DateTimePicker;
@@ -23,7 +24,9 @@ class DonationForm
                 ->columnSpanFull()
                 ->columns(2)
                 ->schema([
-                    TextInput::make('reference')->required()->maxLength(255),
+                    TextInput::make('reference')->required()->maxLength(255)
+                        // A clash used to reach the database and end in an error page.
+                        ->unique(table: Donation::class, column: 'reference', ignoreRecord: true),
                     TextInput::make('donor_name')->maxLength(255),
 
                     Select::make('sponsorship_item_id')
@@ -66,7 +69,8 @@ class DonationForm
                 ->columns(2)
                 ->collapsed()
                 ->schema([
-                    TextInput::make('virtuous_gift_id')->label('Gift ID')->numeric(),
+                    TextInput::make('virtuous_gift_id')->label('Gift ID')->numeric()
+                        ->unique(table: Donation::class, column: 'virtuous_gift_id', ignoreRecord: true),
                     TextInput::make('virtuous_contact_id')->label('Contact ID')->numeric(),
                 ]),
         ]);

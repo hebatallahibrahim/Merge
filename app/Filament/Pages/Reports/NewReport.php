@@ -77,13 +77,17 @@ class NewReport extends Page implements HasSchemas, HasTable
 
     public function mount(): void
     {
-        $preset = filled(request()->query('preset'))
-            ? ReportPreset::query()->usableBy(auth()->user())->where('is_active', true)->find((int) request()->query('preset'))
-            : null;
-
         // "Run again" from the history.
         $run = filled(request()->query('run'))
             ? ReportRunResource::getEloquentQuery()->find((int) request()->query('run'))
+            : null;
+
+        // A run of a ready report reopens that report, so its name and the
+        // filters it asks for come back with it.
+        $presetKey = $run?->report_preset_id ?? request()->query('preset');
+
+        $preset = filled($presetKey)
+            ? ReportPreset::query()->usableBy(auth()->user())->where('is_active', true)->find((int) $presetKey)
             : null;
 
         $this->presetId = $preset?->getKey();
@@ -100,6 +104,11 @@ class NewReport extends Page implements HasSchemas, HasTable
             ...($run?->filters ?? $preset?->filters ?? []),
             ...$this->columnsToState($columns),
         ]);
+
+        // "Run again" means run it, not just fill the form in.
+        if ($run !== null) {
+            $this->generate();
+        }
     }
 
     public function preset(): ?ReportPreset
@@ -234,11 +243,19 @@ class NewReport extends Page implements HasSchemas, HasTable
         $columns = [];
 
         foreach ($this->applied['columns'] ?? [] as $key) {
-            $columns[] = TextColumn::make('report_'.$key)
+            $column = TextColumn::make('report_'.$key)
                 ->label($definitions[$key]['label'])
                 ->state(fn (Project $record): mixed => $definitions[$key]['value']($record))
-                ->placeholder('—')
-                ->wrap();
+                ->placeholder('—');
+
+            // Shown for reading; the Excel file keeps the plain values.
+            $columns[] = match (true) {
+                in_array($key, WellReport::MONEY_COLUMNS, true) => $column->numeric(decimalPlaces: 2),
+                in_array($key, ['latitude', 'longitude'], true) => $column->numeric(decimalPlaces: 5),
+                // An ID broken over four lines is hard to read or copy.
+                $key === 'project_id' => $column,
+                default => $column->wrap(),
+            };
         }
 
         return $table

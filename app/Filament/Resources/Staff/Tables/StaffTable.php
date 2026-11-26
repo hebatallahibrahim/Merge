@@ -26,7 +26,12 @@ class StaffTable
                 TextColumn::make('created_at')->label('Since')->date('d M Y')->sortable(),
             ])
             ->filters([SelectFilter::make('role')->options(StaffForm::roles())])
-            ->recordActions([EditAction::make(), DeleteAction::make()])
+            ->recordActions([
+                EditAction::make(),
+                // Not offered on your own login: it would be refused, and
+                // the modal used to stay open with no word why.
+                DeleteAction::make()->visible(fn ($record): bool => ! $record->is(auth()->user())),
+            ])
             ->defaultSort('name');
     }
 }

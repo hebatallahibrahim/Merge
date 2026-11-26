@@ -788,7 +788,13 @@ class EngineeringStagesRelationManager extends RelationManager
                         ->color('success')
                         ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled()
                             && ! $r?->is_recorded_outcome)
-                        ->schema([Textarea::make('note')->rows(2)])
+                        // Evidence still missing: say what, rather than take
+                        // a note that is then refused (found in QA).
+                        ->modalDescription(fn (ProjectEngineeringStage $record): ?string => $record->missingDeliverables() === []
+                            ? null
+                            : 'This stage cannot be approved yet. Still missing: '.implode('; ', $record->missingDeliverables()).'.')
+                        ->modalSubmitAction(fn (Action $action, ProjectEngineeringStage $record): Action|false => $record->missingDeliverables() === [] ? $action : false)
+                        ->schema(fn (ProjectEngineeringStage $record): array => $record->missingDeliverables() === [] ? [Textarea::make('note')->rows(2)] : [])
                         ->action(function (ProjectEngineeringStage $record, array $data): void {
                             if (! DomainStep::attempt(fn () => app(ApproveEngineeringStage::class)->handle($record, $data['note'] ?? null))) {
                                 return;
