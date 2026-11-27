@@ -92,7 +92,7 @@ class AdminPanelProvider extends PanelProvider
                 fn () => ChangeProfilePhotoAction::make(),
             ])
             ->sidebarWidth('15rem')
-            ->favicon(asset('crs/logo-hexa.png'))
+            ->favicon(asset('crs-assets/logo-hexa.png'))
             ->brandName('Baitulmaal')
             ->brandLogo(fn() => view('crs.filament.components.brand-logo'))
             // ->brandLogoHeight('3rem')

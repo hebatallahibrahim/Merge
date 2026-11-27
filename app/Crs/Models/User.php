@@ -25,6 +25,9 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
     // CRS roles were created for the 'web' guard; keep matching them.
     protected string $guard_name = 'web';
 
+    // 'users' is the wells accounts table.
+    protected $table = 'crs_users';
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasRoles, LogsActivity, Notifiable;
 

@@ -22,7 +22,10 @@ use App\Policies\ProjectPolicy;
 use App\Policies\SponsorshipItemPolicy;
 use App\Policies\StageDeliverableDefinitionPolicy;
 use App\Policies\WaitingListEntryPolicy;
+use App\Support\SqliteMysqlFunctions;
 use Filament\Actions\CreateAction;
+use Illuminate\Database\Events\ConnectionEstablished;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -55,5 +58,11 @@ class AppServiceProvider extends ServiceProvider
         // Page actions show as a toolbar of icons over labels (the CRS
         // dashboard design), so the "New ..." buttons need an icon too.
         CreateAction::configureUsing(fn (CreateAction $action) => $action->icon('heroicon-o-document-plus'));
+
+        // The CRS raw SQL uses MySQL functions; give SQLite (local, tests) stand-ins.
+        Event::listen(ConnectionEstablished::class, fn (ConnectionEstablished $event) => SqliteMysqlFunctions::register($event->connection));
+        foreach (DB::getConnections() as $connection) {
+            SqliteMysqlFunctions::register($connection);
+        }
     }
 }

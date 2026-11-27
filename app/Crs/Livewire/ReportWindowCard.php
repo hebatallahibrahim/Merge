@@ -252,10 +252,10 @@ class ReportWindowCard extends Component implements HasTable, HasForms, HasActio
     protected function getFilteredQuery()
     {
         $filters = $this->windowData['filters'] ?? [];
-        $query = Project::query()->where(fn($q) => $q->where('projects.status', '!=', ProjectStatus::Draft)->orWhereNull('projects.status'));
+        $query = Project::query()->where(fn($q) => $q->where('crs_projects.status', '!=', ProjectStatus::Draft)->orWhereNull('crs_projects.status'));
 
         if (!empty($this->hiddenProjectIds)) {
-            $query->whereNotIn('projects.id', $this->hiddenProjectIds);
+            $query->whereNotIn('crs_projects.id', $this->hiddenProjectIds);
         }
 
         foreach ($filters as $key => $value) {
@@ -269,7 +269,7 @@ class ReportWindowCard extends Component implements HasTable, HasForms, HasActio
                         $query->whereYear('start_date', $value);
                     }
                 } elseif ($key === 'category_id') {
-                    $query->where('projects.category_id', $value);
+                    $query->where('crs_projects.category_id', $value);
                 } else {
                     $query->where($key, $value);
                 }

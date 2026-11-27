@@ -106,7 +106,7 @@ class CountryHelper
     }
 
     /** SQL expression for a trusted project table name or alias. */
-    public static function programCountryCode(string $table = 'projects'): string
+    public static function programCountryCode(string $table = 'crs_projects'): string
     {
         return "CASE UPPER(TRIM({$table}.country))
             WHEN 'TURKIYE/N.SYRIA' THEN 'TS'

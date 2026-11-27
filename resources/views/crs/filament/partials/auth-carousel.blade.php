@@ -1,17 +1,17 @@
 <div x-data="{
     activeSlide: 0,
     slides: [{
-            image: '{{ asset('crs/images/slide1.jpg') }}',
+            image: '{{ asset('crs-assets/images/slide1.jpg') }}',
             title: 'Effortlessly oversee all your vendors from a single, intelligent dashboard.',
             subtitle: 'Stay in control and keep your business operations seamless'
         },
         {
-            image: '{{ asset('crs/images/slide2.jpg') }}',
+            image: '{{ asset('crs-assets/images/slide2.jpg') }}',
             title: 'Turn your compassion into hope with real-time impact metrics.',
             subtitle: 'Empowering communities through efficient project delivery'
         },
         {
-            image: '{{ asset('crs/images/slide3.jpg') }}',
+            image: '{{ asset('crs-assets/images/slide3.jpg') }}',
             title: 'Streamlined logistics and automated resource tracking.',
             subtitle: 'Optimize workflows with integrated administrative tools'
         }
@@ -36,7 +36,7 @@
 
     {{-- Top Brand Logo --}}
     <div class="relative z-10">
-        <img src="{{ asset('crs/images/favicon5.png') }}" alt="Logo" class="h-28 w-auto object-contain">
+        <img src="{{ asset('crs-assets/images/favicon5.png') }}" alt="Logo" class="h-28 w-auto object-contain">
     </div>
 
     {{-- Bottom Slide Content --}}

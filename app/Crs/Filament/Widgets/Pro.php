@@ -99,32 +99,32 @@ class Pro extends BaseWidget
         return $table
             ->query(
                 Category::query()
-                    ->join('projects', 'projects.category_id', '=', 'categories.id')
+                    ->join('crs_projects', 'crs_projects.category_id', '=', 'categories.id')
                     ->selectRaw('
                         categories.id,
                         categories.name,
-                        COUNT(projects.id) as projects_count,
+                        COUNT(crs_projects.id) as projects_count,
 
-                        SUM(projects.shelter)as total_shelter,
-                        SUM(projects.liters)as total_liters,
-                        SUM(projects.wells)as total_wells,
-                        SUM(projects.families_households)as total_families,
-                        SUM(projects.individuals)as total_individuals,
-                        SUM(projects.total_beneficiaries)as total_beneficiaries,
-                        SUM(projects.meals)as total_meals,
-                        SUM(projects.masjid)as total_masjid,
-                        SUM(projects.orphans)as total_orphans,
+                        SUM(crs_projects.shelter)as total_shelter,
+                        SUM(crs_projects.liters)as total_liters,
+                        SUM(crs_projects.wells)as total_wells,
+                        SUM(crs_projects.families_households)as total_families,
+                        SUM(crs_projects.individuals)as total_individuals,
+                        SUM(crs_projects.total_beneficiaries)as total_beneficiaries,
+                        SUM(crs_projects.meals)as total_meals,
+                        SUM(crs_projects.masjid)as total_masjid,
+                        SUM(crs_projects.orphans)as total_orphans,
 
                         (                
-                            SUM(projects.shelter) +
-                            SUM(projects.liters) +
-                            SUM(projects.wells) +
-                            SUM(projects.families_households) +
-                            SUM(projects.individuals) +
-                            SUM(projects.total_beneficiaries) +
-                            SUM(projects.meals) +
-                            SUM(projects.masjid) +
-                            SUM(projects.orphans) 
+                            SUM(crs_projects.shelter) +
+                            SUM(crs_projects.liters) +
+                            SUM(crs_projects.wells) +
+                            SUM(crs_projects.families_households) +
+                            SUM(crs_projects.individuals) +
+                            SUM(crs_projects.total_beneficiaries) +
+                            SUM(crs_projects.meals) +
+                            SUM(crs_projects.masjid) +
+                            SUM(crs_projects.orphans) 
                         ) as grand_total
                     ')
                     ->groupBy('categories.id', 'categories.name')

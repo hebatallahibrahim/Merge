@@ -20,8 +20,8 @@
     <div class="tgrid">
         @php
         $logoMap = [
-            'baitulmaal' => asset('crs/logos/baitulmaal_logo.jfif'),
-            'aidcouncil' => asset('crs/logos/aidcouncil.png'),
+            'baitulmaal' => asset('crs-assets/logos/baitulmaal_logo.jfif'),
+            'aidcouncil' => asset('crs-assets/logos/aidcouncil.png'),
         ];
         @endphp
         @foreach($tenants as $tenant)

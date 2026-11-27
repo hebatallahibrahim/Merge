@@ -110,7 +110,7 @@ class MigrateCityToCityNewCommand extends Command
         ini_set('memory_limit', '768M');
         $this->warn('DRY RUN - showing distinct city mappings (no changes written).');
 
-        $pairs = DB::table('projects')
+        $pairs = DB::table('crs_projects')
             ->whereNotNull('city')
             ->where('city', '!=', '')
             ->select('city', 'country')

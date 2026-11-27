@@ -114,7 +114,7 @@ class ProjectCode
     /** Next free 5-digit number for the year (deleted projects included, numbers are never reused). */
     public static function nextSequence(int|string $year): int
     {
-        $max = DB::table('projects')
+        $max = DB::table('crs_projects')
             ->where('project_code', 'like', "P-%-%-{$year}-%")
             ->selectRaw('MAX(CAST(RIGHT(project_code, 5) AS UNSIGNED)) as m')
             ->value('m');
@@ -149,7 +149,7 @@ class ProjectCode
 
         // Loaded once (a few thousand small rows): paginating with chunk() while updating
         // the filtered column would skip rows.
-        $rows = DB::table('projects')
+        $rows = DB::table('crs_projects')
             ->whereNull('project_code')
             ->get(['id', 'serial_no', 'office', 'category_id', 'sub_category_id', 'start_date', 'created_at'])
             ->map(function ($p) use ($sectorCodes) {
@@ -171,7 +171,7 @@ class ProjectCode
             foreach ($rows as $p) {
                 $next[$p->year] ??= self::nextSequence($p->year);
                 $code = sprintf('P-%s-%s-%s-%05d', $p->office_code, strtoupper($p->program_code), $p->year, $next[$p->year]++);
-                DB::table('projects')->where('id', $p->id)->update(['project_code' => $code]);
+                DB::table('crs_projects')->where('id', $p->id)->update(['project_code' => $code]);
                 $count++;
             }
         });

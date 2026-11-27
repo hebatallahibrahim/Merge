@@ -83,7 +83,7 @@ class DraftProjects extends ManageRecords
             ->addSelect([
                 'has_impact_rows' => DB::table('nationality_project')
                     ->selectRaw('1')
-                    ->whereColumn('nationality_project.project_id', 'projects.id')
+                    ->whereColumn('nationality_project.project_id', 'crs_projects.id')
                     ->limit(1),
             ]);
     }

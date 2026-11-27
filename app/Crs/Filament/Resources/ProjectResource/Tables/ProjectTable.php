@@ -227,10 +227,10 @@ class ProjectTable
                             : [$code];
 
                         return $query->where(function (Builder $query) use ($pattern, $codes): void {
-                            $query->whereRaw("LOWER(projects.country) LIKE ? ESCAPE '!'", [$pattern]);
+                            $query->whereRaw("LOWER(crs_projects.country) LIKE ? ESCAPE '!'", [$pattern]);
 
                             if ($codes !== []) {
-                                $country = $query->getQuery()->raw('UPPER(TRIM(projects.country))');
+                                $country = $query->getQuery()->raw('UPPER(TRIM(crs_projects.country))');
                                 $query->orWhereIn($country, $codes);
                             }
                         });

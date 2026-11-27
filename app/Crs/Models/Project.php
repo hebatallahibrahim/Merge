@@ -19,6 +19,9 @@ use Spatie\Activitylog\Support\LogOptions;
 
 class Project extends Model
 {
+    // 'projects' is the wells table; CRS programmes live in crs_projects.
+    protected $table = 'crs_projects';
+
     // use BelongsToTenant;
     use HasFactory;
     use LogsActivity;

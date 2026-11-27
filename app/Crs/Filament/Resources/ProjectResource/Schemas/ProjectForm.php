@@ -84,7 +84,7 @@ class ProjectForm
                             ->dehydrated(fn(): bool => self::canEditProjectCode())
                             ->regex(ProjectCode::PATTERN)
                             ->validationMessages(['regex' => 'Use the format P-KE-EDU-2026-00001.'])
-                            ->unique('projects', 'project_code', ignoreRecord: true)
+                            ->unique('crs_projects', 'project_code', ignoreRecord: true)
                             ->maxLength(25)
                             ->extraInputAttributes([
                                 'class' => 'font-mono font-semibold tracking-wide',

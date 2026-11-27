@@ -25,7 +25,7 @@ class DashboardMetricsService
      * Applies year (by start_date), sector (including sub-categories), country, and status.
      * Works on Eloquent and base builders; $table is the projects table or its alias.
      */
-    public function applyFilters(EloquentBuilder|QueryBuilder $query, ?DashboardFilters $f, string $table = 'projects'): EloquentBuilder|QueryBuilder
+    public function applyFilters(EloquentBuilder|QueryBuilder $query, ?DashboardFilters $f, string $table = 'crs_projects'): EloquentBuilder|QueryBuilder
     {
         if (!$f) {
             return $query;
@@ -169,7 +169,7 @@ class DashboardMetricsService
 
         return $this->remember("impact.{$f->key()}", 1800, function () use ($f): array {
             $sums = DB::table('nationality_project')
-                ->whereIn('project_id', $this->programs($f)->select('projects.id'))
+                ->whereIn('project_id', $this->programs($f)->select('crs_projects.id'))
                 ->selectRaw('COALESCE(SUM(individuals), 0) as individuals, COALESCE(SUM(families_households), 0) as families')
                 ->first();
 
@@ -257,7 +257,7 @@ class DashboardMetricsService
         $f ??= new DashboardFilters();
 
         return $this->remember("financial_summary.{$f->key()}", 3600, function () use ($f): array {
-            $completedSql = Schema::hasColumn('projects', 'completion_amount')
+            $completedSql = Schema::hasColumn('crs_projects', 'completion_amount')
                 ? 'COALESCE(SUM(completion_amount), 0)'
                 : 'NULL';
 
@@ -289,7 +289,7 @@ class DashboardMetricsService
         $f ??= new DashboardFilters();
 
         return $this->remember("financial_by_type.{$f->key()}", 3600, function () use ($f): array {
-            $completedSql = Schema::hasColumn('projects', 'completion_amount')
+            $completedSql = Schema::hasColumn('crs_projects', 'completion_amount')
                 ? 'COALESCE(SUM(completion_amount), 0)'
                 : 'NULL';
 
@@ -432,7 +432,7 @@ class DashboardMetricsService
         $f ??= new DashboardFilters();
 
         return $this->remember("category_breakdown.{$limit}.{$f->key()}", 7200, function () use ($limit, $f): array {
-            $q = DB::table('projects as p')
+            $q = DB::table('crs_projects as p')
                 ->join('categories as c', 'c.id', '=', 'p.category_id')
                 ->leftJoin('nationality_project as np', 'np.project_id', '=', 'p.id')
                 ->whereNull('p.deleted_at')
@@ -469,7 +469,7 @@ class DashboardMetricsService
             $centroids = CountryHelper::programMapCentroids();
 
             $countryCode = CountryHelper::programCountryCode('p');
-            $programs = DB::table('projects as p')
+            $programs = DB::table('crs_projects as p')
                 ->select('p.id')
                 ->selectRaw("{$countryCode} as country_code")
                 ->whereNull('p.deleted_at')
@@ -595,7 +595,7 @@ class DashboardMetricsService
         $rows = match ($metric) {
             'beneficiaries' => $this->applyFilters(
                 DB::table('nationality_project as np')
-                    ->join('projects as p', 'p.id', '=', 'np.project_id')
+                    ->join('crs_projects as p', 'p.id', '=', 'np.project_id')
                     ->whereNull('p.deleted_at')
                     ->where(fn($q) => $q->where('p.status', '!=', ProjectStatus::Draft->value)->orWhereNull('p.status'))
                     ->whereBetween('p.start_date', $range),
@@ -658,7 +658,7 @@ class DashboardMetricsService
                 default => "CASE WHEN p.donate_type = 'Cash' THEN p.award_amount WHEN p.donate_type = 'In_kind' THEN p.valuation ELSE 0 END",
             };
 
-            $q = DB::table('projects as p')
+            $q = DB::table('crs_projects as p')
                 ->leftJoin('categories as c0', 'c0.id', '=', 'p.category_id')
                 // a program in a sub-category counts under its main category
                 ->leftJoin('categories as c', 'c.id', '=', DB::raw('COALESCE(c0.main_category_id, c0.id)'))

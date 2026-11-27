@@ -793,10 +793,10 @@ class ProjectsReport extends Page implements HasTable
     protected function getFilteredQuery(): Builder
     {
         $query = Project::query()
-            ->where(fn(Builder $q) => $q->where('projects.status', '!=', ProjectStatus::Draft)->orWhereNull('projects.status'));
+            ->where(fn(Builder $q) => $q->where('crs_projects.status', '!=', ProjectStatus::Draft)->orWhereNull('crs_projects.status'));
 
         if (!empty($this->hiddenProjectIds)) {
-            $query->whereNotIn('projects.id', $this->hiddenProjectIds);
+            $query->whereNotIn('crs_projects.id', $this->hiddenProjectIds);
         }
 
         if ($this->project_code) {
@@ -822,11 +822,11 @@ class ProjectsReport extends Page implements HasTable
         }
 
         if ($this->category_id) {
-            $query->where('projects.category_id', $this->category_id);
+            $query->where('crs_projects.category_id', $this->category_id);
         }
 
         if ($this->sub_category_id) {
-            $query->where('projects.sub_category_id', $this->sub_category_id);
+            $query->where('crs_projects.sub_category_id', $this->sub_category_id);
         }
 
         if ($this->office) {

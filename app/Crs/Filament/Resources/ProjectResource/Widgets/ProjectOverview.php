@@ -38,14 +38,14 @@ class ProjectOverview extends StatsOverviewWidget
         //     ->sum('individuals');
         $totalIndividuals2026 = Project::notDraft()
             ->whereYear('start_date', $currentYear)
-            ->join('nationality_project', 'projects.id', '=', 'nationality_project.project_id')
+            ->join('nationality_project', 'crs_projects.id', '=', 'nationality_project.project_id')
             ->sum('nationality_project.individuals');
 
         // $totalIndividuals2026 = DB::table('nationality_project')
-        //     ->join('projects', 'nationality_project.project_id', '=', 'projects.id')
-        //     ->whereNull('projects.deleted_at') // Respect soft deletes if applicable
-        //     ->where('projects.status', ProjectStatus::Draft) // Matches your notDraft() scope
-        //     ->whereYear('projects.start_date', $currentYear)
+        //     ->join('crs_projects', 'nationality_project.project_id', '=', 'crs_projects.id')
+        //     ->whereNull('crs_projects.deleted_at') // Respect soft deletes if applicable
+        //     ->where('crs_projects.status', ProjectStatus::Draft) // Matches your notDraft() scope
+        //     ->whereYear('crs_projects.start_date', $currentYear)
         //     ->sum('nationality_project.individuals');
 
         return [

@@ -1,0 +1,191 @@
+<?php
+// Copies the CRS application into the WMS as the App\Crs module.
+// Usage: php port-crs.php <crs-root> <wms-root>
+// Re-runnable: it overwrites what it wrote before. It never runs CRS code.
+
+[$_, $crs, $wms] = $argv;
+$crs = rtrim(str_replace('\\', '/', $crs), '/');
+$wms = rtrim(str_replace('\\', '/', $wms), '/');
+
+// Tenancy and the central (multi-tenant) panel stay behind: Baitulmaal is the only tenant.
+$skipApp = [
+    'TenancyDatabaseManager.php',
+    'Providers/TenancyServiceProvider.php',
+    'Providers/Filament/CentralPanelProvider.php',
+    'Filament/Central/',
+    'Http/Middleware/InitializeTenantFromUser.php',
+    'Http/Middleware/SetTenantRouteDefaults.php',
+    'Filament/Resources/TenantResource.php',
+    'Filament/Resources/TenantResource/',
+    'Filament/Pages/ManageTenants.php',
+];
+$skipViews = ['errors/', 'vendor/', 'welcome.blade.php'];
+
+function files(string $dir): array {
+    $out = [];
+    if (! is_dir($dir)) return $out;
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
+    foreach ($it as $f) if ($f->isFile()) $out[] = str_replace('\\', '/', $f->getPathname());
+    sort($out);
+    return $out;
+}
+function skipped(string $rel, array $skip): bool {
+    foreach ($skip as $s) if ($rel === $s || (str_ends_with($s, '/') && str_starts_with($rel, $s))) return true;
+    return false;
+}
+function put(string $path, string $body): void {
+    if (! is_dir(dirname($path))) mkdir(dirname($path), 0777, true);
+    file_put_contents($path, $body);
+}
+
+// ---- view name map -------------------------------------------------------
+$viewMap = [];      // old dotted name => new dotted name
+$componentMap = []; // old x- tag name => new x- tag name
+$viewFiles = [];
+foreach (files("$crs/resources/views") as $f) {
+    $rel = substr($f, strlen("$crs/resources/views/"));
+    if (skipped($rel, $skipViews) || ! str_ends_with($rel, '.blade.php')) continue;
+    $name = str_replace('/', '.', substr($rel, 0, -10));
+    if (str_starts_with($rel, 'components/')) {
+        $new = 'components.crs.'.substr($name, 11);
+        $tag = substr($name, 11);
+        $componentMap[$tag] = 'crs.'.$tag;
+        $dest = "$wms/resources/views/components/crs/".substr($rel, 11);
+    } else {
+        $new = 'crs.'.$name;
+        $dest = "$wms/resources/views/crs/$rel";
+    }
+    $viewMap[$name] = $new;
+    $viewFiles[$f] = $dest;
+}
+// Longest first, so 'a.b.c' is replaced before 'a.b'.
+uksort($viewMap, fn ($a, $b) => strlen($b) <=> strlen($a));
+uksort($componentMap, fn ($a, $b) => strlen($b) <=> strlen($a));
+
+function transform(string $s, array $viewMap, array $componentMap): string {
+    // Namespaces: App\X -> App\Crs\X (double-escaped strings first).
+    $s = preg_replace('/(?<![A-Za-z0-9_\\\\])App\\\\\\\\(?!Crs\\\\)/', 'App\\\\\\\\Crs\\\\\\\\', $s);
+    $s = preg_replace('/(?<![A-Za-z0-9_])(\\\\?)App\\\\(?!\\\\|Crs\\\\)/', '$1App\\\\Crs\\\\', $s);
+    $s = preg_replace('/^namespace App;/m', 'namespace App\\Crs;', $s);
+    // Paths into the app and resources folders.
+    $s = preg_replace("/app_path\\((['\"])(?!Crs\\/)/", 'app_path($1Crs/', $s);
+    $s = str_replace(["'resources/css/filament/admin/", "'resources/css/filament/program-map.css'", "'resources/js/filament/"], ["'resources/css/filament/crs/", "'resources/css/filament/crs/program-map.css'", "'resources/js/crs/"], $s);
+    $s = str_replace("resource_path('data/", "resource_path('data/crs/", $s);
+    // The panel becomes 'crs' at /crs.
+    $s = str_replace(["'filament.admin.", '"filament.admin.', "getPanel('admin')", "Filament::getPanel(\"admin\")"], ["'filament.crs.", '"filament.crs.', "getPanel('crs')", "Filament::getPanel(\"crs\")"], $s);
+    $s = preg_replace("#(['\"])/admin(/|['\"])#", '$1/crs$2', $s);
+    // View names, only where quoted exactly.
+    foreach ($viewMap as $old => $new) {
+        $q = preg_quote($old, '/');
+        $s = preg_replace("/(['\"])$q\\1/", "\${1}$new\${1}", $s);
+    }
+    // Anonymous components: <x-name ...> and </x-name>.
+    foreach ($componentMap as $old => $new) {
+        $q = preg_quote($old, '/');
+        $s = preg_replace("/(<\\/?x-)$q(?=[\\s>\\/])/", "\${1}$new", $s);
+    }
+    return $s;
+}
+
+// The CRS 'projects' table clashes with the wells one, so it is crs_projects
+// here. Only table uses are renamed; relation names ('projects' in withCount,
+// Module::make) stay as they are.
+function tables(string $s): string {
+    $s = preg_replace("/(?<!make\\(|withCount\\(|has\\(|relationship\\()'projects( as |')/", "'crs_projects\$1", $s);
+    // Qualified columns in SQL and query-builder strings: projects.id, (projects.x
+    $s = preg_replace('/(?<![\\w$>\\\\.-])projects\\.(?=[a-z_])/', 'crs_projects.', $s);
+    return $s;
+}
+
+// Public files the CRS links to live under public/crs-assets (public/crs would
+// shadow the /crs panel: the web server would treat /crs as a folder).
+function assets(string $s): string {
+    return preg_replace("/asset\\((['\"])(?!crs-assets\\/|resources\\/|storage\\/)/", 'asset($1crs-assets/', $s);
+}
+
+// Targeted edits, applied after the generic transform. Each must match, or the port stops.
+$patches = [
+    'Models/Tenant.php' => [
+        ["use Stancl\\Tenancy\\Database\\Concerns\\HasDatabase;\nuse Stancl\\Tenancy\\Database\\Concerns\\HasDomains;\n", ''],
+        ["    use HasDatabase, HasDomains;\n", ''],
+        ["class Tenant extends Model\n{\n", "class Tenant extends Model\n{\n    // Single-tenant now (Baitulmaal only): the tenancy package is gone, the row stays.\n"],
+    ],
+    'Models/User.php' => [
+        ["class User extends Authenticatable implements FilamentUser, HasAvatar\n{\n", "class User extends Authenticatable implements FilamentUser, HasAvatar\n{\n    // Until the users are merged, CRS accounts sign in through their own guard.\n    // CRS roles were created for the 'web' guard; keep matching them.\n    protected string \$guard_name = 'web';\n\n    // 'users' is the wells accounts table.\n    protected \$table = 'crs_users';\n\n"],
+    ],
+    'Models/Project.php' => [
+        ["class Project extends Model\n{\n", "class Project extends Model\n{\n    // 'projects' is the wells table; CRS programmes live in crs_projects.\n    protected \$table = 'crs_projects';\n\n"],
+    ],
+    'Providers/Filament/AdminPanelProvider.php' => [
+        ["            ->default()\n            ->authGuard('web')\n            ->id('admin')\n            ->path('admin')\n", "            ->authGuard('crs')\n            ->authPasswordBroker('crs_users')\n            ->id('crs')\n            ->path('crs')\n            ->bootUsing(function (): void {\n                // CRS forms lay every group out full width. Set here, not app-wide,\n                // so the wells forms keep their own layout.\n                Fieldset::configureUsing(fn (Fieldset \$fieldset) => \$fieldset->columnSpanFull());\n                Grid::configureUsing(fn (Grid \$grid) => \$grid->columnSpanFull());\n                Section::configureUsing(fn (Section \$section) => \$section->columnSpanFull());\n            })\n"],
+        ["use Filament\\PanelProvider;\n", "use Filament\\PanelProvider;\nuse Filament\\Schemas\\Components\\Fieldset;\nuse Filament\\Schemas\\Components\\Grid;\nuse Filament\\Schemas\\Components\\Section;\n"],
+    ],
+    // maatwebsite/excel 4 typed the binder method.
+    'Support/SafeExcelValueBinder.php' => [
+        ["    public function bindValue(Cell \$cell, \$value)\n", "    public function bindValue(Cell \$cell, mixed \$value): bool\n"],
+    ],
+    'Listeners/LogSuccessfulLogin.php' => [
+        ["    public function handle(object \$event): void\n    {\n", "    public function handle(object \$event): void\n    {\n        // Wells sign-ins are not CRS activity.\n        if ((\$event->guard ?? null) !== 'crs') {\n            return;\n        }\n\n"],
+    ],
+    'Listeners/LogSuccessfulLogout.php' => [
+        ["    public function handle(object \$event): void\n    {\n", "    public function handle(object \$event): void\n    {\n        // Wells sign-outs are not CRS activity.\n        if ((\$event->guard ?? null) !== 'crs') {\n            return;\n        }\n\n"],
+    ],
+    'Providers/AppServiceProvider.php' => [
+        ["        Fieldset::configureUsing(fn(Fieldset \$fieldset) => \$fieldset->columnSpanFull());\n        Grid::configureUsing(fn(Grid \$grid) => \$grid->columnSpanFull());\n        Section::configureUsing(fn(Section \$section) => \$section->columnSpanFull());\n", "        // Full-width form groups are set by the CRS panel itself (bootUsing).\n"],
+        ["        \$this->app->bind(UniqueIdentifierGenerator::class, UUIDGenerator::class);\n", ''],
+        ["use Stancl\\Tenancy\\Contracts\\TenantWithDatabase;\nuse Stancl\\Tenancy\\Contracts\\UniqueIdentifierGenerator;\nuse Stancl\\Tenancy\\Database\\DatabaseManager;\nuse Stancl\\Tenancy\\DatabaseConfig;\nuse Stancl\\Tenancy\\UUIDGenerator;\n", ''],
+    ],
+];
+
+$written = 0;
+// ---- app ------------------------------------------------------------------
+foreach (files("$crs/app") as $f) {
+    $rel = substr($f, strlen("$crs/app/"));
+    if (skipped($rel, $skipApp)) continue;
+    $body = tables(assets(transform(file_get_contents($f), $viewMap, $componentMap)));
+    foreach ($patches[$rel] ?? [] as [$from, $to]) {
+        $body = str_replace("\r\n", "\n", $body);
+        if (! str_contains($body, $from)) { fwrite(STDERR, "PATCH FAILED in $rel:\n$from\n"); exit(1); }
+        $body = str_replace($from, $to, $body);
+    }
+    put("$wms/app/Crs/$rel", $body);
+    $written++;
+}
+// ---- public assets --------------------------------------------------------
+$skipPublic = ['index.php', '.htaccess', 'robots.txt', 'build/', 'default.php', 'default.php.old.php', 'hot', 'storage', 'projects_count)'];
+foreach (files("$crs/public") as $f) {
+    $rel = substr($f, strlen("$crs/public/"));
+    if (skipped($rel, $skipPublic) || str_starts_with($rel, 'storage/')) continue;
+    if (! is_dir(dirname("$wms/public/crs-assets/$rel"))) mkdir(dirname("$wms/public/crs-assets/$rel"), 0777, true);
+    copy($f, "$wms/public/crs-assets/$rel");
+    $written++;
+}
+// ---- views ----------------------------------------------------------------
+foreach ($viewFiles as $src => $dest) {
+    put($dest, assets(transform(file_get_contents($src), $viewMap, $componentMap)));
+    $written++;
+}
+// ---- css / js / data -------------------------------------------------------
+foreach (files("$crs/resources/css/filament/admin") as $f) {
+    $rel = substr($f, strlen("$crs/resources/css/filament/admin/"));
+    $body = file_get_contents($f);
+    $body = str_replace(['/app/Filament/', '/resources/views/filament/', '/resources/views/livewire/', '/resources/views/components/'], ['/app/Crs/Filament/', '/resources/views/crs/filament/', '/resources/views/crs/livewire/', '/resources/views/components/crs/'], $body);
+    put("$wms/resources/css/filament/crs/$rel", $body);
+    $written++;
+}
+if (is_file("$crs/resources/css/filament/program-map.css")) { put("$wms/resources/css/filament/crs/program-map.css", file_get_contents("$crs/resources/css/filament/program-map.css")); $written++; }
+foreach (files("$crs/resources/js/filament") as $f) { put("$wms/resources/js/crs/".substr($f, strlen("$crs/resources/js/filament/")), file_get_contents($f)); $written++; }
+foreach (files("$crs/resources/data") as $f) { put("$wms/resources/data/crs/".substr($f, strlen("$crs/resources/data/")), file_get_contents($f)); $written++; }
+// ---- config (only files the WMS does not have) ----------------------------
+// laravel-permission is on v8 here; the CRS config is v6 (two keys short).
+$permissionConfig = "$wms/vendor/spatie/laravel-permission/config/permission.php";
+if (is_file($permissionConfig)) { put("$wms/config/permission.php", file_get_contents($permissionConfig)); $written++; }
+foreach (['filament-shield', 'backup', 'excel', 'dompdf', 'guidance', 'program-discussion'] as $c) {
+    $src = "$crs/config/$c.php";
+    if (! is_file($src)) continue;
+    if (is_file("$wms/config/$c.php") && ! str_contains(file_get_contents("$wms/config/$c.php"), 'Ported from the CRS')) { echo "skip config $c (WMS has one)\n"; continue; }
+    put("$wms/config/$c.php", "<?php\n\n// Ported from the CRS.\n".substr(transform(file_get_contents($src), $viewMap, $componentMap), 5));
+    $written++;
+}
+
+echo "written $written files; ".count($viewMap)." views; ".count($componentMap)." components\n";
