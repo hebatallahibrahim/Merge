@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Projects\Schemas;
 
+use App\Crs\Models\Project as CrsProgramme;
 use App\Domain\Implementer\Models\Implementer;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Project;
@@ -75,6 +76,16 @@ class ProjectForm
                         ->helperText('CRS format, e.g. P-IH-WSH-2026-00437. Leave empty and the next one is issued. Permanent once saved.')
                         // The permanent Project ID: set once, changed only by an Administrator.
                         ->disabled(fn (string $operation): bool => $operation === 'edit' && auth()->user()?->role !== UserRole::Administrator),
+
+                    // The CRS programme that paid for this well (merge day 4). Set
+                    // here only: the CRS shows its wells read-only.
+                    Select::make('crs_project_id')
+                        ->label('CRS programme')
+                        ->relationship('crsProgramme', 'project_code')
+                        ->getOptionLabelFromRecordUsing(fn (CrsProgramme $programme): string => ($programme->project_code ?? '—').' · '.str($programme->title)->limit(60))
+                        ->searchable(['project_code', 'title'])
+                        ->helperText('Filled in for wells brought over from the CRS. Choose it for any other well.')
+                        ->hidden(self::forPartner(...)),
 
                     Select::make('well_type_id')
                         ->label('Project type')

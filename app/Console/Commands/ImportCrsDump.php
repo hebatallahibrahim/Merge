@@ -125,6 +125,9 @@ class ImportCrsDump extends Command
             $this->warn("{$table}: {$count} rows left out, their CRS user no longer exists");
         }
 
+        // The programmes may be new rows now: link the wells to them again.
+        $this->call('wells:link-crs');
+
         return self::SUCCESS;
     }
 

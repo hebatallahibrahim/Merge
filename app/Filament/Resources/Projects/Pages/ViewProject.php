@@ -15,6 +15,7 @@ use App\Filament\Resources\Projects\ProjectResource;
 use App\Filament\Resources\Projects\Tables\ProjectsTable;
 use App\Filament\Support\ArchiveActions;
 use App\Filament\Support\DomainStep;
+use App\Platform\Wells\WellCrsProgramme;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
@@ -254,6 +255,11 @@ class ViewProject extends ViewRecord
                         'canRunAction' => $this->canRun($step->action),
                     ];
                 }),
+            // The CRS programme this well belongs to (merge day 4). Internal,
+            // so partners don't see it.
+            View::make('platform.well-crs-programme')
+                ->visible(fn (): bool => $this->getRecord()->crsProgramme !== null && ! auth()->user()?->isPartner())
+                ->viewData(fn (): array => WellCrsProgramme::for($this->getRecord())),
             ...$content->getComponents(),
         ]);
     }

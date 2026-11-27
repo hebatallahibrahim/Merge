@@ -274,6 +274,8 @@ class ProjectTable
                     })
                     ->alignCenter(),
 
+                \App\Platform\Wells\CrsProgrammeWells::column(),
+
             ])
             ->filtersTriggerAction(
                 fn(Action $action) => $action
@@ -285,6 +287,8 @@ class ProjectTable
             // ->defaultSort('created_at', 'desc')
             ->filtersFormWidth('xs')
             ->filters([
+                \App\Platform\Wells\CrsProgrammeWells::filter(),
+
                 SelectFilter::make('country')
                     ->label('Country')
                     ->placeholder('All countries')

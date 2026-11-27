@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Crs\Models\Project as CrsProgramme;
 use App\Crs\Models\User as CrsUser;
 use App\Domain\Donation\Models\Donation;
 use App\Domain\Engineering\Models\EngineeringTemplate;
@@ -72,6 +73,13 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(WaitingListEntry::class, WaitingListEntryPolicy::class);
         // One users table, two users screens: each keeps its module's rule.
         Gate::policy(User::class, UserPolicy::class);
+
+        // A CRS programme's wells (merge day 4). Declared here rather than in
+        // the CRS model, which the port script rewrites on every sync.
+        CrsProgramme::resolveRelationUsing(
+            'wells',
+            fn (CrsProgramme $programme) => $programme->hasMany(Project::class, 'crs_project_id'),
+        );
 
         // Page actions show as a toolbar of icons over labels (the CRS
         // dashboard design), so the "New ..." buttons need an icon too.

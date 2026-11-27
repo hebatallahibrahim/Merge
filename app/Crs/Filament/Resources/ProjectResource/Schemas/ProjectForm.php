@@ -1138,6 +1138,8 @@ class ProjectForm
                     ])->columns(2)
                     ->disabled(!$canEditGeneralInfo),
 
+                \App\Platform\Wells\CrsProgrammeWells::section(),
+
                 Section::make('General Notes')
                     ->collapsible()
                     ->disabled(fn() => self::isComplianceManager())

@@ -19,6 +19,14 @@ The CRS user behaviour (roles, avatar, comment relations, activity log) lives in
 
 Sign-in is shared: the CRS panel has no login page of its own, and guests go to `/login`. Patches also cover the CRS Users screen. Deleting a user there only takes away their CRS access when they also open the wells. Name, email and password are locked for anyone who doesn't run both modules' accounts.
 
+## Wells
+
+A well can point at the CRS programme that paid for it (`projects.crs_project_id`). The link is set on the well, in the wells module only. The CRS shows a programme's wells read-only.
+
+- Wells brought over from the CRS keep the programme's code (`CODE` or `CODE-1`, `CODE-2`, ...), so they are linked automatically when saved. `php artisan wells:link-crs` links older ones, and `crs:import-dump` runs it too.
+- Wells the wells module numbered itself are linked by hand, on the well. The two systems number apart, so the same code can name different work.
+- Patches add the hooks from `App\Platform\Wells\CrsProgrammeWells` to the CRS: the Wells column and the "Has wells" filter on the programmes list, and the Wells section in the programme window and on the edit page. The `wells` relation is declared in `AppServiceProvider`, not in the CRS model.
+
 ## Schema
 
 `gen-crs-migration.php <schema.sql>` prints Blueprint code from the CREATE TABLE statements in a CRS backup. It was used to write `database/migrations/2026_11_26_000001_create_crs_tables.php`. If the CRS adds a migration, add a new migration here for that change. Don't edit the shipped one.

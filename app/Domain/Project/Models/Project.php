@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Project\Models;
 
+use App\Crs\Models\Project as CrsProgramme;
 use App\Domain\Contract\Models\Contract;
 use App\Domain\Document\Models\ProjectDocument;
 use App\Domain\Donation\Models\Donation;
@@ -18,6 +19,7 @@ use App\Domain\Payment\Models\ProjectPayment;
 use App\Domain\Project\States\ProjectState;
 use App\Domain\Report\Models\ProjectReport;
 use App\Models\User;
+use App\Platform\Wells\CrsLink;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -51,10 +53,23 @@ class Project extends Model
     public const AUDITED_FIELDS = [
         'project_id', 'well_type_id', 'country_id', 'region_id', 'district', 'village',
         'latitude', 'longitude', 'implementer_id', 'contracted_amount', 'approved_budget',
+        'crs_project_id',
     ];
 
     protected static function booted(): void
     {
+        // A well brought over from the CRS is linked to the programme its code
+        // names as it is saved (see CrsLink for why only those). Only when the
+        // code changes and no link is set, so a link chosen (or cleared) by
+        // hand stays as it is.
+        static::saving(function (self $project) {
+            if ($project->crs_project_id === null
+                && $project->entry_source === CrsLink::LINKED_BY_CODE
+                && $project->isDirty('project_id')) {
+                $project->crs_project_id = CrsLink::programmeIdFor($project->project_id);
+            }
+        });
+
         static::updated(function (self $project) {
             foreach (self::AUDITED_FIELDS as $field) {
                 if (! $project->wasChanged($field)) {
@@ -110,6 +125,12 @@ class Project extends Model
     public function wellType(): BelongsTo
     {
         return $this->belongsTo(WellType::class);
+    }
+
+    /** The CRS programme this well was funded under (merge day 4). */
+    public function crsProgramme(): BelongsTo
+    {
+        return $this->belongsTo(CrsProgramme::class, 'crs_project_id');
     }
 
     public function country(): BelongsTo

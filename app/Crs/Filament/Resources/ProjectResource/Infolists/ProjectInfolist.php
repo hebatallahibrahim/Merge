@@ -717,6 +717,8 @@ class ProjectInfolist
                 // ==========================================
                 // 9. GENERAL NOTES
                 // ==========================================
+                \App\Platform\Wells\CrsProgrammeWells::section(),
+
                 Section::make('General Notes')
                     ->icon('heroicon-o-document-text')
                     ->collapsible()

@@ -152,6 +152,17 @@ $patches = [
         ["                DeleteAction::make()\n                    ->badge()\n", "                DeleteAction::make()\n                    ->badge()\n                    ->using(fn (User \$record): bool => \\App\\Platform\\AccountRemoval::remove(\$record, \\App\\Platform\\Module::Crs))\n"],
         ["                        ->each->delete()),\n", "                        ->each(fn (User \$u): bool => \\App\\Platform\\AccountRemoval::remove(\$u, \\App\\Platform\\Module::Crs))),\n"],
     ],
+    // A programme's wells, live from the wells module and read-only here: see App\Platform\Wells\CrsProgrammeWells.
+    'Filament/Resources/ProjectResource/Tables/ProjectTable.php' => [
+        ["                    ->alignCenter(),\n\n            ])\n            ->filtersTriggerAction(", "                    ->alignCenter(),\n\n                \\App\\Platform\\Wells\\CrsProgrammeWells::column(),\n\n            ])\n            ->filtersTriggerAction("],
+        ["            ->filters([\n                SelectFilter::make('country')\n", "            ->filters([\n                \\App\\Platform\\Wells\\CrsProgrammeWells::filter(),\n\n                SelectFilter::make('country')\n"],
+    ],
+    'Filament/Resources/ProjectResource/Schemas/ProjectForm.php' => [
+        ["                Section::make('General Notes')\n", "                \\App\\Platform\\Wells\\CrsProgrammeWells::section(),\n\n                Section::make('General Notes')\n"],
+    ],
+    'Filament/Resources/ProjectResource/Infolists/ProjectInfolist.php' => [
+        ["                Section::make('General Notes')\n", "                \\App\\Platform\\Wells\\CrsProgrammeWells::section(),\n\n                Section::make('General Notes')\n"],
+    ],
     // maatwebsite/excel 4 typed the binder method.
     'Support/SafeExcelValueBinder.php' => [
         ["    public function bindValue(Cell \$cell, \$value)\n", "    public function bindValue(Cell \$cell, mixed \$value): bool\n"],
