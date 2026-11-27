@@ -3,35 +3,40 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\ChooseLocationController;
+use App\Http\Controllers\LauncherController;
 use App\Http\Controllers\PrintAgreementController;
 use App\Http\Controllers\PrintFieldFormController;
 use App\Http\Controllers\PrintProjectReportController;
 use App\Http\Controllers\ProjectDocumentFileController;
+use App\Http\Middleware\EnsureCanOpenModule;
 use Illuminate\Support\Facades\Route;
 
-// The site is only the back office, so the bare address goes straight to
-// it: the panel sends a guest to the login page and a signed-in user to
-// the dashboard.
-Route::redirect('/', '/admin');
+// One sign-in for both modules (merge mockup, screen 1). The page itself is
+// the wells panel's login, which lets in anyone with a role in either module.
+Route::redirect('/login', '/admin/login')->name('login');
+
+// The launcher: a guest is sent to the sign-in, someone with one module
+// straight into it, someone with both picks one.
+Route::get('/', LauncherController::class)->middleware('auth')->name('home');
 
 // A well's agreement, laid out for printing. Signed-in users only; the
 // controller checks the user may open that well.
 Route::get('/admin/agreements/{contract}/print', PrintAgreementController::class)
-    ->middleware('auth')
+    ->middleware(['auth', EnsureCanOpenModule::class.':admin'])
     ->name('agreements.print');
 
 // A well's final or donor report, and a filled field form, laid out for
 // printing. Signed-in users only; the controllers check access.
 Route::get('/admin/projects/{project}/reports/{report}/print', PrintProjectReportController::class)
-    ->middleware('auth')
+    ->middleware(['auth', EnsureCanOpenModule::class.':admin'])
     ->name('reports.print');
 Route::get('/admin/field-forms/{record}/print', PrintFieldFormController::class)
-    ->middleware('auth')
+    ->middleware(['auth', EnsureCanOpenModule::class.':admin'])
     ->name('field-forms.print');
 
 // An uploaded document, only for a signed-in user who may see it.
 Route::get('/admin/documents/{document}/file', ProjectDocumentFileController::class)
-    ->middleware('auth')
+    ->middleware(['auth', EnsureCanOpenModule::class.':admin'])
     ->name('documents.file');
 
 // Where a partner or office chooses a well's location, from the link in

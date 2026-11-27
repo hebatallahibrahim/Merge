@@ -45,10 +45,6 @@ return [
 
         // CRS module. Its accounts sign in on their own until the two user
         // tables are merged; the guard then points at 'users' and goes away.
-        'crs' => [
-            'driver' => 'session',
-            'provider' => 'crs_users',
-        ],
     ],
 
     /*
@@ -72,11 +68,6 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
-        ],
-
-        'crs_users' => [
-            'driver' => 'eloquent',
-            'model' => App\Crs\Models\User::class,
         ],
 
         // 'users' => [
@@ -112,12 +103,6 @@ return [
             'throttle' => 60,
         ],
 
-        'crs_users' => [
-            'provider' => 'crs_users',
-            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
-            'expire' => 60,
-            'throttle' => 60,
-        ],
     ],
 
     /*

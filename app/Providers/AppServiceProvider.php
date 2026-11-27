@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Crs\Models\User as CrsUser;
 use App\Domain\Donation\Models\Donation;
 use App\Domain\Engineering\Models\EngineeringTemplate;
 use App\Domain\Engineering\Models\StageDeliverableDefinition;
@@ -12,7 +13,10 @@ use App\Domain\Project\Events\ProjectStageAdvanced;
 use App\Domain\Project\Models\Project;
 use App\Domain\Sponsorship\Models\SponsorshipItem;
 use App\Domain\WaitingList\Models\WaitingListEntry;
+use App\Http\Responses\LoginResponse;
+use App\Http\Responses\LogoutResponse;
 use App\Listeners\NotifyTeamOfStageChange;
+use App\Models\User;
 use App\Policies\DonationPolicy;
 use App\Policies\EngineeringTemplatePolicy;
 use App\Policies\ImplementerAgreementPolicy;
@@ -21,9 +25,12 @@ use App\Policies\ImplementerPricePolicy;
 use App\Policies\ProjectPolicy;
 use App\Policies\SponsorshipItemPolicy;
 use App\Policies\StageDeliverableDefinitionPolicy;
+use App\Policies\UserPolicy;
 use App\Policies\WaitingListEntryPolicy;
 use App\Support\SqliteMysqlFunctions;
 use Filament\Actions\CreateAction;
+use Filament\Auth\Http\Responses\Contracts\LoginResponse as LoginResponseContract;
+use Filament\Auth\Http\Responses\Contracts\LogoutResponse as LogoutResponseContract;
 use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -34,7 +41,16 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // One users model for both modules: CRS code naming App\Crs\Models\User
+        // gets App\Models\User (see app/Crs/Models/User.php).
+        if (! class_exists(CrsUser::class, false)) {
+            class_alias(User::class, CrsUser::class);
+        }
+
+        // One sign-in for both modules: after signing in, the launcher (or the
+        // page the person was going to); after signing out, the sign-in page.
+        $this->app->bind(LoginResponseContract::class, LoginResponse::class);
+        $this->app->bind(LogoutResponseContract::class, LogoutResponse::class);
     }
 
     public function boot(): void
@@ -54,6 +70,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(StageDeliverableDefinition::class, StageDeliverableDefinitionPolicy::class);
         Gate::policy(EngineeringTemplate::class, EngineeringTemplatePolicy::class);
         Gate::policy(WaitingListEntry::class, WaitingListEntryPolicy::class);
+        // One users table, two users screens: each keeps its module's rule.
+        Gate::policy(User::class, UserPolicy::class);
 
         // Page actions show as a toolbar of icons over labels (the CRS
         // dashboard design), so the "New ..." buttons need an icon too.

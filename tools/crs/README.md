@@ -11,6 +11,14 @@ The CRS (Baitulmaal programmes) is still developed in its own repository. These 
 
 The script copies the CRS code and rewrites it on the way in. It moves classes into the `App\Crs` namespace, renames the `projects` table to `crs_projects`, and moves the panel to `/crs`. Each targeted patch must match, or the script stops. When it stops, the CRS has changed the code around that patch, so update the patch to fit.
 
+## Accounts
+
+Both modules share one `users` table and one model, `App\Models\User`. The script doesn't copy the CRS `app/Models/User.php`. It writes a stub that makes `App\Crs\Models\User` an alias of `App\Models\User`.
+
+The CRS user behaviour (roles, avatar, comment relations, activity log) lives in `app/Models/Concerns/HasCrsAccount.php`. If the CRS changes its User model, the script prints a note. Bring the change into that trait by hand, then update `CRS_USER_SHA1`.
+
+Sign-in is shared: the CRS panel has no login page of its own, and guests go to `/login`. Patches also cover the CRS Users screen. Deleting a user there only takes away their CRS access when they also open the wells. Name, email and password are locked for anyone who doesn't run both modules' accounts.
+
 ## Schema
 
 `gen-crs-migration.php <schema.sql>` prints Blueprint code from the CREATE TABLE statements in a CRS backup. It was used to write `database/migrations/2026_11_26_000001_create_crs_tables.php`. If the CRS adds a migration, add a new migration here for that change. Don't edit the shipped one.
@@ -18,3 +26,5 @@ The script copies the CRS code and rewrites it on the way in. It moves classes i
 ## Data
 
 `php artisan crs:import-dump <backup.sql> --fresh` loads a CRS backup (the CRS Backup page format) into the CRS tables.
+
+CRS accounts are merged into `users` by email. A wells account with the same email keeps its name, password and wells role, and gains the CRS roles. Every CRS user reference (comments, roles, notifications, the activity log) is moved to the merged ID. A row whose CRS user no longer exists is cleared, or left out when the column can't be empty. The command prints how many.

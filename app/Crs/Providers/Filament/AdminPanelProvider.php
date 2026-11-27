@@ -67,8 +67,6 @@ class AdminPanelProvider extends PanelProvider
     public function panel(Panel $panel): Panel
     {
         return $panel
-            ->authGuard('crs')
-            ->authPasswordBroker('crs_users')
             ->id('crs')
             ->path('crs')
             ->bootUsing(function (): void {
@@ -78,8 +76,6 @@ class AdminPanelProvider extends PanelProvider
                 Grid::configureUsing(fn (Grid $grid) => $grid->columnSpanFull());
                 Section::configureUsing(fn (Section $section) => $section->columnSpanFull());
             })
-            ->login(CustomLogin::class)
-            ->loginRouteSlug('login')
             ->userMenuItems([
                 fn () => Action::make('viewProfilePhoto')
                     ->label('View profile photo')
@@ -99,10 +95,6 @@ class AdminPanelProvider extends PanelProvider
             ->darkMode(false)
             ->spa()
             // ->sidebarCollapsibleOnDesktop()
-            ->passwordReset(
-                CustomRequestPassword::class,
-                CustomResetPassword::class,
-            )
             ->colors([
                 'primary' => [
                     50 => '#FFFDF0',
@@ -233,6 +225,11 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(
                 PanelsRenderHook::TOPBAR_END,
                 fn(): View => view('crs.filament.components.module-menu'),
+            )
+            // Move between the CRS and the wells (one sign-in).
+            ->renderHook(
+                PanelsRenderHook::USER_MENU_BEFORE,
+                fn (): View => view('platform.module-switcher'),
             )
             ->databaseNotifications(livewireComponent: AdminDatabaseNotifications::class)
             ->databaseNotificationsPolling('15s')

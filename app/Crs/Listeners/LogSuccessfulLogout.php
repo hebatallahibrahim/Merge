@@ -17,8 +17,8 @@ class LogSuccessfulLogout
      */
     public function handle(object $event): void
     {
-        // Wells sign-outs are not CRS activity.
-        if (($event->guard ?? null) !== 'crs') {
+        // One sign-in for both modules: only CRS users' sign-outs are CRS activity.
+        if (! ($event->user instanceof \App\Models\User) || ! $event->user->hasCrsAccess()) {
             return;
         }
 

@@ -103,6 +103,25 @@ function assets(string $s): string {
     return preg_replace("/asset\\((['\"])(?!crs-assets\\/|resources\\/|storage\\/)/", 'asset($1crs-assets/', $s);
 }
 
+// The CRS app/Models/User.php that HasCrsAccount was taken from (merge day 3).
+const CRS_USER_SHA1 = '2dcf850d82c85edf65abda0c6e36f8b9efb123e9';
+
+const USER_ALIAS = <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+// Written by tools/crs/port-crs.php. The CRS and the wells module share one
+// users table and one model; CRS code that names App\Crs\Models\User gets
+// App\Models\User. The CRS behaviour is in App\Models\Concerns\HasCrsAccount.
+// AppServiceProvider registers the same alias, for an authoritative classmap.
+
+if (! class_exists('App\Crs\Models\User', false)) {
+    class_alias(App\Models\User::class, 'App\Crs\Models\User');
+}
+
+PHP;
+
 // Targeted edits, applied after the generic transform. Each must match, or the port stops.
 $patches = [
     'Models/Tenant.php' => [
@@ -110,25 +129,38 @@ $patches = [
         ["    use HasDatabase, HasDomains;\n", ''],
         ["class Tenant extends Model\n{\n", "class Tenant extends Model\n{\n    // Single-tenant now (Baitulmaal only): the tenancy package is gone, the row stays.\n"],
     ],
-    'Models/User.php' => [
-        ["class User extends Authenticatable implements FilamentUser, HasAvatar\n{\n", "class User extends Authenticatable implements FilamentUser, HasAvatar\n{\n    // Until the users are merged, CRS accounts sign in through their own guard.\n    // CRS roles were created for the 'web' guard; keep matching them.\n    protected string \$guard_name = 'web';\n\n    // 'users' is the wells accounts table.\n    protected \$table = 'crs_users';\n\n"],
-    ],
     'Models/Project.php' => [
         ["class Project extends Model\n{\n", "class Project extends Model\n{\n    // 'projects' is the wells table; CRS programmes live in crs_projects.\n    protected \$table = 'crs_projects';\n\n"],
     ],
     'Providers/Filament/AdminPanelProvider.php' => [
-        ["            ->default()\n            ->authGuard('web')\n            ->id('admin')\n            ->path('admin')\n", "            ->authGuard('crs')\n            ->authPasswordBroker('crs_users')\n            ->id('crs')\n            ->path('crs')\n            ->bootUsing(function (): void {\n                // CRS forms lay every group out full width. Set here, not app-wide,\n                // so the wells forms keep their own layout.\n                Fieldset::configureUsing(fn (Fieldset \$fieldset) => \$fieldset->columnSpanFull());\n                Grid::configureUsing(fn (Grid \$grid) => \$grid->columnSpanFull());\n                Section::configureUsing(fn (Section \$section) => \$section->columnSpanFull());\n            })\n"],
+        // One sign-in for both modules: the CRS panel has no login or
+        // password-reset pages of its own. Guests go to the shared /login.
+        ["            ->login(CustomLogin::class)\n            ->loginRouteSlug('login')\n", ''],
+        ["            ->passwordReset(\n                CustomRequestPassword::class,\n                CustomResetPassword::class,\n            )\n", ''],
+        ["            ->default()\n            ->authGuard('web')\n            ->id('admin')\n            ->path('admin')\n", "            ->id('crs')\n            ->path('crs')\n            ->bootUsing(function (): void {\n                // CRS forms lay every group out full width. Set here, not app-wide,\n                // so the wells forms keep their own layout.\n                Fieldset::configureUsing(fn (Fieldset \$fieldset) => \$fieldset->columnSpanFull());\n                Grid::configureUsing(fn (Grid \$grid) => \$grid->columnSpanFull());\n                Section::configureUsing(fn (Section \$section) => \$section->columnSpanFull());\n            })\n"],
         ["use Filament\\PanelProvider;\n", "use Filament\\PanelProvider;\nuse Filament\\Schemas\\Components\\Fieldset;\nuse Filament\\Schemas\\Components\\Grid;\nuse Filament\\Schemas\\Components\\Section;\n"],
+        ["            ->databaseNotifications(livewireComponent: AdminDatabaseNotifications::class)\n", "            // Move between the CRS and the wells (one sign-in).\n            ->renderHook(\n                PanelsRenderHook::USER_MENU_BEFORE,\n                fn (): View => view('platform.module-switcher'),\n            )\n            ->databaseNotifications(livewireComponent: AdminDatabaseNotifications::class)\n"],
+    ],
+    // One users table for both modules (merge day 3).
+    'Filament/Resources/UserResource.php' => [
+        ["    protected static bool \$isScopedToTenant = false;\n", "    protected static bool \$isScopedToTenant = false;\n\n    // One users table for both modules. Partner logins belong to the wells\n    // partners and never open the CRS.\n    public static function getEloquentQuery(): \\Illuminate\\Database\\Eloquent\\Builder\n    {\n        return parent::getEloquentQuery()->where(fn (\\Illuminate\\Database\\Eloquent\\Builder \$q) => \$q->whereNull('role')->orWhere('role', '!=', \\App\\Enums\\UserRole::Partner->value));\n    }\n"],
+        // Name, email and password are shared with the wells: see App\Platform\SignInDetails.
+        ["                        TextInput::make('name')\n                            ->label('Full Name')\n", "                        TextInput::make('name')\n                            ->label('Full Name')\n                            ->disabled(fn (User \$record): bool => \\App\\Platform\\SignInDetails::lockedFor(\$record))\n                            ->helperText(fn (User \$record): ?string => \\App\\Platform\\SignInDetails::lockedFor(\$record) ? \\App\\Platform\\SignInDetails::LOCKED_HINT : null)\n"],
+        ["                        TextInput::make('email')\n                            ->label('Email Address')\n", "                        TextInput::make('email')\n                            ->label('Email Address')\n                            ->disabled(fn (User \$record): bool => \\App\\Platform\\SignInDetails::lockedFor(\$record))\n"],
+        ["                        TextInput::make('password')\n                            ->label('Password')\n", "                        TextInput::make('password')\n                            ->label('Password')\n                            ->disabled(fn (User \$record): bool => \\App\\Platform\\SignInDetails::lockedFor(\$record))\n"],
+        // Delete takes away the CRS access; the account goes only if it opens nothing else.
+        ["                DeleteAction::make()\n                    ->badge()\n", "                DeleteAction::make()\n                    ->badge()\n                    ->using(fn (User \$record): bool => \\App\\Platform\\AccountRemoval::remove(\$record, \\App\\Platform\\Module::Crs))\n"],
+        ["                        ->each->delete()),\n", "                        ->each(fn (User \$u): bool => \\App\\Platform\\AccountRemoval::remove(\$u, \\App\\Platform\\Module::Crs))),\n"],
     ],
     // maatwebsite/excel 4 typed the binder method.
     'Support/SafeExcelValueBinder.php' => [
         ["    public function bindValue(Cell \$cell, \$value)\n", "    public function bindValue(Cell \$cell, mixed \$value): bool\n"],
     ],
     'Listeners/LogSuccessfulLogin.php' => [
-        ["    public function handle(object \$event): void\n    {\n", "    public function handle(object \$event): void\n    {\n        // Wells sign-ins are not CRS activity.\n        if ((\$event->guard ?? null) !== 'crs') {\n            return;\n        }\n\n"],
+        ["    public function handle(object \$event): void\n    {\n", "    public function handle(object \$event): void\n    {\n        // One sign-in for both modules: only CRS users' sign-ins are CRS activity.\n        if (! (\$event->user instanceof \\App\\Models\\User) || ! \$event->user->hasCrsAccess()) {\n            return;\n        }\n\n"],
     ],
     'Listeners/LogSuccessfulLogout.php' => [
-        ["    public function handle(object \$event): void\n    {\n", "    public function handle(object \$event): void\n    {\n        // Wells sign-outs are not CRS activity.\n        if ((\$event->guard ?? null) !== 'crs') {\n            return;\n        }\n\n"],
+        ["    public function handle(object \$event): void\n    {\n", "    public function handle(object \$event): void\n    {\n        // One sign-in for both modules: only CRS users' sign-outs are CRS activity.\n        if (! (\$event->user instanceof \\App\\Models\\User) || ! \$event->user->hasCrsAccess()) {\n            return;\n        }\n\n"],
     ],
     'Providers/AppServiceProvider.php' => [
         ["        Fieldset::configureUsing(fn(Fieldset \$fieldset) => \$fieldset->columnSpanFull());\n        Grid::configureUsing(fn(Grid \$grid) => \$grid->columnSpanFull());\n        Section::configureUsing(fn(Section \$section) => \$section->columnSpanFull());\n", "        // Full-width form groups are set by the CRS panel itself (bootUsing).\n"],
@@ -142,6 +174,16 @@ $written = 0;
 foreach (files("$crs/app") as $f) {
     $rel = substr($f, strlen("$crs/app/"));
     if (skipped($rel, $skipApp)) continue;
+    // Both modules share one users table and one model (App\Models\User);
+    // the CRS model's behaviour lives in App\Models\Concerns\HasCrsAccount.
+    if ($rel === 'Models/User.php') {
+        if (sha1(str_replace("\r\n", "\n", file_get_contents($f))) !== CRS_USER_SHA1) {
+            fwrite(STDERR, "NOTE: the CRS User model changed since the merge. Bring the change into app/Models/Concerns/HasCrsAccount.php, then update CRS_USER_SHA1.\n");
+        }
+        put("$wms/app/Crs/Models/User.php", USER_ALIAS);
+        $written++;
+        continue;
+    }
     $body = tables(assets(transform(file_get_contents($f), $viewMap, $componentMap)));
     foreach ($patches[$rel] ?? [] as [$from, $to]) {
         $body = str_replace("\r\n", "\n", $body);

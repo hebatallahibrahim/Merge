@@ -56,6 +56,13 @@ class UserResource extends BaseResource
     // protected static string|\BackedEnum|null $activeNavigationIcon = 'heroicon-s-user-group';
     protected static bool $isScopedToTenant = false;
 
+    // One users table for both modules. Partner logins belong to the wells
+    // partners and never open the CRS.
+    public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        return parent::getEloquentQuery()->where(fn (\Illuminate\Database\Eloquent\Builder $q) => $q->whereNull('role')->orWhere('role', '!=', \App\Enums\UserRole::Partner->value));
+    }
+
     public static function canAccess(): bool
     {
         return auth()->user()?->can('ViewAny:User') ?? false;
@@ -255,6 +262,8 @@ class UserResource extends BaseResource
                     ->form([
                         TextInput::make('name')
                             ->label('Full Name')
+                            ->disabled(fn (User $record): bool => \App\Platform\SignInDetails::lockedFor($record))
+                            ->helperText(fn (User $record): ?string => \App\Platform\SignInDetails::lockedFor($record) ? \App\Platform\SignInDetails::LOCKED_HINT : null)
                             ->placeholder('e.g. Youssef Saad')
                             ->prefixIcon('heroicon-m-user')
                             ->required()
@@ -262,6 +271,7 @@ class UserResource extends BaseResource
 
                         TextInput::make('email')
                             ->label('Email Address')
+                            ->disabled(fn (User $record): bool => \App\Platform\SignInDetails::lockedFor($record))
                             ->email()
                             ->placeholder('e.g. user@crs.com')
                             ->prefixIcon('heroicon-m-envelope')
@@ -271,6 +281,7 @@ class UserResource extends BaseResource
 
                         TextInput::make('password')
                             ->label('Password')
+                            ->disabled(fn (User $record): bool => \App\Platform\SignInDetails::lockedFor($record))
                             ->password()
                             ->revealable()
                             ->prefixIcon('heroicon-m-lock-closed')
@@ -321,6 +332,7 @@ class UserResource extends BaseResource
                     ),
                 DeleteAction::make()
                     ->badge()
+                    ->using(fn (User $record): bool => \App\Platform\AccountRemoval::remove($record, \App\Platform\Module::Crs))
                     // Nobody deletes their own account; only a Super Admin can touch Super Admins (BUG-013).
                     ->visible(fn(User $record): bool => static::canManageUser($record) && $record->isNot(auth()->user()))
                     ->extraAttributes([
@@ -334,7 +346,7 @@ class UserResource extends BaseResource
                 DeleteBulkAction::make()
                     ->action(fn(\Illuminate\Support\Collection $records) => $records
                         ->filter(fn(User $u) => static::canManageUser($u) && $u->isNot(auth()->user()))
-                        ->each->delete()),
+                        ->each(fn (User $u): bool => \App\Platform\AccountRemoval::remove($u, \App\Platform\Module::Crs))),
             ]);
     }
 

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Crs;
 
-use App\Crs\Models\User;
+use App\Enums\UserRole;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -75,6 +76,19 @@ CREATE TABLE `roles` (
 INSERT INTO `roles` VALUES
 ('2','super_admin','web',NULL,NULL);
 
+DROP TABLE IF EXISTS `activity_log`;
+CREATE TABLE `activity_log` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `description` text NOT NULL,
+  `causer_type` varchar(255) DEFAULT NULL,
+  `causer_id` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `activity_log` VALUES
+('1','logged in','App\\Models\\User','2'),
+('2','logged in','App\\Models\\User','99');
+
 DROP TABLE IF EXISTS `model_has_roles`;
 CREATE TABLE `model_has_roles` (
   `role_id` bigint(20) unsigned NOT NULL,
@@ -104,21 +118,52 @@ SQL;
     {
         $this->artisan('crs:import-dump', ['path' => $this->dump])->assertSuccessful();
 
-        // The clashing tables are renamed; the wells tables are left alone.
-        $this->assertSame(2, DB::table('crs_users')->count());
-        $this->assertSame(0, DB::table('users')->count());
+        // Programmes are renamed; the wells projects table is left alone.
         $this->assertSame(1, DB::table('crs_projects')->count());
         $this->assertSame(0, DB::table('projects')->count());
 
+        // CRS accounts join the shared users table, with no wells role.
+        $this->assertSame(2, User::query()->count());
+        $sara = User::query()->where('email', 'sara@crs.test')->firstOrFail();
+        $this->assertNull($sara->role);
+        // The hash is kept as it is, not hashed again.
+        $this->assertSame('$2y$12$hash', DB::table('users')->where('id', $sara->id)->value('password'));
+
         // MySQL escapes come through as the original text.
-        $this->assertSame("O'Brien, Sara", DB::table('crs_users')->where('id', 2)->value('name'));
+        $this->assertSame("O'Brien, Sara", $sara->name);
         $project = DB::table('crs_projects')->first();
         $this->assertSame('Wells (phase 2), "Gaza"', $project->title);
         $this->assertSame("line one\nline two \\ done", $project->notes);
 
-        // Stored class names point at the ported CRS models.
-        $this->assertSame('App\\Crs\\Models\\User', DB::table('model_has_roles')->value('model_type'));
-        $this->assertTrue(User::find(1)->hasRole('super_admin'));
+        // CRS class names point at the ported models; the user class is the shared one.
+        $this->assertSame(User::class, DB::table('model_has_roles')->value('model_type'));
+        $this->assertTrue(User::query()->where('email', 'admin@crs.test')->firstOrFail()->hasRole('super_admin'));
+    }
+
+    public function test_a_crs_account_with_a_wells_email_joins_that_account(): void
+    {
+        // Created first, so the CRS ids (1, 2) and the merged ids differ.
+        $wells = User::factory()->create(['email' => 'SARA@crs.test', 'name' => 'Sara Wells', 'role' => UserRole::Finance]);
+
+        $this->artisan('crs:import-dump', ['path' => $this->dump])->assertSuccessful();
+
+        $this->assertSame(2, User::query()->count());
+
+        // The wells sign-in and role stay as they were.
+        $wells->refresh();
+        $this->assertSame('Sara Wells', $wells->name);
+        $this->assertSame(UserRole::Finance, $wells->role);
+
+        // CRS user 1 (the admin) is now another id: its role moved with it.
+        $admin = User::query()->where('email', 'admin@crs.test')->firstOrFail();
+        $this->assertNotSame(1, $admin->id);
+        $this->assertTrue($admin->hasRole('super_admin'));
+        $this->assertFalse($wells->hasRole('super_admin'));
+
+        // CRS user 2 (Sara) is the wells account; a user the CRS no longer has is cleared.
+        // (Activity rows get new ids: the wells side already logged creating Sara.)
+        $causers = DB::table('activity_log')->where('description', 'logged in')->orderBy('id')->pluck('causer_id')->all();
+        $this->assertSame([(string) $wells->id, null], $causers);
     }
 
     public function test_fresh_replaces_the_crs_rows_instead_of_doubling_them(): void
@@ -126,8 +171,9 @@ SQL;
         $this->artisan('crs:import-dump', ['path' => $this->dump])->assertSuccessful();
         $this->artisan('crs:import-dump', ['path' => $this->dump, '--fresh' => true])->assertSuccessful();
 
-        $this->assertSame(2, DB::table('crs_users')->count());
+        $this->assertSame(2, User::query()->count());
         $this->assertSame(1, DB::table('model_has_roles')->count());
+        $this->assertSame(2, DB::table('activity_log')->count());
     }
 
     public function test_a_missing_file_fails(): void

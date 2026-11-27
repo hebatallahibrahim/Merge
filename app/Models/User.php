@@ -7,16 +7,24 @@ use App\Domain\Project\Models\Project;
 use App\Enums\PartnerPermission;
 use App\Enums\StaffPermission;
 use App\Enums\UserRole;
+use App\Models\Concerns\HasCrsAccount;
+use App\Platform\Module;
 use Filament\Models\Contracts\FilamentUser;
+use Filament\Models\Contracts\HasAvatar;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-class User extends Authenticatable implements FilamentUser
+/**
+ * One account for both systems. The wells role is the `role` column (empty
+ * when the person has no wells access); CRS roles are spatie roles, see
+ * HasCrsAccount.
+ */
+class User extends Authenticatable implements FilamentUser, HasAvatar
 {
-    use HasFactory, Notifiable;
+    use HasCrsAccount, HasFactory, Notifiable;
 
     protected $fillable = [
         'name',
@@ -31,6 +39,7 @@ class User extends Authenticatable implements FilamentUser
     protected $hidden = [
         'password',
         'remember_token',
+        'avatar_path',
     ];
 
     protected function casts(): array
@@ -102,9 +111,57 @@ class User extends Authenticatable implements FilamentUser
 
     public function canAccessPanel(Panel $panel): bool
     {
-        // Everyone with an account may look. What they can change is
-        // decided by the policies. A partner login with no partner behind
-        // it would see nothing at all, so it is kept out.
-        return ! $this->isPartner() || $this->implementer_id !== null;
+        $module = Module::tryFrom($panel->getId());
+
+        return $module !== null && $this->canOpen($module);
+    }
+
+    public function canOpen(Module $module): bool
+    {
+        return match ($module) {
+            Module::Crs => $this->hasCrsAccess(),
+            Module::Wells => $this->hasWellsAccess(),
+        };
+    }
+
+    /** @return list<Module> the modules this person may open, in launcher order. */
+    public function modules(): array
+    {
+        return array_values(array_filter(Module::cases(), fn (Module $module): bool => $this->canOpen($module)));
+    }
+
+    /**
+     * Everyone with a wells role may look; what they can change is decided
+     * by the policies. A partner login with no partner behind it would see
+     * nothing at all, so it is kept out.
+     */
+    public function hasWellsAccess(): bool
+    {
+        return $this->role !== null && (! $this->isPartner() || $this->implementer_id !== null);
+    }
+
+    /** Whether this person runs that module's accounts. */
+    public function administers(Module $module): bool
+    {
+        return match ($module) {
+            Module::Crs => $this->can('ViewAny:User'),
+            Module::Wells => $this->role === UserRole::Administrator,
+        };
+    }
+
+    /**
+     * Name, email and password belong to both modules at once. Only someone
+     * who administers every module the account opens may change them, so an
+     * admin of one module cannot take over an account in the other.
+     */
+    public function managesSignInOf(self $account): bool
+    {
+        foreach ($account->modules() as $module) {
+            if (! $this->administers($module)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

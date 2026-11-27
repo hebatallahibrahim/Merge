@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages\Auth;
 
+use App\Models\User;
 use Filament\Auth\Pages\Login as BaseLogin;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
+use Illuminate\Contracts\Auth\Authenticatable;
 
 /**
  * Split-screen sign-in shared with the CRS: image carousel on the left,
@@ -19,6 +21,15 @@ class Login extends BaseLogin
     protected static string $layout = 'filament-panels::components.layout.base';
 
     protected string $view = 'filament.pages.auth.login';
+
+    /**
+     * This is the one sign-in for both modules, so anyone with a role in
+     * either may sign in here; the launcher then opens their module.
+     */
+    protected function isUserAllowedToAccessPanel(Authenticatable $user): bool
+    {
+        return $user instanceof User ? $user->modules() !== [] : parent::isUserAllowedToAccessPanel($user);
+    }
 
     public function form(Schema $schema): Schema
     {

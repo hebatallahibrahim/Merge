@@ -7,6 +7,9 @@
             <div class="mb-8">
                 <h1 class="text-3xl font-bold text-gray-900">Login</h1>
                 <p class="text-sm text-gray-400 mt-2">Please fill in your login form to continue</p>
+                @if (session('status'))
+                    <p class="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2 mt-4" role="status">{{ session('status') }}</p>
+                @endif
             </div>
 
             <form wire:submit="authenticate" class="space-y-6">

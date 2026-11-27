@@ -36,7 +36,10 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
+            // The one sign-in for both modules (the CRS panel has none of
+            // its own), with the password reset the CRS sign-in had.
             ->login(Login::class)
+            ->passwordReset()
             // Look and feel shared with the Baitulmaal CRS.
             ->brandName('Baitulmaal WMS')
             ->brandLogo(fn () => view('filament.components.brand-logo'))
@@ -99,6 +102,10 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 fn (): View => view('filament.partials.top-menu'),
+            )
+            ->renderHook(
+                PanelsRenderHook::USER_MENU_BEFORE,
+                fn (): View => view('platform.module-switcher'),
             )
             ->renderHook(
                 PanelsRenderHook::USER_MENU_BEFORE,

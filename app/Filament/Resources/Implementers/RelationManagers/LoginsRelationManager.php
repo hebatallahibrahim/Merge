@@ -16,6 +16,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rules\Password;
 
@@ -35,6 +36,29 @@ class LoginsRelationManager extends RelationManager
     protected static ?string $modelLabel = 'login';
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        return self::managesLogins();
+    }
+
+    // Since the merge the users table has a policy (for the two users
+    // screens), so the rule for partner logins is stated here: whoever runs
+    // projects, as before.
+    protected function getCreateAuthorizationResponse(): Response
+    {
+        return self::managesLogins() ? Response::allow() : Response::deny();
+    }
+
+    protected function getEditAuthorizationResponse(Model $record): Response
+    {
+        return self::managesLogins() ? Response::allow() : Response::deny();
+    }
+
+    protected function getDeleteAuthorizationResponse(Model $record): Response
+    {
+        return self::managesLogins() ? Response::allow() : Response::deny();
+    }
+
+    private static function managesLogins(): bool
     {
         return auth()->user()?->role?->managesProjects() ?? false;
     }

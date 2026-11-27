@@ -11,13 +11,15 @@ use Illuminate\Support\Facades\Schema;
  * schema of 25 November 2026 plus its two later migrations (comment likes,
  * user avatars), instead of replaying the CRS's 83 migrations.
  *
- * Only the two tables whose names clash with the wells module are renamed:
- * projects -> crs_projects and users -> crs_users. The rest keep their CRS
- * names. Tenancy is gone (the client runs Baitulmaal only), so the tenants
- * and domains tables are not created and tenant_id is a plain, inert column.
+ * CRS accounts live in the shared users table (see the merge-accounts
+ * migration), so their user_id columns point at users. Programmes clash
+ * with the wells projects table, so the CRS projects table is crs_projects.
+ * The rest keep their CRS names. Tenancy is gone (the client runs Baitulmaal
+ * only), so the tenants and domains tables are not created and tenant_id is
+ * a plain, inert column.
  *
  * Roles, permissions and the activity log are platform tables, so they keep
- * the package defaults and can serve both modules once the users merge.
+ * the package defaults and serve both modules.
  */
 return new class extends Migration
 {
@@ -65,19 +67,6 @@ return new class extends Migration
             $table->foreign('permission_id')->references('id')->on($tableNames['permissions'])->cascadeOnDelete();
             $table->foreign('role_id')->references('id')->on($tableNames['roles'])->cascadeOnDelete();
             $table->primary(['permission_id', 'role_id'], 'role_has_permissions_permission_id_role_id_primary');
-        });
-
-        Schema::create('crs_users', function (Blueprint $table): void {
-            $table->id();
-            $table->string('tenant_id')->nullable();
-            $table->string('name');
-            $table->string('email');
-            $table->timestamp('email_verified_at')->nullable();
-            $table->string('password');
-            $table->string('remember_token', 100)->nullable();
-            $table->string('avatar_path')->nullable();
-            $table->timestamps();
-            $table->unique(['email'], 'crs_users_email_unique');
         });
 
         Schema::create('partners', function (Blueprint $table): void {
@@ -330,7 +319,7 @@ return new class extends Migration
             $table->index(['user_id'], 'program_comments_user_id_index');
             $table->foreign('parent_id', 'program_comments_parent_id_foreign')->references('id')->on('program_comments')->cascadeOnDelete();
             $table->foreign('program_id', 'program_comments_program_id_foreign')->references('id')->on('crs_projects')->cascadeOnDelete();
-            $table->foreign('user_id', 'program_comments_user_id_foreign')->references('id')->on('crs_users')->cascadeOnDelete();
+            $table->foreign('user_id', 'program_comments_user_id_foreign')->references('id')->on('users')->cascadeOnDelete();
         });
 
         Schema::create('comment_attachments', function (Blueprint $table): void {
@@ -357,13 +346,13 @@ return new class extends Migration
             $table->unique(['comment_id', 'mentioned_user_id'], 'comment_mentions_comment_id_mentioned_user_id_unique');
             $table->index(['mentioned_user_id'], 'comment_mentions_mentioned_user_id_index');
             $table->foreign('comment_id', 'comment_mentions_comment_id_foreign')->references('id')->on('program_comments')->cascadeOnDelete();
-            $table->foreign('mentioned_user_id', 'comment_mentions_mentioned_user_id_foreign')->references('id')->on('crs_users')->cascadeOnDelete();
+            $table->foreign('mentioned_user_id', 'comment_mentions_mentioned_user_id_foreign')->references('id')->on('users')->cascadeOnDelete();
         });
 
         Schema::create('program_comment_likes', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('comment_id')->constrained('program_comments')->cascadeOnDelete();
-            $table->foreignId('user_id')->constrained('crs_users')->cascadeOnDelete();
+            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
             $table->timestamp('liked_at')->nullable();
             $table->unique(['comment_id', 'user_id']);
             $table->index(['comment_id', 'liked_at']);
@@ -381,7 +370,7 @@ return new class extends Migration
             $table->index(['program_id', 'muted_at'], 'program_discussion_subscriptions_program_id_muted_at_index');
             $table->index(['program_id', 'followed_at'], 'program_discussion_subscriptions_program_id_followed_at_index');
             $table->foreign('program_id', 'program_discussion_subscriptions_program_id_foreign')->references('id')->on('crs_projects')->cascadeOnDelete();
-            $table->foreign('user_id', 'program_discussion_subscriptions_user_id_foreign')->references('id')->on('crs_users')->cascadeOnDelete();
+            $table->foreign('user_id', 'program_discussion_subscriptions_user_id_foreign')->references('id')->on('users')->cascadeOnDelete();
         });
 
         Schema::create('report_histories', function (Blueprint $table): void {
@@ -392,7 +381,7 @@ return new class extends Migration
             $table->json('selected_columns')->nullable();
             $table->integer('results_count')->default(0);
             $table->timestamps();
-            $table->foreign('user_id', 'report_histories_user_id_foreign')->references('id')->on('crs_users')->cascadeOnDelete();
+            $table->foreign('user_id', 'report_histories_user_id_foreign')->references('id')->on('users')->cascadeOnDelete();
         });
 
         Schema::create('saved_report_types', function (Blueprint $table): void {
@@ -406,7 +395,7 @@ return new class extends Migration
             $table->timestamps();
             $table->unsignedBigInteger('user_id')->nullable();
             $table->boolean('is_global')->default(0);
-            $table->foreign('user_id', 'saved_report_types_user_id_foreign')->references('id')->on('crs_users')->nullOnDelete();
+            $table->foreign('user_id', 'saved_report_types_user_id_foreign')->references('id')->on('users')->nullOnDelete();
         });
 
         Schema::create('activity_log', function (Blueprint $table): void {
@@ -440,7 +429,7 @@ return new class extends Migration
             $table->unsignedInteger('successful_rows')->default(0);
             $table->unsignedBigInteger('user_id');
             $table->timestamps();
-            $table->foreign('user_id', 'imports_user_id_foreign')->references('id')->on('crs_users')->cascadeOnDelete();
+            $table->foreign('user_id', 'imports_user_id_foreign')->references('id')->on('users')->cascadeOnDelete();
         });
 
         Schema::create('exports', function (Blueprint $table): void {
@@ -455,7 +444,7 @@ return new class extends Migration
             $table->unsignedInteger('successful_rows')->default(0);
             $table->unsignedBigInteger('user_id');
             $table->timestamps();
-            $table->foreign('user_id', 'exports_user_id_foreign')->references('id')->on('crs_users')->cascadeOnDelete();
+            $table->foreign('user_id', 'exports_user_id_foreign')->references('id')->on('users')->cascadeOnDelete();
         });
 
         Schema::create('failed_import_rows', function (Blueprint $table): void {
@@ -478,7 +467,7 @@ return new class extends Migration
             'program_comment_likes', 'comment_mentions', 'comment_attachments', 'program_comments',
             'nationality_project', 'goal_project', 'beneficiary_project', 'crs_projects',
             'country_cities', 'country_states', 'donation_categories', 'categories', 'goals',
-            'beneficiary_types', 'partners', 'crs_users',
+            'beneficiary_types', 'partners',
             $tableNames['role_has_permissions'], $tableNames['model_has_roles'],
             $tableNames['model_has_permissions'], $tableNames['roles'], $tableNames['permissions'],
         ] as $table) {
