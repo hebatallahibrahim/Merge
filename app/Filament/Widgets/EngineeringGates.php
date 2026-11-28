@@ -22,9 +22,10 @@ class EngineeringGates extends TableWidget
 {
     protected static ?string $heading = 'Engineering approvals outstanding';
 
-    protected int|string|array $columnSpan = 'full';
+    // Lower left of Welcome (client, 28 Nov 2026).
+    protected int|string|array $columnSpan = 1;
 
-    protected static ?int $sort = 1;
+    protected static ?int $sort = 3;
 
     /** Figures across every well, which are not a partner's to see. */
     public static function canView(): bool

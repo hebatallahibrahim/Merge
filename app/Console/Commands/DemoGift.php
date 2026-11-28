@@ -43,7 +43,7 @@ class DemoGift extends Command
         $item = $this->item();
 
         if ($item === null) {
-            $this->error('No such Form item. Check the name under Reference data > Form items.');
+            $this->error('No such Form item. Check the name under System Settings > Donation form items.');
 
             return self::FAILURE;
         }

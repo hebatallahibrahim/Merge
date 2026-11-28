@@ -20,9 +20,10 @@ class LatestNotifications extends TableWidget
 {
     protected static ?string $heading = 'Notifications';
 
-    protected int|string|array $columnSpan = 'full';
+    // Upper right of Welcome, seen first on signing in (client, 28 Nov 2026).
+    protected int|string|array $columnSpan = 1;
 
-    protected static ?int $sort = 3;
+    protected static ?int $sort = 2;
 
     public function table(Table $table): Table
     {

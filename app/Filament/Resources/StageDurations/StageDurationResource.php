@@ -32,7 +32,7 @@ class StageDurationResource extends Resource
 
     protected static ?string $navigationLabel = 'Stage durations';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Reference data';
+    protected static string|\UnitEnum|null $navigationGroup = 'System Settings';
 
     protected static ?int $navigationSort = 12;
 

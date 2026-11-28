@@ -35,7 +35,7 @@ class Performance extends Page implements HasSchemas
 
     protected static ?string $title = 'Performance and action queues';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 5;
 
     protected string $view = 'filament.pages.performance';
 

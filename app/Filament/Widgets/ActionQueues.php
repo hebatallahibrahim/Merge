@@ -15,7 +15,15 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
  */
 class ActionQueues extends StatsOverviewWidget
 {
-    protected static ?int $sort = 3;
+    protected static ?int $sort = 4;
+
+    // Lower right of Welcome, in two columns (client, 28 Nov 2026).
+    protected int|string|array $columnSpan = 1;
+
+    protected function getColumns(): int
+    {
+        return 2;
+    }
 
     protected ?string $heading = 'Action queues';
 
