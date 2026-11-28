@@ -42,6 +42,13 @@ class PushProjectUpdateToVirtuous implements ShouldQueue
 
     public function handle(ProjectStageAdvanced $event): void
     {
+        // Phase one goes live without Virtuous (client, 28 November 2026).
+        // Live still holds 61 updates queued before the switch existed;
+        // with the push off they finish here without reaching the CRM.
+        if (! config('services.virtuous.push_enabled')) {
+            return;
+        }
+
         $project = $event->project;
 
         // Early stages tell Donor Care nothing useful yet.

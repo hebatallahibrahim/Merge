@@ -5,20 +5,25 @@ declare(strict_types=1);
 namespace Tests\Feature\QA;
 
 use App\Domain\Document\Models\ProjectDocument;
+use App\Domain\Donation\Models\Donation;
 use App\Domain\Engineering\Actions\DecideChangeRequest;
 use App\Domain\Engineering\Actions\InitialiseEngineeringStages;
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Engineering\Models\TechnicalChange;
 use App\Domain\Implementer\Models\Implementer;
 use App\Domain\Implementer\Models\ImplementerPrice;
+use App\Domain\Integration\Client\FakeVirtuousClient;
 use App\Domain\Project\Actions\AdvanceProjectStage;
 use App\Domain\Project\Actions\CloseProject;
 use App\Domain\Project\Actions\CorrectProjectFunding;
 use App\Domain\Project\Actions\RaiseProjectIssue;
+use App\Domain\Project\Events\ProjectStageAdvanced;
 use App\Domain\Project\Exceptions\InvalidProjectTransition;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\WellType;
+use App\Domain\Project\States\Closed;
+use App\Domain\Project\States\Construction;
 use App\Domain\Project\States\Inauguration;
 use App\Domain\Project\Support\ArchiveChecklist;
 use App\Domain\Project\Support\ProjectTimeline;
@@ -32,6 +37,7 @@ use App\Filament\Resources\Projects\Pages\EditProject;
 use App\Filament\Resources\Projects\Pages\ViewProject;
 use App\Filament\Resources\Projects\RelationManagers\DocumentsRelationManager;
 use App\Filament\Resources\Staff\StaffResource;
+use App\Listeners\PushProjectUpdateToVirtuous;
 use App\Models\User;
 use Database\Seeders\ReferenceDataSeeder;
 use Database\Seeders\StageDeliverableSeeder;
@@ -89,6 +95,24 @@ class VerificationFixesTest extends TestCase
         app(AdvanceProjectStage::class)->handle($this->project(), Inauguration::class);
 
         Queue::assertNothingPushed();
+    }
+
+    public function test_an_update_queued_before_the_switch_sends_nothing_while_the_push_is_off(): void
+    {
+        // Live holds updates queued before the switch existed; phase one
+        // goes live without Virtuous (client, 28 November 2026).
+        $fake = new FakeVirtuousClient;
+        $project = $this->project('inauguration');
+        $project->setRelation('donation', new Donation(['virtuous_gift_id' => 501, 'virtuous_contact_id' => 77]));
+
+        (new PushProjectUpdateToVirtuous($fake))->handle(new ProjectStageAdvanced($project, new Construction($project), new Closed($project)));
+
+        $this->assertSame([], $fake->calls);
+
+        // The same update does go out once the push is switched on.
+        config(['services.virtuous.push_enabled' => true]);
+        (new PushProjectUpdateToVirtuous($fake))->handle(new ProjectStageAdvanced($project, new Construction($project), new Closed($project)));
+        $this->assertNotSame([], $fake->calls);
     }
 
     public function test_a_hand_set_target_does_not_follow_the_well_into_its_next_stage(): void

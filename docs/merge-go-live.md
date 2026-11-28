@@ -8,7 +8,8 @@ Rehearsed on 28 November 2026. The rehearsal used a read-only dump of the live W
 
 - **Domain.** The client sets up the new domain and its database. It isn't named yet.
 - **Code.** This repository's `main` must include everything live WMS runs. In the rehearsal, live ran WMS `feat/top-menu` (`8562550`), three commits ahead of what this repo had. They were merged in on 28 November. Check again on the day: `git log` on the live server against this repo.
-- **Assets.** Build `public/build` elsewhere, because the server has no Node. It now includes the CRS panel theme.
+- **Assets.** Build `public/build` elsewhere, because the server has no Node. It now includes the CRS panel theme and the CRS Excel preview (`xlsx` package).
+- **CRS code.** The CRS developer is still working. Last synced at CRS `6cff2d1` (28 November 2026, 14:21). Sync again just before the day (see `tools/crs/README.md`) and compare with what live CRS runs.
 - **CRS files.** The live CRS is at `~/domains/touristella.com/public_html/baitulmaal`. Only three folders under its `storage/app` hold files that the data points at:
   - `private/user-avatars`
   - `private/program-discussions`
@@ -42,7 +43,7 @@ Rehearsed on 28 November 2026. The rehearsal used a read-only dump of the live W
      The CRS folder must be readable from the new app. On the same server, give its path; otherwise copy the three folders across first.
    - `php artisan optimize:clear && php artisan optimize`
 5. **Check** with the queries below.
-6. **Don't start a queue worker.** Live holds 61 `PushProjectUpdateToVirtuous` jobs (14 Oct to 15 Nov 2026). Integrations are phase two, so turn the Virtuous push off before any worker runs.
+6. **Virtuous stays off.** Phase one goes live without Virtuous (client, 28 November 2026). Leave `VIRTUOUS_PUSH_ENABLED` unset or false. Live holds 61 `PushProjectUpdateToVirtuous` jobs (14 Oct to 15 Nov 2026), queued before the switch existed. With the push off, a queue worker finishes them without calling Virtuous. Nothing new is queued.
 7. **Open both modules** and click through. In the rehearsal, all 51 panel pages loaded and the avatar showed under its new ID.
 
 Running `crs:import-dump --fresh` a second time is safe:
