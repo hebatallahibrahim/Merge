@@ -6,6 +6,7 @@ namespace App\Filament\Resources\Projects\Tables;
 
 use App\Domain\Contract\Actions\SignContract;
 use App\Domain\Engineering\Models\EngineeringStage;
+use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Implementer\Models\Implementer;
 use App\Domain\Project\Actions\AdvanceProjectStage;
 use App\Domain\Project\Actions\AssignCountry;
@@ -32,6 +33,7 @@ use App\Domain\Project\States\ProjectState;
 use App\Domain\Project\Support\ProjectTimeline;
 use App\Domain\Project\Support\WorkStatus;
 use App\Domain\Report\Support\KpiExport;
+use App\Domain\Report\Support\WellReport;
 use App\Enums\UserRole;
 use App\Filament\Support\DomainStep;
 use Filament\Actions\Action;
@@ -57,6 +59,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
@@ -151,31 +154,96 @@ class ProjectsTable
 
                 TextColumn::make('created_at')->label('Received')->date('d M Y')->sortable()->toggleable()->hidden(self::forPartner(...)),
             ])
+            // In the order the client listed them (28 November 2026):
+            // Source, Stage, Status, Funding, Engineering, Country, Type,
+            // Partner, Date. The older queue filters follow.
             ->filters([
-                SelectFilter::make('country_id')
-                    ->label('Country')
-                    ->options(fn (): array => Country::orderBy('name')->pluck('name', 'id')->all())
-                    ->searchable(),
-
-                SelectFilter::make('well_type_id')
-                    ->label('Type')
-                    ->options(fn (): array => WellType::orderBy('name')->pluck('name', 'id')->all()),
-
-                SelectFilter::make('payment_status')
-                    ->label('Funding')
-                    ->hidden(self::forPartner(...))
-                    ->options(fn (): array => collect(PaymentStatus::cases())
-                        ->mapWithKeys(fn (PaymentStatus $c) => [$c->value => $c->label()])->all()),
-
-                // The two queues Operations actually works from.
                 SelectFilter::make('entry_source')
                     ->label('Source')
+                    ->multiple()
                     ->hidden(self::forPartner(...))
                     ->options([
                         'gift' => 'From a gift',
                         'manual' => 'Entered manually',
                         'imported' => 'Imported',
                     ]),
+
+                SelectFilter::make('status')
+                    ->label('Stage')
+                    ->multiple()
+                    ->options(fn (): array => WellReport::stages()),
+
+                // Worked out, not stored, so it is matched by the same rules
+                // as the Status column (WorkStatus::constrain).
+                SelectFilter::make('work_status')
+                    ->label('Status')
+                    ->multiple()
+                    ->hidden(self::forPartner(...))
+                    ->options(fn (): array => collect(WorkStatus::cases())
+                        ->mapWithKeys(fn (WorkStatus $s): array => [$s->value => $s->label()])->all())
+                    ->query(fn (Builder $query, array $data): Builder => filled($data['values'] ?? null)
+                        ? $query->where(function (Builder $q) use ($data): void {
+                            foreach ($data['values'] as $value) {
+                                $q->orWhere(fn (Builder $one) => WorkStatus::constrain($one, WorkStatus::from($value)));
+                            }
+                        })
+                        : $query),
+
+                SelectFilter::make('payment_status')
+                    ->label('Funding')
+                    ->multiple()
+                    ->hidden(self::forPartner(...))
+                    ->options(fn (): array => collect(PaymentStatus::cases())
+                        ->mapWithKeys(fn (PaymentStatus $c) => [$c->value => $c->label()])->all()),
+
+                // The Engineering column counts the approval gates settled.
+                SelectFilter::make('engineering')
+                    ->label('Engineering')
+                    ->options([
+                        'approved' => 'All gates approved',
+                        'outstanding' => 'Gates outstanding',
+                        'submitted' => 'Waiting for approval',
+                        'rejected' => 'Sent back',
+                        'none' => 'No approval gates',
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => self::filterEngineering($query, $data['value'] ?? null)),
+
+                SelectFilter::make('country_id')
+                    ->label('Country')
+                    ->multiple()
+                    ->options(fn (): array => Country::orderBy('name')->pluck('name', 'id')->all())
+                    ->searchable(),
+
+                SelectFilter::make('well_type_id')
+                    ->label('Type')
+                    ->multiple()
+                    ->options(fn (): array => WellType::orderBy('name')->pluck('name', 'id')->all()),
+
+                SelectFilter::make('implementer_id')
+                    ->label('Partner')
+                    ->multiple()
+                    ->hidden(self::forPartner(...))
+                    ->options(fn (): array => Implementer::orderBy('name')->pluck('name', 'id')->all())
+                    ->searchable(),
+
+                // The date the well was received, as in the Received column.
+                Filter::make('received')
+                    ->label('Date received')
+                    // The gift's date, which partners don't see in the list either.
+                    ->hidden(self::forPartner(...))
+                    ->schema([
+                        DatePicker::make('from')->label('Received from'),
+                        DatePicker::make('until')->label('Received until'),
+                    ])
+                    ->columns(2)
+                    ->columnSpanFull()
+                    ->query(fn (Builder $query, array $data): Builder => $query
+                        ->when($data['from'] ?? null, fn (Builder $q, string $date) => $q->whereDate('projects.created_at', '>=', $date))
+                        ->when($data['until'] ?? null, fn (Builder $q, string $date) => $q->whereDate('projects.created_at', '<=', $date)))
+                    ->indicateUsing(fn (array $data): array => array_values(array_filter([
+                        filled($data['from'] ?? null) ? 'Received from '.Carbon::parse($data['from'])->format('d M Y') : null,
+                        filled($data['until'] ?? null) ? 'Received until '.Carbon::parse($data['until'])->format('d M Y') : null,
+                    ]))),
 
                 Filter::make('on_hold')
                     ->label('On Hold')
@@ -207,6 +275,7 @@ class ProjectsTable
                         PaymentStatus::FullyFunded->value,
                     ])),
             ])
+            ->filtersFormColumns(2)
             ->recordActions([
                 ActionGroup::make(self::stageActions())->label('Actions')->button()->hidden(self::forPartner(...)),
                 ViewAction::make(),
@@ -293,6 +362,27 @@ class ProjectsTable
             fn (string $gate): string => "{$gate} approval",
             $project->outstandingGates(EngineeringStage::gatesBeforeDrilling()),
         );
+    }
+
+    /**
+     * The Engineering filter, read from the approval gates the same way as
+     * the Engineering column: a gate is settled once approved or marked not
+     * applicable.
+     */
+    private static function filterEngineering(Builder $query, ?string $value): Builder
+    {
+        $gates = fn (Builder $s) => $s->where('is_approval_gate', true);
+        $settled = [ProjectEngineeringStage::APPROVED, ProjectEngineeringStage::NOT_APPLICABLE];
+
+        return match ($value) {
+            'approved' => $query->whereHas('engineeringStages', $gates)
+                ->whereDoesntHave('engineeringStages', fn (Builder $s) => $gates($s)->whereNotIn('status', $settled)),
+            'outstanding' => $query->whereHas('engineeringStages', fn (Builder $s) => $gates($s)->whereNotIn('status', $settled)),
+            'submitted' => $query->whereHas('engineeringStages', fn (Builder $s) => $gates($s)->where('status', ProjectEngineeringStage::SUBMITTED)),
+            'rejected' => $query->whereHas('engineeringStages', fn (Builder $s) => $gates($s)->where('status', ProjectEngineeringStage::REJECTED)),
+            'none' => $query->whereDoesntHave('engineeringStages', $gates),
+            default => $query,
+        };
     }
 
     private static function engineeringSummary(?Project $project): string
