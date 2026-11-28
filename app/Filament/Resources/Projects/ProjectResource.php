@@ -72,9 +72,10 @@ class ProjectResource extends Resource
             TechnicalChangesRelationManager::class,
             PaymentsRelationManager::class,
             IssuesRelationManager::class,
-            FollowUpsRelationManager::class,
             ReportsRelationManager::class,
             StageHistoryRelationManager::class,
+            // Not in the client's list of 28 November; kept, after it.
+            FollowUpsRelationManager::class,
             ArchiveLogRelationManager::class,
         ];
     }
