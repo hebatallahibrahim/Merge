@@ -45,6 +45,8 @@ class ListDonations extends ListRecords
                 ->icon('heroicon-o-beaker')
                 ->button()
                 ->color('gray')
+                // Opens rightwards from the left-hand toolbar, clear of the sidebar.
+                ->dropdownPlacement('bottom-start')
                 ->visible(fn (): bool => self::testToolsEnabled()),
             CreateAction::make()->label('New donation'),
         ];

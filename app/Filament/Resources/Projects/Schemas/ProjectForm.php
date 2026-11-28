@@ -72,7 +72,9 @@ class ProjectForm
                     TextInput::make('project_id')
                         ->label('Project ID')
                         ->maxLength(255)
-                        ->helperText('CRS format, e.g. P-IH-WSH-2026-00437. Leave empty and the next one is issued. Permanent once saved.')
+                        ->helperText('CRS format, e.g. P-IH-WSH-2026-00437. Leave empty and the next one is issued. Once saved, only an Administrator can change it.')
+                        // A clash used to reach the database and end in an error page.
+                        ->unique(table: Project::class, column: 'project_id', ignoreRecord: true)
                         // The permanent Project ID: set once, changed only by an Administrator.
                         ->disabled(fn (string $operation): bool => $operation === 'edit' && auth()->user()?->role !== UserRole::Administrator),
 

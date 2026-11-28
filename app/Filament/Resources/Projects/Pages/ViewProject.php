@@ -114,15 +114,20 @@ class ViewProject extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            // Edit on the toolbar itself, not inside More, where it was hard
+            // to find (26 November 2026).
+            EditAction::make()->icon('heroicon-o-pencil-square'),
             ...$this->agreementActions(),
             ActionGroup::make([
                 ...$this->stageActions()->filter(fn (Action $a): bool => in_array($a->getName(), self::SECONDARY, true))->values()->all(),
-                EditAction::make(),
                 // The tabs are separate components, so the page is loaded again
                 // for them to lock or unlock with the record.
                 ArchiveActions::archive(fn () => $this->reload()),
                 ArchiveActions::reopen(fn () => $this->reload()),
-            ])->label('More')->icon('heroicon-m-ellipsis-vertical')->button()->color('gray'),
+            ])->label('More')->icon('heroicon-m-ellipsis-vertical')->button()->color('gray')
+                // The toolbar sits at the left: opening leftwards put the
+                // menu under the sidebar.
+                ->dropdownPlacement('bottom-start'),
         ];
     }
 
@@ -149,7 +154,11 @@ class ViewProject extends ViewRecord
                     : 'The charity has not finished the terms yet. Still missing: '.implode(', ', $contract()?->missingTerms() ?? []).'.')
                 ->modalContent(fn (): ViewContract => view('filament.projects.agreement-summary', ['contract' => $contract()]))
                 ->modalSubmitActionLabel('Accept')
-                ->schema([
+                // Terms not finished: the partner may read what there is,
+                // but there is nothing to accept yet (QA filled the form in
+                // only to be refused on submit).
+                ->modalSubmitAction(fn (Action $action): Action|false => $contract()?->missingTerms() === [] ? $action : false)
+                ->schema(fn (): array => $contract()?->missingTerms() !== [] ? [] : [
                     Checkbox::make('read')
                         ->label('I have read the agreement and accept its terms on behalf of the partner.')
                         ->accepted()

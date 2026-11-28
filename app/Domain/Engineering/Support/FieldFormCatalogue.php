@@ -32,6 +32,20 @@ final class FieldFormCatalogue
     /** Signed by "Approving engineer" on the sheet: Engineering only. */
     public const SIGNER_ENGINEER = 'engineer';
 
+    /**
+     * Evidence items of type "form" and the on-screen form that hands each
+     * one in. E02, E05 and E15 are the client's sheets; P01 to P03 cover
+     * the three items the workbook has no sheet for.
+     */
+    public const EVIDENCE_FORMS = [
+        'GPS location' => 'P01',
+        'Beneficiaries' => 'P02',
+        'Site assessment and beneficiaries' => 'P03',
+        'Recommended drilling location and target depth' => 'E02',
+        'Geological formations and water strikes' => 'E05',
+        'Outstanding observations closed' => 'E15',
+    ];
+
     private const SECTIONS_OF_WELL = ['Blank casing', 'Screen', 'Open hole', 'Conductor', 'Other'];
 
     /** @var array<string, array<string, mixed>>|null */
@@ -83,6 +97,59 @@ final class FieldFormCatalogue
     private static function definitions(): array
     {
         return [
+            // P01 to P03 are not in the client's workbook: three evidence
+            // items are of type "form" but had no sheet, so a short form of
+            // our own stands in until the client sends theirs.
+            self::form('P01', 'GPS location', 'Project set-up', EngineeringStage::ProjectDesign,
+                'One reading per record, taken at the proposed well point.', 'Field officer or partner', [
+                    self::section('Location', [
+                        self::num('latitude', 'Latitude (WGS 84)'),
+                        self::num('longitude', 'Longitude (WGS 84)'),
+                        self::num('accuracy', 'GPS accuracy (m)'),
+                        self::pick('method', 'How it was taken', ['Phone GPS', 'Handheld GPS', 'Survey instrument', 'Read from a map']),
+                        self::date('reading_date', 'Date taken'),
+                        self::text('landmark', 'Village / nearest landmark'),
+                        self::area('directions', 'Directions to the site'),
+                    ]),
+                ]),
+
+            self::form('P02', 'Beneficiaries', 'Project set-up', EngineeringStage::ProjectDesign,
+                'The community the well will serve.', 'Field officer or partner', [
+                    self::section('Who the well serves', [
+                        self::text('community', 'Community / village'),
+                        self::num('people', 'People served'),
+                        self::num('households', 'Households'),
+                        self::num('children', 'Children under 18'),
+                        self::text('institutions', 'Schools, clinics or mosques served'),
+                        self::pick('basis', 'Where the figures come from', ['Headcount', 'Household survey', 'Community leader estimate', 'Local authority record', 'Other']),
+                        self::area('notes', 'Notes'),
+                    ]),
+                ]),
+
+            self::form('P03', 'Site assessment and beneficiaries', 'Project set-up', EngineeringStage::FieldAssessment,
+                'One site visit per record.', 'Field assessor', [
+                    self::section('Site visit', [
+                        self::date('visit_date', 'Visit date'),
+                        self::text('community', 'Community / village'),
+                        self::num('latitude', 'Latitude (WGS 84)'),
+                        self::num('longitude', 'Longitude (WGS 84)'),
+                        self::pick('current_source', 'Current water source', ['Borehole', 'Dug well', 'Spring', 'River or pond', 'Water vendor', 'Rainwater', 'None']),
+                        self::num('distance_km', 'Distance to current water (km)'),
+                        self::pick('access', 'Site access', ['Year-round', 'Dry season only', 'Difficult', 'Not accessible']),
+                        self::pick('land', 'Land', ['Community land', 'Private land, consent given', 'Government land', 'Not confirmed']),
+                    ]),
+                    self::section('Beneficiaries', [
+                        self::num('people', 'People served'),
+                        self::num('households', 'Households'),
+                        self::text('vulnerable', 'Vulnerable groups (elderly, disabled, orphans)'),
+                    ]),
+                    self::section('Findings', [
+                        self::area('need', 'Need observed'),
+                        self::pick('recommendation', 'Recommendation', ['Proceed', 'Proceed with conditions', 'Do not proceed', 'Investigate further']),
+                        self::area('conditions', 'Conditions or follow-up'),
+                    ]),
+                ]),
+
             self::form('E01', 'Existing water sources review', 'Pre-drilling', EngineeringStage::ExistingSourcesReview,
                 'One source or survey area per record.', 'Field assessor', [
                     self::section('Source and service', [

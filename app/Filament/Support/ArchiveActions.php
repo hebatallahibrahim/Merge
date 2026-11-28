@@ -44,6 +44,7 @@ final class ArchiveActions
                 ),
                 CheckboxList::make('confirmed')
                     ->label('Confirm by hand')
+                    ->visible(ArchiveChecklist::confirmations($record) !== [])
                     ->options(ArchiveChecklist::confirmations($record))
                     ->helperText('The system does not produce these yet, so it cannot check them for you.'),
                 Textarea::make('exception')
