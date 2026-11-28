@@ -36,3 +36,10 @@ A well can point at the CRS programme that paid for it (`projects.crs_project_id
 `php artisan crs:import-dump <backup.sql> --fresh` loads a CRS backup (the CRS Backup page format) into the CRS tables.
 
 CRS accounts are merged into `users` by email. A wells account with the same email keeps its name, password and wells role, and gains the CRS roles. Every CRS user reference (comments, roles, notifications, the activity log) is moved to the merged ID. A row whose CRS user no longer exists is cleared, or left out when the column can't be empty. The command prints how many.
+
+`--files=<crs>/storage/app` also copies the CRS uploads:
+- discussion attachments, which keep their programme IDs;
+- avatars, moved to the user's merged ID together with `avatar_path`, because the CRS only shows an avatar whose path names the user's own ID;
+- the programme import template.
+
+At the end the command runs `wells:link-crs` and `merge:grant-access`. See `docs/merge-go-live.md`.

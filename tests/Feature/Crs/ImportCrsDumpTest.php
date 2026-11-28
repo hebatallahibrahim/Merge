@@ -9,6 +9,8 @@ use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -45,12 +47,13 @@ CREATE TABLE `users` (
   `password` varchar(255) NOT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `avatar_path` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `users` VALUES
-('1','baitulmaal','Admin','admin@crs.test','$2y$12$hash',NULL,NULL),
-('2','baitulmaal','O\'Brien, Sara','sara@crs.test','$2y$12$hash','2026-08-12 06:58:05','2026-08-12 06:58:05');
+('1','baitulmaal','Admin','admin@crs.test','$2y$12$hash',NULL,NULL,NULL),
+('2','baitulmaal','O\'Brien, Sara','sara@crs.test','$2y$12$hash','2026-08-12 06:58:05','2026-08-12 06:58:05','user-avatars/2/fd6c439e-5988-4c1f-a5a0-e4c6c428559b.webp');
 
 DROP TABLE IF EXISTS `projects`;
 CREATE TABLE `projects` (
@@ -188,7 +191,9 @@ SQL;
 
         $this->assertSame(2, User::query()->count());
         $this->assertSame(1, DB::table('model_has_roles')->count());
-        $this->assertSame(2, DB::table('activity_log')->count());
+        // The CRS's own rows, not doubled. (Giving the admin a wells role at
+        // the end is logged as an account change, which is the app's own.)
+        $this->assertSame(2, DB::table('activity_log')->where('batch_uuid', ImportCrsDump::IMPORT_BATCH)->count());
     }
 
     public function test_running_fresh_again_keeps_what_the_wells_side_wrote(): void
@@ -213,6 +218,65 @@ SQL;
         $this->assertTrue(DB::table('notifications')->where('id', $wellsNotification)->exists());
         $this->assertSame(1, DB::table('activity_log')->where('description', 'wells account changed')->count());
         $this->assertSame(2, DB::table('activity_log')->where('batch_uuid', ImportCrsDump::IMPORT_BATCH)->count());
+    }
+
+    public function test_uploads_come_across_and_avatars_follow_the_merged_id(): void
+    {
+        Storage::fake('local');
+        // A wells account first, so the CRS users get ids other than 1 and 2.
+        User::factory()->create(['email' => 'wells@wms.test']);
+
+        $crs = sys_get_temp_dir().'/crs-storage-'.Str::random(8);
+        File::ensureDirectoryExists("{$crs}/private/user-avatars/2");
+        File::put("{$crs}/private/user-avatars/2/fd6c439e-5988-4c1f-a5a0-e4c6c428559b.webp", 'thumb');
+        File::put("{$crs}/private/user-avatars/2/fd6c439e-5988-4c1f-a5a0-e4c6c428559b.webp.preview.webp", 'preview');
+        File::ensureDirectoryExists("{$crs}/private/user-avatars/77");
+        File::ensureDirectoryExists("{$crs}/private/program-discussions/1");
+        File::put("{$crs}/private/program-discussions/1/report.pdf", 'pdf');
+        File::ensureDirectoryExists("{$crs}/templates");
+        File::put("{$crs}/templates/test_import_template.xlsx", 'xlsx');
+
+        try {
+            $this->artisan('crs:import-dump', ['path' => $this->dump, '--files' => $crs])
+                ->expectsOutputToContain('1 attachments, 1 avatars, 1 templates')
+                ->expectsOutputToContain('avatars left out, their CRS user is not in this backup: 77')
+                ->assertSuccessful();
+
+            $sara = User::query()->where('email', 'sara@crs.test')->firstOrFail();
+            $this->assertNotSame(2, $sara->id);
+            $this->assertSame("user-avatars/{$sara->id}/fd6c439e-5988-4c1f-a5a0-e4c6c428559b.webp", $sara->avatar_path);
+            Storage::disk('local')->assertExists($sara->avatar_path);
+            Storage::disk('local')->assertExists($sara->avatar_path.'.preview.webp');
+            // The CRS shows it again under the new id.
+            $this->assertNotNull($sara->getFilamentAvatarUrl());
+
+            Storage::disk('local')->assertExists('program-discussions/1/report.pdf');
+            $this->assertFileExists(storage_path('app/templates/test_import_template.xlsx'));
+        } finally {
+            File::deleteDirectory($crs);
+            File::delete(storage_path('app/templates/test_import_template.xlsx'));
+        }
+    }
+
+    public function test_a_retried_import_keeps_the_go_live_access(): void
+    {
+        $wellsAdmin = User::factory()->create(['role' => UserRole::Administrator]);
+
+        $this->artisan('crs:import-dump', ['path' => $this->dump])->assertSuccessful();
+        $this->artisan('crs:import-dump', ['path' => $this->dump, '--fresh' => true])->assertSuccessful();
+
+        // Reloading the CRS roles must not undo the access decisions.
+        $this->assertTrue($wellsAdmin->fresh()->hasRole('super_admin'));
+        $this->assertTrue(User::query()->where('email', 'admin@crs.test')->firstOrFail()->can('View:UserManagement'));
+        $this->assertSame(UserRole::Administrator, User::query()->where('email', 'admin@crs.test')->firstOrFail()->role);
+    }
+
+    public function test_a_wrong_files_folder_stops_before_anything_is_loaded(): void
+    {
+        $this->artisan('crs:import-dump', ['path' => $this->dump, '--files' => sys_get_temp_dir().'/no-such-crs'])
+            ->assertFailed();
+
+        $this->assertSame(0, DB::table('crs_projects')->count());
     }
 
     public function test_a_missing_file_fails(): void

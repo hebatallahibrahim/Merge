@@ -9,7 +9,12 @@ Rehearsed on 28 November 2026. The rehearsal used a read-only dump of the live W
 - **Domain.** The client sets up the new domain and its database. It isn't named yet.
 - **Code.** This repository's `main` must include everything live WMS runs. In the rehearsal, live ran WMS `feat/top-menu` (`8562550`), three commits ahead of what this repo had. They were merged in on 28 November. Check again on the day: `git log` on the live server against this repo.
 - **Assets.** Build `public/build` elsewhere, because the server has no Node. It now includes the CRS panel theme.
-- **CRS files.** Copy the CRS server's `storage/app/public` (avatars, attachments) into this app's `storage/app/public`. This step wasn't rehearsed.
+- **CRS files.** The live CRS is at `~/domains/touristella.com/public_html/baitulmaal`. Only three folders under its `storage/app` hold files that the data points at:
+  - `private/user-avatars`
+  - `private/program-discussions`
+  - `templates`
+
+  On 28 November that came to 797 KB, and every file the live data named was present. Leave behind `backups` (140 MB of the CRS's own database backups, full of personal data), `livewire-tmp`, the logs, and `public` (leftover import files). The import copies the files itself; see `--files` below.
 - **Decisions taken on 28 November 2026:**
   1. On an email that exists in both systems, the wells sign-in (name and password) wins, and the account keeps its CRS roles. In the rehearsal no emails clashed: live WMS has 1 account and the CRS has 8.
   2. Everyone in the CRS also opens Water Wells with the matching role: `super_admin` and `admin` become Administrator, `programs_operation` becomes Operations, and `compliance_manager` becomes Viewer. The admins are the same people on both sides, so a wells Administrator also becomes CRS `super_admin`. See `App\Platform\GrantMergedAccess`.
@@ -24,14 +29,23 @@ Rehearsed on 28 November 2026. The rehearsal used a read-only dump of the live W
 3. **Load the WMS data** into the new database, if it isn't the same one. Dumps from MariaDB 11.8 start with a `/*M!999999\- enable the sandbox mode */` line, which older clients reject. Strip it.
 4. **Deploy this app**, then run:
    - `php artisan migrate --force` (8 s). It adds the CRS tables, the merged users and the well link.
-   - `php artisan crs:import-dump <crs-backup.sql> --fresh` (30 s). It loads the CRS data, merges accounts by email and links wells to their programmes (693 of 705 in the rehearsal).
-   - `php artisan merge:grant-access` puts decisions 2 and 3 in place. In the rehearsal, all 9 accounts then opened both modules. It only fills what is missing, so running it again is safe.
+   - `php artisan crs:import-dump <crs-backup.sql> --fresh --files=<crs>/storage/app` (30 s). It does all of the following:
+     - loads the CRS data;
+     - merges accounts by email;
+     - copies the CRS files, moving each avatar to its user's new ID (CRS user 8 became user 7 in the rehearsal);
+     - links wells to their programmes (693 of 705 in the rehearsal);
+     - applies decisions 2 and 3 (`merge:grant-access`), after which all 9 accounts opened both modules.
+
+     The CRS folder must be readable from the new app. On the same server, give its path; otherwise copy the three folders across first.
    - `php artisan optimize:clear && php artisan optimize`
 5. **Check** with the queries below.
 6. **Don't start a queue worker.** Live holds 61 `PushProjectUpdateToVirtuous` jobs (14 Oct to 15 Nov 2026). Integrations are phase two, so turn the Virtuous push off before any worker runs.
-7. **Open both modules** and click through. In the rehearsal, all 51 panel pages loaded once `merge:grant-access` had run.
+7. **Open both modules** and click through. In the rehearsal, all 51 panel pages loaded and the avatar showed under its new ID.
 
-Running `crs:import-dump --fresh` a second time is safe. It replaces the CRS rows and keeps what the wells side wrote to the shared `notifications` and `activity_log` tables. A failed run rolls back completely.
+Running `crs:import-dump --fresh` a second time is safe:
+- It replaces the CRS rows and keeps what the wells side wrote to the shared `notifications` and `activity_log` tables.
+- It applies the access decisions again, which its reload of the CRS roles would otherwise undo.
+- A failed run rolls back completely. A mistyped `--files` folder stops the run before anything is loaded.
 
 ## Checks
 

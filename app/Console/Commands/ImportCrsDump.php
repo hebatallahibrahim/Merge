@@ -7,7 +7,9 @@ namespace App\Console\Commands;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 /**
@@ -32,7 +34,8 @@ class ImportCrsDump extends Command
 {
     protected $signature = 'crs:import-dump
         {path : The CRS .sql backup}
-        {--fresh : Empty the CRS tables first}';
+        {--fresh : Empty the CRS tables first}
+        {--files= : The CRS server\'s storage/app folder: copies avatars, discussion attachments and the import template}';
 
     protected $description = 'Import a CRS database backup into the CRS tables';
 
@@ -101,6 +104,15 @@ class ImportCrsDump extends Command
             return self::FAILURE;
         }
 
+        // Checked before anything is loaded, so a mistyped folder stops the run
+        // instead of leaving the data in without its files.
+        $files = $this->option('files');
+        if ($files !== null && ! is_dir($files.'/private')) {
+            $this->error("{$files} is not a CRS storage/app folder (no private/ inside)");
+
+            return self::FAILURE;
+        }
+
         $tables = $this->parse((string) file_get_contents($path));
         $users = $tables['users'] ?? ['columns' => [], 'rows' => []];
         unset($tables['users']);
@@ -129,8 +141,18 @@ class ImportCrsDump extends Command
             $this->warn("{$table}: {$count} rows left out, their CRS user no longer exists");
         }
 
+        if ($files !== null) {
+            $this->copyFiles($files);
+        }
+
         // The programmes may be new rows now: link the wells to them again.
         $this->call('wells:link-crs');
+
+        // --fresh reloads the CRS roles and permissions, which drops what the
+        // go-live access decisions added (wells admins as super_admin,
+        // super_admin's View:UserManagement). Found in the dry run, 28
+        // November 2026: a retried import locked the admins out of the CRS.
+        $this->call('merge:grant-access');
 
         return self::SUCCESS;
     }
@@ -304,6 +326,67 @@ class ImportCrsDump extends Command
      * @param  list<string>  $columns
      * @param  list<list<string|null>>  $rows
      */
+    /**
+     * The CRS uploads that the data points at, from its storage/app folder:
+     *
+     * - private/program-discussions: comment attachments, by programme id,
+     *   which the import keeps, so they go across as they are.
+     * - private/user-avatars/{id}: moved to the user's merged id, matching
+     *   the avatar paths rewritten in mergeUsers().
+     * - templates: the programme import template the CRS offers for download.
+     *
+     * Left behind: backups (the CRS's own database backups; the merged app
+     * makes its own), livewire-tmp, logs, and public/ (leftover import files).
+     */
+    private function copyFiles(string $source): void
+    {
+        // The disk the CRS code reads them from (storage/app/private).
+        $disk = rtrim(Storage::disk('local')->path(''), '\\/');
+
+        $attachments = 0;
+        if (is_dir($from = $source.'/private/program-discussions')) {
+            File::copyDirectory($from, $disk.'/program-discussions');
+            $attachments = count(File::allFiles($from));
+        }
+
+        $avatars = 0;
+        $unknown = [];
+        foreach (is_dir($source.'/private/user-avatars') ? File::directories($source.'/private/user-avatars') : [] as $folder) {
+            $oldId = basename($folder);
+            $newId = $this->userIds[$oldId] ?? null;
+
+            if ($newId === null) {
+                $unknown[] = $oldId;
+
+                continue;
+            }
+
+            File::copyDirectory($folder, $disk.'/user-avatars/'.$newId);
+            $avatars++;
+        }
+
+        $templates = 0;
+        if (is_dir($from = $source.'/templates')) {
+            File::copyDirectory($from, storage_path('app/templates'));
+            $templates = count(File::files($from));
+        }
+
+        $this->line(sprintf('%-34s %d attachments, %d avatars, %d templates', 'files', $attachments, $avatars, $templates));
+
+        if ($unknown !== []) {
+            $this->warn('avatars left out, their CRS user is not in this backup: '.implode(', ', $unknown));
+        }
+    }
+
+    public static function avatarPathFor(?string $path, string $oldId, int $newId): ?string
+    {
+        $prefix = "user-avatars/{$oldId}/";
+
+        return $path !== null && str_starts_with($path, $prefix)
+            ? "user-avatars/{$newId}/".substr($path, strlen($prefix))
+            : $path;
+    }
+
     private function mergeUsers(array $columns, array $rows): void
     {
         $index = array_flip($columns);
@@ -344,6 +427,16 @@ class ImportCrsDump extends Command
             }
 
             $this->userIds[(string) $field($row, 'id')] = $id;
+
+            // The CRS only shows an avatar whose path names the user's own id
+            // (user-avatars/{id}/...), and the merge gives CRS users new ids.
+            // Without this the avatar would silently disappear; --files moves
+            // the folder to match.
+            $path = $crs['avatar_path'];
+            $moved = self::avatarPathFor($path, (string) $field($row, 'id'), $id);
+            if ($path !== null && $moved !== $path) {
+                DB::table('users')->where('id', $id)->where('avatar_path', $path)->update(['avatar_path' => $moved]);
+            }
         }
 
         $this->line(sprintf('%-34s %6d rows (%d new, %d matched a wells account)', 'users', count($rows), $created, $matched));
