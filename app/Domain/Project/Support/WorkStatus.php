@@ -10,6 +10,8 @@ use App\Domain\Project\Models\Project;
 use App\Domain\Project\States\Cancelled;
 use App\Domain\Project\States\Closed;
 use App\Domain\Project\States\Inauguration;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Where a well's work stands, kept apart from its stage (the client's
@@ -46,6 +48,53 @@ enum WorkStatus: string
             filled($project->next_action) && $project->next_action_owner_id !== null => self::PendingAction,
             default => self::InProgress,
         };
+    }
+
+    /**
+     * Narrows a project query to the wells that of() puts under this
+     * status, so the list can be filtered by a value that is never stored.
+     * Each status is its own rule plus "none of the ones before it", which
+     * keeps the order of precedence of of().
+     *
+     * @param  Builder<Project>  $query
+     * @return Builder<Project>
+     */
+    public static function constrain(Builder $query, self $status): Builder
+    {
+        foreach (self::rules() as $case => $rule) {
+            if ($case === $status->value) {
+                return $rule === null ? $query : $query->where($rule);
+            }
+
+            $query->whereNot($rule);
+        }
+
+        return $query;
+    }
+
+    /**
+     * The SQL side of of(), in the same order. In Progress has no rule of
+     * its own: it is whatever is left.
+     *
+     * @return array<string, (Closure(Builder<Project>): void)|null>
+     */
+    private static function rules(): array
+    {
+        return [
+            self::Archived->value => fn (Builder $q) => $q->whereNotNull('projects.archived_at'),
+            self::Cancelled->value => fn (Builder $q) => $q->where('projects.status', Cancelled::$name),
+            self::Closed->value => fn (Builder $q) => $q->where('projects.status', Closed::$name),
+            self::OnHold->value => fn (Builder $q) => $q->whereHas('issues', fn (Builder $i) => $i->holding()),
+            self::PendingApproval->value => fn (Builder $q) => $q
+                ->whereHas('engineeringStages', fn (Builder $s) => $s->where('status', ProjectEngineeringStage::SUBMITTED))
+                ->orWhereHas('fieldFormRecords', fn (Builder $f) => $f->where('status', FieldFormRecord::SUBMITTED)),
+            self::Completed->value => fn (Builder $q) => $q->where('projects.status', Inauguration::$name),
+            self::PendingAction->value => fn (Builder $q) => $q
+                ->whereNotNull('projects.next_action')
+                ->where('projects.next_action', '!=', '')
+                ->whereNotNull('projects.next_action_owner_id'),
+            self::InProgress->value => null,
+        ];
     }
 
     public function label(): string
