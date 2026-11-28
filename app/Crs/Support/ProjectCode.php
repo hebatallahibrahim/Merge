@@ -114,12 +114,8 @@ class ProjectCode
     /** Next free 5-digit number for the year (deleted projects included, numbers are never reused). */
     public static function nextSequence(int|string $year): int
     {
-        $max = DB::table('crs_projects')
-            ->where('project_code', 'like', "P-%-%-{$year}-%")
-            ->selectRaw('MAX(CAST(RIGHT(project_code, 5) AS UNSIGNED)) as m')
-            ->value('m');
-
-        return ((int) $max) + 1;
+        // One counter with the wells since the merge: see App\Platform\ProgrammeNumbers.
+        return \App\Platform\ProgrammeNumbers::next($year);
     }
 
     /** A new code for the project, or null when office / program type is not set yet. */

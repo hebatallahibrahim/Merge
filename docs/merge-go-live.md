@@ -19,6 +19,7 @@ Rehearsed on 28 November 2026. The rehearsal used a read-only dump of the live W
   1. On an email that exists in both systems, the wells sign-in (name and password) wins, and the account keeps its CRS roles. In the rehearsal no emails clashed: live WMS has 1 account and the CRS has 8.
   2. Everyone in the CRS also opens Water Wells with the matching role: `super_admin` and `admin` become Administrator, `programs_operation` becomes Operations, and `compliance_manager` becomes Viewer. The admins are the same people on both sides, so a wells Administrator also becomes CRS `super_admin`. See `App\Platform\GrantMergedAccess`.
   3. `super_admin` gets `View:UserManagement`. The CRS data lacks it, so `/crs/user-management` returned 403 even to super admins.
+  4. One numbering system, as in the CRS: one running number per year shared by programmes and wells (`App\Platform\ProgrammeNumbers`). Before the merge the wells module gave out P-IH-WSH-2026-00437 to 00439 while the CRS already held those numbers (P-IH-HCR-2026-00437, P-IH-EDU-2026-00438 and 00439). Those wells get new numbers; in the rehearsal they became 00520 to 00522. Each well's field history keeps its old code. Tell Donor Care, since donors may have been sent the old codes.
 
 ## On the day
 
@@ -33,6 +34,7 @@ Rehearsed on 28 November 2026. The rehearsal used a read-only dump of the live W
      - loads the CRS data;
      - merges accounts by email;
      - copies the CRS files, moving each avatar to its user's new ID (CRS user 8 became user 7 in the rehearsal);
+     - renumbers wells whose number a CRS programme already holds (decision 4, `wells:renumber-shared`);
      - links wells to their programmes (693 of 705 in the rehearsal);
      - applies decisions 2 and 3 (`merge:grant-access`), after which all 9 accounts opened both modules.
 

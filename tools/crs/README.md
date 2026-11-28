@@ -42,4 +42,8 @@ CRS accounts are merged into `users` by email. A wells account with the same ema
 - avatars, moved to the user's merged ID together with `avatar_path`, because the CRS only shows an avatar whose path names the user's own ID;
 - the programme import template.
 
-At the end the command runs `wells:link-crs` and `merge:grant-access`. See `docs/merge-go-live.md`.
+At the end the command runs `wells:renumber-shared`, `wells:link-crs` and `merge:grant-access`. See `docs/merge-go-live.md`.
+
+## Numbering
+
+Programmes and wells share one running number per year, as the CRS always had across its programme types (`App\Platform\ProgrammeNumbers`). A patch points the CRS `ProjectCode::nextSequence` at it, and the wells `ProjectIdGenerator` uses it too. `wells:renumber-shared` gives a new number to any well the wells module numbered before the merge with a number the CRS had already used.

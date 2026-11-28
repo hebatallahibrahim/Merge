@@ -14,11 +14,10 @@ use App\Crs\Models\Project as Programme;
  * several wells they became CODE-1, CODE-2, ... (ImportCrsWellProjects).
  * So the programme code is the well code with any "-n" ending taken off.
  *
- * Only wells brought over from the CRS are linked by code. The wells module
- * numbers its own wells (ProjectIdGenerator) after the highest code it holds,
- * not the CRS's, so a gift well can carry a code the CRS gave to an
- * unrelated programme (P-IH-WSH-2026-00001 exists in both today). Those are
- * linked by hand, on the well.
+ * Only wells brought over from the CRS are linked by code. A well the wells
+ * module numbered itself draws a fresh number from the counter it shares
+ * with the CRS (ProgrammeNumbers), so its code names no programme. Those
+ * are linked by hand, on the well.
  */
 final class CrsLink
 {

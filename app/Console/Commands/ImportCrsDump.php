@@ -145,6 +145,10 @@ class ImportCrsDump extends Command
             $this->copyFiles($files);
         }
 
+        // One counter for both modules since the merge: wells the wells
+        // module numbered with a number the CRS already used get a new one.
+        $this->call('wells:renumber-shared');
+
         // The programmes may be new rows now: link the wells to them again.
         $this->call('wells:link-crs');
 

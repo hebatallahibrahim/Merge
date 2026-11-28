@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Project\Support;
 
-use App\Domain\Project\Models\Project;
-use Illuminate\Support\Facades\DB;
+use App\Platform\ProgrammeNumbers;
 
 /**
  * Builds the permanent project identifier in the CRS format:
@@ -16,10 +15,9 @@ use Illuminate\Support\Facades\DB;
  * International Hub office (IH) and the WASH programme (WSH), so the
  * code no longer depends on the country and is issued once, at creation.
  *
- * The sequence is one running number per year, as in the CRS. Until the
- * WMS takes its numbers from the CRS itself (planned API), it continues
- * after the highest number already held here, which includes every code
- * imported from the CRS.
+ * The sequence is the one running number per year that the CRS keeps
+ * across all its programmes, shared with the CRS since the merge (see
+ * ProgrammeNumbers), so a well never takes a number a programme holds.
  */
 final class ProjectIdGenerator
 {
@@ -38,29 +36,6 @@ final class ProjectIdGenerator
     {
         $year ??= now()->year;
 
-        // Locked so two gifts arriving together cannot take the same
-        // sequence number.
-        return DB::transaction(function () use ($year) {
-            // "P-XX-XXX-2026-" is 14 characters; the five digits follow.
-            // Wells sharing one CRS programme code end in -1, -2, ... and
-            // still hold that programme's number, so they count too.
-            // Only five digits count: a hand-typed code such as
-            // "P-PK-OLD-2026-X_TMP" fits the LIKE shape, and as text it
-            // sorts above every number, so MAX read it as 0 and the
-            // sequence restarted on codes already in use. Filtered here
-            // rather than in SQL because SQLite and MySQL have no common
-            // "is a number" test.
-            $last = Project::where('project_id', 'like', "P-__-___-{$year}-_____%")
-                ->lockForUpdate()
-                ->pluck('project_id')
-                ->map(fn (string $code): int => preg_match(
-                    '/^P-[^-]{2}-[^-]{3}-'.$year.'-(\d{5})(?!\d)/',
-                    $code,
-                    $m,
-                ) === 1 ? (int) $m[1] : 0)
-                ->max() ?? 0;
-
-            return sprintf('P-%s-%s-%d-%05d', self::OFFICE, self::PROGRAM, $year, $last + 1);
-        });
+        return sprintf('P-%s-%s-%d-%05d', self::OFFICE, self::PROGRAM, $year, ProgrammeNumbers::next($year));
     }
 }
