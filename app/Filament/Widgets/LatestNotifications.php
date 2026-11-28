@@ -20,9 +20,17 @@ class LatestNotifications extends TableWidget
 {
     protected static ?string $heading = 'Notifications';
 
-    protected int|string|array $columnSpan = 'full';
+    protected static ?int $sort = 2;
 
-    protected static ?int $sort = 3;
+    /**
+     * Welcome page, top right, so they are in view as soon as someone signs
+     * in (client, 28 Nov 2026). Partners see no figures beside them, so
+     * theirs take the whole width.
+     */
+    public function getColumnSpan(): int|string|array
+    {
+        return auth()->user()?->isPartner() ? 'full' : ['default' => 'full', 'lg' => 7];
+    }
 
     public function table(Table $table): Table
     {

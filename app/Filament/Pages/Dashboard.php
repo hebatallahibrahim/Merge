@@ -13,4 +13,14 @@ use Filament\Pages\Dashboard as BaseDashboard;
 class Dashboard extends BaseDashboard
 {
     protected static ?string $title = 'Welcome';
+
+    /**
+     * Twelve columns on wide screens for the client's 2x2 layout of 28
+     * November 2026: figures and notifications on top, engineering
+     * approvals and action queues below. One column on narrow screens.
+     */
+    public function getColumns(): int|array
+    {
+        return ['default' => 1, 'lg' => 12];
+    }
 }

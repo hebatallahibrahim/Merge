@@ -35,7 +35,8 @@ class Performance extends Page implements HasSchemas
 
     protected static ?string $title = 'Performance and action queues';
 
-    protected static ?int $navigationSort = 2;
+    // After Waiting List (client's menu order, 28 November 2026).
+    protected static ?int $navigationSort = 5;
 
     protected string $view = 'filament.pages.performance';
 

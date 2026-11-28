@@ -32,6 +32,10 @@ class SponsorshipItemResource extends Resource
 
     protected static string|\UnitEnum|null $navigationGroup = 'Reference data';
 
+    // Reached from System Settings at the foot of the side menu and from
+    // the top menu (client's menu order, 28 November 2026).
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?int $navigationSort = 10;
 
     public static function form(Schema $schema): Schema

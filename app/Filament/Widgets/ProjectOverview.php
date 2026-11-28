@@ -15,7 +15,12 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
  */
 class ProjectOverview extends StatsOverviewWidget
 {
-    protected static ?int $sort = 2;
+    protected static ?int $sort = 1;
+
+    /** Welcome page, top left: the four cards two by two (client, 28 Nov 2026). */
+    protected int|string|array $columnSpan = ['default' => 'full', 'lg' => 5];
+
+    protected int|array|null $columns = 2;
 
     /** Figures across every well, which are not a partner's to see. */
     public static function canView(): bool

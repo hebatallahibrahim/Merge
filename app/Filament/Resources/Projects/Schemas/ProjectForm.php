@@ -11,11 +11,13 @@ use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\Region;
 use App\Domain\Project\Models\WellType;
 use App\Enums\UserRole;
+use App\Filament\Resources\Donations\DonationResource;
 use App\Models\User;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
@@ -63,11 +65,31 @@ class ProjectForm
             ->all();
     }
 
+    /**
+     * One "Project Information" panel, open when the page opens and folded
+     * away with its arrow, holding the sections two to a row (the client's
+     * project page edits of 28 November 2026: shorter and more orderly,
+     * every field and rule kept).
+     */
     public static function configure(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make('Identity')
+            Section::make('Project Information')
+                ->icon('heroicon-o-square-3-stack-3d')
                 ->columnSpanFull()
+                ->collapsible()
+                ->columns(['default' => 1, 'lg' => 2])
+                ->schema(self::sections()),
+        ]);
+    }
+
+    /** @return list<Section> */
+    private static function sections(): array
+    {
+        return [
+            Section::make('Identity')
+                ->icon('heroicon-o-identification')
+                ->compact()
                 ->columns(2)
                 ->schema([
                     TextInput::make('project_id')
@@ -78,6 +100,17 @@ class ProjectForm
                         ->unique(table: Project::class, column: 'project_id', ignoreRecord: true)
                         // The permanent Project ID: set once, changed only by an Administrator.
                         ->disabled(fn (string $operation): bool => $operation === 'edit' && auth()->user()?->role !== UserRole::Administrator),
+
+                    // The gift this well came from, beside the Project ID
+                    // (client, 28 November 2026). Shown, never edited here.
+                    TextEntry::make('donation.reference')
+                        ->label('Donation ID')
+                        ->placeholder('No donation: entered by hand')
+                        ->url(fn (?Project $record): ?string => $record?->donation && DonationResource::canAccess()
+                            ? DonationResource::getUrl('edit', ['record' => $record->donation])
+                            : null)
+                        ->color(fn (?Project $record): ?string => $record?->donation && DonationResource::canAccess() ? 'primary' : null)
+                        ->hidden(fn (string $operation): bool => $operation === 'create' || self::forPartner()),
 
                     // The CRS programme that paid for this well (merge day 4). Set
                     // here only: the CRS shows its wells read-only.
@@ -133,8 +166,9 @@ class ProjectForm
                         ->required(),
                 ]),
 
-            Section::make('Location')
-                ->columnSpanFull()
+            Section::make('Location & Partner')
+                ->icon('heroicon-o-map-pin')
+                ->compact()
                 ->columns(2)
                 ->schema([
                     Select::make('country_id')
@@ -179,7 +213,8 @@ class ProjectForm
                 ]),
 
             Section::make('Delivery')
-                ->columnSpanFull()
+                ->icon('heroicon-o-cube')
+                ->compact()
                 ->columns(2)
                 ->schema([
                     TextInput::make('contracted_amount')->label('Cost')->numeric()->prefix('$')
@@ -194,8 +229,9 @@ class ProjectForm
 
             // The workbook's named Project Owner and next action owner, and its
             // master-record people fields. Internal to the charity.
-            Section::make('Ownership and next action')
-                ->columnSpanFull()
+            Section::make('Ownership & Next Action')
+                ->icon('heroicon-o-user-group')
+                ->compact()
                 ->hidden(self::forPartner(...))
                 ->columns(3)
                 ->schema([
@@ -215,6 +251,8 @@ class ProjectForm
                 ]),
 
             Section::make('Donor')
+                ->icon('heroicon-o-heart')
+                ->compact()
                 ->columnSpanFull()
                 // The donor and the gift are the charity's business, not the
                 // partner's (6 November 2026). It sees the price it is paid.
@@ -236,6 +274,6 @@ class ProjectForm
                         ->columnSpanFull()
                         ->helperText('Where this record came from, if it is worth saying.'),
                 ]),
-        ]);
+        ];
     }
 }

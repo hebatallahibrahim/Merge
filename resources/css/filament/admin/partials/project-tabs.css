@@ -1,0 +1,44 @@
+/* ==========================================================================
+   Project page tabs
+   The client's project page edits (28 November 2026): the tabs in one
+   row across the page, the open one filled so it stands out, lower than
+   before, and scrolling sideways on a small screen rather than wrapping.
+   ========================================================================== */
+
+.fi-resource-projects:is(.fi-resource-view-record-page, .fi-resource-edit-record-page)
+    .fi-sc-tabs
+    > .fi-tabs {
+    width: 100%;
+    max-width: none;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    overflow-x: auto;
+    gap: 0.25rem;
+    padding: 0.25rem;
+}
+
+.fi-resource-projects:is(.fi-resource-view-record-page, .fi-resource-edit-record-page)
+    .fi-sc-tabs
+    > .fi-tabs
+    > .fi-tabs-item {
+    flex: 1 0 auto;
+    justify-content: center;
+    white-space: nowrap;
+    padding-block: 0.375rem;
+}
+
+.fi-resource-projects:is(.fi-resource-view-record-page, .fi-resource-edit-record-page)
+    .fi-sc-tabs
+    > .fi-tabs
+    > .fi-tabs-item.fi-active {
+    background-color: var(--primary-400);
+}
+
+.fi-resource-projects:is(.fi-resource-view-record-page, .fi-resource-edit-record-page)
+    .fi-sc-tabs
+    > .fi-tabs
+    > .fi-tabs-item.fi-active
+    .fi-tabs-item-label {
+    color: #1f1f1f;
+    font-weight: 600;
+}
