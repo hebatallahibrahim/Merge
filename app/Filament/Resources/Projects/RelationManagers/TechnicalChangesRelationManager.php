@@ -49,13 +49,14 @@ class TechnicalChangesRelationManager extends RelationManager
 
     /**
      * Operations or Engineering may raise a change, since either can be the
-     * one who finds the well differs from the plan. Finance too, for cost.
+     * one who finds the well differs from the plan. Finance reviews them and
+     * decides the cost ones, but does not raise them (28 November 2026).
      */
     private static function requests(): bool
     {
         $role = auth()->user()?->role;
 
-        return $role !== null && ($role->managesProjects() || $role->approvesEngineering() || $role->managesPayments());
+        return $role !== null && ($role->managesProjects() || $role->approvesEngineering());
     }
 
     /** Each action carries its own check, as on the other tabs. */

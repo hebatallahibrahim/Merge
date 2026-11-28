@@ -64,6 +64,17 @@ enum UserRole: string
     }
 
     /**
+     * Changes a project's work: files documents, raises and works issues.
+     * Finance reviews all of it but changes only the money, in the
+     * Payments tab and the financial details (the client's Finance
+     * workflow, 28 November 2026).
+     */
+    public function worksOnProjects(): bool
+    {
+        return ! $this->isReadOnly() && $this !== self::Finance;
+    }
+
+    /**
      * Nothing of the charity's own to change. A partner works only through
      * what is opened to it on its own wells (isPartner()).
      */

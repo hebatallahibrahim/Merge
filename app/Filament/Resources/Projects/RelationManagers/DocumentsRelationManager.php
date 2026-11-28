@@ -43,26 +43,24 @@ class DocumentsRelationManager extends RelationManager
         return auth()->user()?->can('viewTab', [$ownerRecord, PartnerPermission::ViewDocuments]) ?? false;
     }
 
-    /** Every working role files evidence; a Viewer only reads it. */
+    /** Every working role files evidence; a Viewer and Finance only read it. */
     private static function canChange(): bool
     {
-        $role = auth()->user()?->role;
-
-        return $role !== null && ! $role->isReadOnly();
+        return auth()->user()?->role?->worksOnProjects() ?? false;
     }
 
     /**
      * Changing or removing a document already filed. Engineering evidence
      * (filed from a stage) and anything on a finished well is for those who
-     * run projects or sign engineering; other roles, such as Finance and
-     * Donor Care, may correct only what they filed themselves (the
+     * run projects or sign engineering; other roles, such as Donor Care,
+     * may correct only what they filed themselves (the
      * workbook: Donor Care "do not edit technical source records").
      */
     private function mayAlter(ProjectDocument $record): bool
     {
         $role = auth()->user()?->role;
 
-        if ($role === null || $role->isReadOnly() || $this->getOwnerRecord()->isArchived()) {
+        if ($role === null || ! $role->worksOnProjects() || $this->getOwnerRecord()->isArchived()) {
             return false;
         }
 

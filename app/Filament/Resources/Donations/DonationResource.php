@@ -8,6 +8,9 @@ use App\Domain\Donation\Models\Donation;
 use App\Filament\Resources\Donations\Pages\CreateDonation;
 use App\Filament\Resources\Donations\Pages\EditDonation;
 use App\Filament\Resources\Donations\Pages\ListDonations;
+use App\Filament\Resources\Donations\Pages\ViewDonation;
+use App\Filament\Resources\Donations\RelationManagers\CommunicationsRelationManager;
+use App\Filament\Resources\Donations\RelationManagers\ProjectsRelationManager;
 use App\Filament\Resources\Donations\Schemas\DonationForm;
 use App\Filament\Resources\Donations\Tables\DonationsTable;
 use BackedEnum;
@@ -41,7 +44,17 @@ class DonationResource extends Resource
         return [
             'index' => ListDonations::route('/'),
             'create' => CreateDonation::route('/create'),
+            'view' => ViewDonation::route('/{record}'),
             'edit' => EditDonation::route('/{record}/edit'),
+        ];
+    }
+
+    public static function getRelations(): array
+    {
+        // The order of the client's donor screen: history, then projects.
+        return [
+            CommunicationsRelationManager::class,
+            ProjectsRelationManager::class,
         ];
     }
 }

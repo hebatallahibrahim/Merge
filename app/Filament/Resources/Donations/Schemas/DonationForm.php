@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Donations\Schemas;
 
+use App\Domain\Donation\Models\CommunicationStatus;
 use App\Domain\Donation\Models\Donation;
 use App\Domain\Project\Models\Country;
 use App\Domain\Sponsorship\Models\SponsorshipItem;
@@ -12,14 +13,46 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
 class DonationForm
 {
+    public const DONOR_TYPES = [
+        'individual' => 'Individual',
+        'organisation' => 'Organisation',
+        'community' => 'Mosque or community group',
+    ];
+
     public static function configure(Schema $schema): Schema
     {
         return $schema->components([
+            // Donor Care's "Donor Information" (the client's workflow, 28 November 2026).
+            Section::make('Donor')
+                ->icon('heroicon-o-user')
+                ->columnSpanFull()
+                ->columns(2)
+                ->schema([
+                    TextInput::make('donor_name')->maxLength(255),
+                    TextInput::make('donor_email')->label('Email address')->email()->maxLength(255),
+                    TextInput::make('donor_phone')->label('Phone number')->tel()->maxLength(50),
+                    Select::make('donor_type')
+                        ->options(self::DONOR_TYPES)
+                        ->placeholder('Not set'),
+                    Select::make('communication_status')
+                        ->options(CommunicationStatus::options())
+                        ->placeholder('None yet')
+                        ->helperText('Sending a template email sets this.'),
+                    TextEntry::make('related_donations')
+                        ->label('Related donations')
+                        ->state(fn (?Donation $record): ?string => $record?->relatedDonations()
+                            ->map(fn (Donation $gift): string => $gift->reference.' ('.$gift->received_at?->format('d M Y').')')
+                            ->implode(', ') ?: null)
+                        ->placeholder('No other gifts from this donor on record')
+                        ->visibleOn('view'),
+                ]),
+
             Section::make('Gift')
                 ->columnSpanFull()
                 ->columns(2)
@@ -27,7 +60,6 @@ class DonationForm
                     TextInput::make('reference')->required()->maxLength(255)
                         // A clash used to reach the database and end in an error page.
                         ->unique(table: Donation::class, column: 'reference', ignoreRecord: true),
-                    TextInput::make('donor_name')->maxLength(255),
 
                     Select::make('sponsorship_item_id')
                         ->label('Donation form item')

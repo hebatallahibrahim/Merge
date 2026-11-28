@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Projects\RelationManagers;
 
-use App\Domain\Payment\Actions\ApproveProjectBudget;
 use App\Domain\Payment\Actions\ReconcileProjectFinances;
 use App\Domain\Payment\Models\ProjectPayment;
 use App\Domain\Payment\Support\ProjectFinances;
@@ -13,6 +12,7 @@ use App\Domain\Project\Actions\RecordProjectFunding;
 use App\Domain\Project\Models\Project;
 use App\Enums\PartnerPermission;
 use App\Filament\Support\DomainStep;
+use App\Filament\Support\FinancialDetails;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -238,37 +238,7 @@ class PaymentsRelationManager extends RelationManager
                         }
                     }),
 
-                Action::make('budget')
-                    ->label('Budget')
-                    ->icon('heroicon-o-banknotes')
-                    ->color('gray')
-                    ->visible(fn (): bool => $this->isFinance())
-                    ->modalHeading('Approved budget')
-                    ->modalDescription('Signed by you as Finance, with today\'s date.')
-                    ->fillForm(fn (): array => [
-                        'approved_budget' => $this->project()->approved_budget ?? $this->project()->contracted_amount,
-                        'admin_fee' => $this->project()->admin_fee,
-                        'donor_restriction' => $this->project()->donor_restriction,
-                    ])
-                    ->schema([
-                        TextInput::make('approved_budget')->label('Approved budget')->numeric()->prefix('$')->minValue(0.01)->required(),
-                        TextInput::make('admin_fee')->label('Admin fee kept from the gift')->numeric()->prefix('$')->minValue(0),
-                        Textarea::make('donor_restriction')
-                            ->label('Donor restriction')
-                            ->helperText('Anything the donor limited the gift to.')
-                            ->rows(2),
-                    ])
-                    ->action(function (array $data): void {
-                        if (DomainStep::attempt(fn () => app(ApproveProjectBudget::class)->handle(
-                            $this->project(),
-                            auth()->user(),
-                            (float) $data['approved_budget'],
-                            filled($data['admin_fee'] ?? null) ? (float) $data['admin_fee'] : null,
-                            $data['donor_restriction'] ?? null,
-                        ))) {
-                            Notification::make()->success()->title('Budget approved')->send();
-                        }
-                    }),
+                FinancialDetails::action('budget', 'Budget', fn (): Project => $this->project(), fn (): bool => $this->isFinance(), fn () => $this->dispatch('project-updated')),
 
                 Action::make('reconcile')
                     ->label('Reconcile')
