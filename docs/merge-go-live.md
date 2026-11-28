@@ -15,6 +15,7 @@ Rehearsed on 28 November 2026. The rehearsal used a read-only dump of the live W
   - `templates`
 
   On 28 November that came to 797 KB, and every file the live data named was present. Leave behind `backups` (140 MB of the CRS's own database backups, full of personal data), `livewire-tmp`, the logs, and `public` (leftover import files). The import copies the files itself; see `--files` below.
+- **Donor email.** Donor Care's "Send email" goes to real donors straight away, through the app's mail settings (`MAIL_*` in `.env`), not a queue. Before go-live, agree the sending address and name with the client, set `MAIL_FROM_ADDRESS` and `MAIL_FROM_NAME`, and send one email to a staff address. The template wording in `App\Domain\Donation\Support\DonorEmailTemplates` is a first draft for the client to replace.
 - **Decisions taken on 28 November 2026:**
   1. On an email that exists in both systems, the wells sign-in (name and password) wins, and the account keeps its CRS roles. In the rehearsal no emails clashed: live WMS has 1 account and the CRS has 8.
   2. Everyone in the CRS also opens Water Wells with the matching role: `super_admin` and `admin` become Administrator, `programs_operation` becomes Operations, and `compliance_manager` becomes Viewer. The admins are the same people on both sides, so a wells Administrator also becomes CRS `super_admin`. See `App\Platform\GrantMergedAccess`.

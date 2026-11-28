@@ -29,7 +29,14 @@ class Donation extends Model
             'quantity' => 'integer',
             'is_recurring' => 'boolean',
             'received_at' => 'datetime',
+            'communication_status' => CommunicationStatus::class,
         ];
+    }
+
+    /** Donor Care's emails and notes, newest first. */
+    public function communications(): HasMany
+    {
+        return $this->hasMany(DonorCommunication::class)->latest('occurred_at')->latest('id');
     }
 
     public function projects(): HasMany

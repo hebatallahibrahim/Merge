@@ -64,6 +64,15 @@ enum UserRole: string
     }
 
     /**
+     * Write to donors and keep the record of it: Donor Care's own work, with
+     * Operations, who raise the questions (client document, 28 November 2026).
+     */
+    public function contactsDonors(): bool
+    {
+        return in_array($this, [self::Administrator, self::Operations, self::DonorCare], true);
+    }
+
+    /**
      * Nothing of the charity's own to change. A partner works only through
      * what is opened to it on its own wells (isPartner()).
      */

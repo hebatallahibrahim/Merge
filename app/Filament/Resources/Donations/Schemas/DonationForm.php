@@ -7,6 +7,7 @@ namespace App\Filament\Resources\Donations\Schemas;
 use App\Domain\Donation\Models\Donation;
 use App\Domain\Project\Models\Country;
 use App\Domain\Sponsorship\Models\SponsorshipItem;
+use App\Filament\Resources\Donations\DonorCareActions;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -45,6 +46,16 @@ class DonationForm
 
                     DateTimePicker::make('received_at')->default(now())->required(),
                     Toggle::make('is_recurring')->label('Recurring gift'),
+                ]),
+
+            // Gathered by Donor Care until the CRM supplies them (28 November 2026).
+            Section::make('Donor contact')
+                ->columnSpanFull()
+                ->columns(3)
+                ->schema([
+                    TextInput::make('donor_email')->label('Email')->email()->maxLength(255),
+                    TextInput::make('donor_phone')->label('Phone')->tel()->maxLength(255),
+                    Select::make('donor_type')->label('Donor type')->options(DonorCareActions::donorTypes()),
                 ]),
 
             Section::make('Destination preference')

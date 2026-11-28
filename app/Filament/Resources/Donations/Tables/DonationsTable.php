@@ -4,16 +4,21 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Donations\Tables;
 
+use App\Domain\Donation\Models\CommunicationStatus;
 use App\Domain\Donation\Models\Donation;
 use App\Domain\Project\Actions\CreateProjectsFromDonation;
+use App\Domain\Project\Models\Project;
+use App\Domain\Project\States\ProjectState;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -31,10 +36,13 @@ class DonationsTable
         return $table
             ->columns([
                 TextColumn::make('reference')->searchable()->sortable(),
-                TextColumn::make('donor_name')->label('Donor')->placeholder('—')->searchable(),
+                // Donor Care searches by donor, reference or item (28 November 2026).
+                TextColumn::make('donor_name')->label('Donor')->placeholder('—')
+                    ->searchable(['donor_name', 'donor_email'])
+                    ->description(fn (?Donation $record): ?string => $record?->donor_email),
 
                 TextColumn::make('sponsorshipItem.external_name')
-                    ->label('Item')->limit(35)->wrap()->placeholder('—'),
+                    ->label('Item')->limit(35)->wrap()->placeholder('—')->searchable(),
 
                 TextColumn::make('quantity')->label('Qty')->sortable(),
 
@@ -59,8 +67,36 @@ class DonationsTable
                     ->toggleable(),
 
                 TextColumn::make('received_at')->date('d M Y')->sortable(),
+
+                // Where Donor Care stands with the donor.
+                TextColumn::make('communication_status')
+                    ->label('Communication')
+                    ->badge()
+                    ->formatStateUsing(fn (?CommunicationStatus $state): string => $state?->label() ?? 'Not started')
+                    ->color(fn (?CommunicationStatus $state): string => $state?->color() ?? 'gray')
+                    ->placeholder('Not started'),
             ])
             ->filters([
+                SelectFilter::make('communication_status')
+                    ->label('Communication status')
+                    ->options(['none' => 'Not started', ...CommunicationStatus::options()])
+                    ->query(fn (Builder $query, array $data) => match ($data['value'] ?? null) {
+                        null, '' => $query,
+                        'none' => $query->whereNull('communication_status'),
+                        default => $query->where('communication_status', $data['value']),
+                    }),
+
+                // The stage of any well the gift paid for.
+                SelectFilter::make('project_status')
+                    ->label('Project status')
+                    ->options(fn (): array => collect([
+                        'donation_received', 'country_assigned', 'implementer_assigned', 'contracted',
+                        'drilling', 'construction', 'inauguration', 'closed', 'cancelled',
+                    ])->mapWithKeys(fn (string $name): array => [$name => ProjectState::make($name, new Project)->label()])->all())
+                    ->query(fn (Builder $query, array $data) => filled($data['value'] ?? null)
+                        ? $query->whereHas('projects', fn (Builder $p) => $p->where('status', $data['value']))
+                        : $query),
+
                 Filter::make('not_split')
                     ->label('No projects created')
                     ->query(fn (Builder $query) => $query->doesntHave('projects')
@@ -94,6 +130,7 @@ class DonationsTable
                             ->send();
                     }),
 
+                ViewAction::make(),
                 EditAction::make(),
             ])
             ->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make()])])

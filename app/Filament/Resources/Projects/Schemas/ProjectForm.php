@@ -107,7 +107,7 @@ class ProjectForm
                         ->label('Donation ID')
                         ->placeholder('No donation: entered by hand')
                         ->url(fn (?Project $record): ?string => $record?->donation && DonationResource::canAccess()
-                            ? DonationResource::getUrl('edit', ['record' => $record->donation])
+                            ? DonationResource::getUrl('view', ['record' => $record->donation])
                             : null)
                         ->color(fn (?Project $record): ?string => $record?->donation && DonationResource::canAccess() ? 'primary' : null)
                         ->hidden(fn (string $operation): bool => $operation === 'create' || self::forPartner()),
@@ -248,6 +248,27 @@ class ProjectForm
                     DatePicker::make('stage_target_date')
                         ->label('Target date for the current stage')
                         ->helperText('Leave empty to use the stage durations.'),
+                ]),
+
+            // The well's money as Finance set it (Finance workflow, 28 November
+            // 2026). Shown here and changed only with Budget on the Payments
+            // tab, which records who approved it and when.
+            Section::make('Finance')
+                ->icon('heroicon-o-banknotes')
+                ->compact()
+                ->columnSpanFull()
+                ->columns(4)
+                ->hidden(fn (string $operation): bool => $operation === 'create' || self::forPartner())
+                ->description('Set with Budget on the Payments tab.')
+                ->schema([
+                    TextEntry::make('approved_budget')->label('Approved budget')->money('USD')->placeholder('Not approved yet'),
+                    TextEntry::make('admin_fee')->label('Admin fee')->money('USD')->placeholder('—'),
+                    TextEntry::make('budgetApprovedBy.name')->label('Approved by')
+                        ->state(fn (?Project $record): ?string => $record?->budgetApprovedBy
+                            ? $record->budgetApprovedBy->name.($record->budget_approved_at ? ', '.$record->budget_approved_at->format('d M Y') : '')
+                            : null)
+                        ->placeholder('—'),
+                    TextEntry::make('donor_restriction')->label('Donor restriction')->placeholder('None'),
                 ]),
 
             Section::make('Donor')
