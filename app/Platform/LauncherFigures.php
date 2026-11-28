@@ -46,7 +46,6 @@ final readonly class LauncherFigures
     {
         return match ($module) {
             Module::Crs => $user->getRoleNames()
-                ->filter(fn (string $role): bool => in_array($role, User::CRS_ROLES, true))
                 ->map(fn (string $role): string => Str::headline($role))
                 ->implode(', '),
             Module::Wells => (string) $user->role?->label(),

@@ -27,9 +27,6 @@ trait HasCrsAccount
 {
     use HasRoles, LogsActivity;
 
-    /** Roles that open the CRS panel. */
-    public const CRS_ROLES = ['super_admin', 'admin', 'data_entry', 'reporter', 'compliance', 'auditor'];
-
     // CRS roles and permissions were created for the 'web' guard.
     protected string $guard_name = 'web';
 
@@ -45,7 +42,12 @@ trait HasCrsAccount
 
     public function hasCrsAccess(): bool
     {
-        return $this->hasAnyRole(self::CRS_ROLES);
+        // Any role opens the CRS: roles are the CRS's alone (the wells use
+        // users.role), and the CRS makes new ones from its Roles screen. A
+        // fixed list missed the live data's programs_operation and
+        // compliance_manager, whose holders would have opened nothing
+        // (found in the merge dry run, 28 November 2026).
+        return $this->roles->isNotEmpty();
     }
 
     public function isSuperAdmin(): bool
