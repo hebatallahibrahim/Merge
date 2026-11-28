@@ -96,8 +96,11 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::TOPBAR_LOGO_AFTER,
                 fn (): View => view('filament.partials.menu-trail'),
             )
+            // At the end of the bar, as the CRS has it: the search and avatar
+            // box is kept as it is between in-app page changes, so a menu
+            // inside it went on showing the page it was first drawn on.
             ->renderHook(
-                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                PanelsRenderHook::TOPBAR_END,
                 fn (): View => view('filament.partials.top-menu'),
             )
             ->renderHook(
