@@ -56,6 +56,8 @@ class AgreementsRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            // Filament's default reads "Create a agreement".
+            ->emptyStateDescription('Create an agreement to get started.')
             ->columns([
                 TextColumn::make('code')->searchable()->weight('bold')->copyable(),
                 TextColumn::make('title')->label('Agreement')->placeholder('—')->wrap(),

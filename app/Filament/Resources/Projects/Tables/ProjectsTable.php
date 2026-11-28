@@ -270,7 +270,8 @@ class ProjectsTable
                     }),
             ])
             ->toolbarActions([
-                BulkActionGroup::make([DeleteBulkAction::make()]),
+                // Each well is checked: an archived one is locked and is skipped.
+                BulkActionGroup::make([DeleteBulkAction::make()->authorizeIndividualRecords('delete')]),
             ])
             ->defaultSort('created_at', 'desc');
     }
@@ -588,7 +589,9 @@ class ProjectsTable
 
                     Notification::make()->success()
                         ->title('Contract signed')
-                        ->body('Price locked at today\'s agreed rate.')
+                        ->body(filled($data['override_price'] ?? null)
+                            ? 'Price set by hand: $'.number_format((float) $data['override_price'], 2).'.'
+                            : 'Price locked at today\'s agreed rate.')
                         ->send();
                 }),
 
@@ -630,7 +633,7 @@ class ProjectsTable
                     ? 'Still needed: '.implode('; ', $blockers)
                     : null)
                 ->requiresConfirmation()
-                ->modalDescription('The money is in and the feasibility and permits approvals are signed off.')
+                ->modalDescription('The feasibility and permits approvals are signed off. Funding no longer holds drilling; it is tracked on its own.')
                 ->visible(fn (?Project $r): bool => $r !== null && (auth()->user()?->can('manageLifecycle', $r) ?? false) && $r->status instanceof Contracted)
                 ->action(function (Project $record): void {
                     if (! DomainStep::attempt(fn () => app(StartExecution::class)->handle($record))) {

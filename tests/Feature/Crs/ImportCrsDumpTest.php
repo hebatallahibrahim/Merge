@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Crs;
 
+use App\Console\Commands\ImportCrsDump;
 use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class ImportCrsDumpTest extends TestCase
@@ -100,6 +102,19 @@ CREATE TABLE `model_has_roles` (
 INSERT INTO `model_has_roles` VALUES
 ('2','App\\Models\\User','1');
 
+DROP TABLE IF EXISTS `notifications`;
+CREATE TABLE `notifications` (
+  `id` char(36) NOT NULL,
+  `type` varchar(255) NOT NULL,
+  `notifiable_type` varchar(255) NOT NULL,
+  `notifiable_id` bigint(20) unsigned NOT NULL,
+  `data` text NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `notifications` VALUES
+('18aad366-a2d6-4500-97e3-9fec60c1a76c','Filament\\Notifications\\DatabaseNotification','App\\Models\\User','2','{"title":"Sara mentioned you"}');
+
 SET FOREIGN_KEY_CHECKS=1;
 SQL;
 
@@ -174,6 +189,30 @@ SQL;
         $this->assertSame(2, User::query()->count());
         $this->assertSame(1, DB::table('model_has_roles')->count());
         $this->assertSame(2, DB::table('activity_log')->count());
+    }
+
+    public function test_running_fresh_again_keeps_what_the_wells_side_wrote(): void
+    {
+        // What the merged app writes to the shared tables between two runs.
+        $wellsNotification = (string) Str::uuid();
+        DB::table('notifications')->insert([
+            'id' => $wellsNotification,
+            'type' => 'Filament\\Notifications\\DatabaseNotification',
+            'notifiable_type' => User::class,
+            'notifiable_id' => User::factory()->create()->id,
+            'data' => '{"title":"Stage advanced"}',
+        ]);
+        DB::table('activity_log')->insert(['description' => 'wells account changed']);
+
+        $this->artisan('crs:import-dump', ['path' => $this->dump])->assertSuccessful();
+        // A second full run, as on a retried go-live, must not trip over the
+        // CRS notification it loaded the first time.
+        $this->artisan('crs:import-dump', ['path' => $this->dump, '--fresh' => true])->assertSuccessful();
+
+        $this->assertSame(2, DB::table('notifications')->count());
+        $this->assertTrue(DB::table('notifications')->where('id', $wellsNotification)->exists());
+        $this->assertSame(1, DB::table('activity_log')->where('description', 'wells account changed')->count());
+        $this->assertSame(2, DB::table('activity_log')->where('batch_uuid', ImportCrsDump::IMPORT_BATCH)->count());
     }
 
     public function test_a_missing_file_fails(): void

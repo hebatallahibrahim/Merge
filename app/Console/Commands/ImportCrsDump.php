@@ -55,8 +55,12 @@ class ImportCrsDump extends Command
      */
     private const RENUMBER = ['activity_log'];
 
-    /** Shared tables that also hold wells rows: --fresh removes only the CRS ones. */
-    private const SHARED = ['notifications' => 'type'];
+    /**
+     * Stamped on every activity row this command loads (the CRS leaves
+     * batch_uuid empty), so --fresh can take them out again without
+     * touching what the merged app has logged since.
+     */
+    public const IMPORT_BATCH = '00000000-0000-4000-8000-00000000c125';
 
     /** Columns holding a CRS user id. */
     private const USER_COLUMNS = [
@@ -106,8 +110,8 @@ class ImportCrsDump extends Command
         try {
             DB::transaction(function () use ($tables, $users): void {
                 if ($this->option('fresh')) {
-                    foreach (array_keys($tables) as $table) {
-                        $this->empty($table);
+                    foreach ($tables as $table => ['columns' => $columns, 'rows' => $rows]) {
+                        $this->empty($table, $columns, $rows);
                     }
                 }
 
@@ -249,7 +253,20 @@ class ImportCrsDump extends Command
         throw new RuntimeException('Dump ended inside an INSERT');
     }
 
-    private function empty(string $table): void
+    /**
+     * Clears a CRS table before --fresh loads it again.
+     *
+     * notifications and activity_log also hold wells rows, so only the CRS
+     * ones go: notifications by id (the CRS's are Filament's own type, so the
+     * type can't tell them apart; their uuids can), activity by the import
+     * stamp. The merge dry run of 28 November 2026 found a second run failing
+     * on duplicate notifications, and the old blanket delete wiping the
+     * activity the wells side had logged.
+     *
+     * @param  list<string>  $columns
+     * @param  list<list<string|null>>  $rows
+     */
+    private function empty(string $table, array $columns = [], array $rows = []): void
     {
         $target = self::RENAME[$table] ?? $table;
 
@@ -257,8 +274,21 @@ class ImportCrsDump extends Command
             return;
         }
 
-        if (isset(self::SHARED[$table])) {
-            DB::table($target)->where(self::SHARED[$table], 'like', 'App\\Crs\\%')->delete();
+        if ($table === 'notifications') {
+            $at = array_search('id', $columns, true);
+            $ids = $at === false ? [] : array_column($rows, $at);
+
+            foreach (array_chunk($ids, 500) as $chunk) {
+                DB::table($target)->whereIn('id', $chunk)->delete();
+            }
+
+            DB::table($target)->where('type', 'like', 'App\\Crs\\%')->delete();
+
+            return;
+        }
+
+        if ($table === 'activity_log') {
+            DB::table($target)->where('batch_uuid', self::IMPORT_BATCH)->delete();
 
             return;
         }
@@ -356,6 +386,10 @@ class ImportCrsDump extends Command
                 $this->orphans[$target] = ($this->orphans[$target] ?? 0) + 1;
 
                 continue;
+            }
+
+            if ($table === 'activity_log') {
+                $record['batch_uuid'] = self::IMPORT_BATCH;
             }
 
             $records[] = array_map($this->value(...), $record);

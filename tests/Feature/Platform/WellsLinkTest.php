@@ -17,7 +17,6 @@ use App\Platform\Wells\CrsProgrammeWells;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -130,9 +129,12 @@ class WellsLinkTest extends TestCase
         $older = $this->well('P-PK-WSH-2026-00012-1');
         $stale = $this->well('P-AF-WSH-2026-00044');
 
-        Schema::disableForeignKeyConstraints();
-        DB::table('projects')->whereKey($stale->id)->update(['crs_project_id' => 9999]);
-        Schema::enableForeignKeyConstraints();
+        // What crs:import-dump --fresh can leave behind. SQLite ignores
+        // "foreign keys off" inside the test's transaction, so the check is
+        // deferred to a commit that never comes.
+        DB::statement('PRAGMA defer_foreign_keys = ON');
+        DB::table('projects')->where('id', $stale->id)->update(['crs_project_id' => 9999]);
+        $this->assertSame(9999, (int) $stale->fresh()->crs_project_id);
 
         $pk = $this->programme('P-PK-WSH-2026-00012');
         $af = $this->programme('P-AF-WSH-2026-00044');
@@ -146,6 +148,20 @@ class WellsLinkTest extends TestCase
 
         // Nothing left to do on a second run.
         $this->artisan('wells:link-crs')->expectsOutput('0 wells linked to their CRS programme');
+    }
+
+    public function test_linking_does_not_mark_wells_as_edited(): void
+    {
+        $well = $this->well('P-PK-WSH-2026-00012-1');
+        DB::table('projects')->where('id', $well->id)->update(['updated_at' => '2026-01-15 09:00:00']);
+        $this->programme('P-PK-WSH-2026-00012');
+
+        $this->travelTo(now()->addMonth());
+        $this->artisan('wells:link-crs')->expectsOutput('1 wells linked to their CRS programme');
+
+        // Go-live day must not look like an edit to every well.
+        $this->assertSame('2026-01-15 09:00:00', DB::table('projects')->where('id', $well->id)->value('updated_at'));
+        $this->assertDatabaseMissing('project_field_changes', ['project_id' => $well->id]);
     }
 
     public function test_a_change_of_programme_is_written_to_the_field_history(): void

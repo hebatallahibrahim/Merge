@@ -7,6 +7,7 @@ namespace App\Filament\Resources\StageDurations\Schemas;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\WellType;
 use App\Domain\Project\States\ProjectState;
+use App\Domain\Report\Support\WellReport;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Schema;
@@ -17,10 +18,13 @@ class StageDurationForm
     /** @return array<string, string> the stages a well can be at and still be timed */
     public static function stages(): array
     {
-        return ProjectState::all()
+        $stages = ProjectState::all()
             ->reject(fn (string $class): bool => (new $class(null))->isTerminal())
             ->mapWithKeys(fn (string $class, string $name): array => [$name => (new $class(null))->label()])
             ->all();
+
+        // In the order a well goes through them, not the order they are declared.
+        return array_replace(array_intersect_key(WellReport::stages(), $stages), $stages);
     }
 
     public static function configure(Schema $schema): Schema

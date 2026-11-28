@@ -25,6 +25,7 @@ final readonly class LinkWellsToCrsProgrammes
         Project::query()
             ->whereNotNull('crs_project_id')
             ->whereNotIn('crs_project_id', Programme::withTrashed()->select('id'))
+            ->toBase()
             ->update(['crs_project_id' => null]);
 
         // About two thousand programmes: one lookup table beats a query per well.
@@ -47,9 +48,12 @@ final readonly class LinkWellsToCrsProgrammes
                         continue;
                     }
 
-                    // A query update, not save(): linking is housekeeping, not an
-                    // edit to the well, so it stays out of the field-change log.
-                    Project::query()->whereKey($well->getKey())->update(['crs_project_id' => $id]);
+                    // A plain query update, not save(): linking is housekeeping,
+                    // not an edit to the well, so it stays out of the field-change
+                    // log and leaves updated_at alone. (The merge dry run of 28
+                    // November 2026 caught Eloquent's update() marking all 693
+                    // live wells as edited on go-live day.)
+                    Project::query()->whereKey($well->getKey())->toBase()->update(['crs_project_id' => $id]);
                     $linked++;
                 }
             });

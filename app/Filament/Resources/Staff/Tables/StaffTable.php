@@ -34,7 +34,11 @@ class StaffTable
             ->recordActions([
                 EditAction::make(),
                 // The account may also open the CRS: then only the wells access goes.
-                DeleteAction::make()->using(fn (User $record) => AccountRemoval::remove($record, Module::Wells)),
+                // Not offered on your own login: it would be refused, and
+                // the modal used to stay open with no word why.
+                DeleteAction::make()
+                    ->using(fn (User $record) => AccountRemoval::remove($record, Module::Wells))
+                    ->visible(fn ($record): bool => ! $record->is(auth()->user())),
             ])
             ->defaultSort('name');
     }

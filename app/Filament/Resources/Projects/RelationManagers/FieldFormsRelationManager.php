@@ -191,7 +191,7 @@ class FieldFormsRelationManager extends RelationManager
     {
         return $table
             ->modifyQueryUsing(fn ($query) => $query->with(['stage', 'recordedBy', 'checkedBy']))
-            ->description('The engineering field forms E01 to E18 (Revision '.FieldFormCatalogue::REVISION.'), filled in on screen.')
+            ->description('The engineering field forms E01 to E18 (Revision '.FieldFormCatalogue::REVISION.') and the project set-up forms P01 to P03, filled in on screen.')
             ->emptyStateHeading('No field forms yet')
             ->emptyStateDescription('Use "Fill in a form" to record the first one.')
             ->headerActions([

@@ -127,8 +127,15 @@ class ReportPresetResource extends Resource
                     ->icon('heroicon-o-play')
                     ->url(fn (ReportPreset $r): string => NewReport::getUrl(['preset' => $r->getKey()]))
                     ->visible(fn (ReportPreset $r): bool => $r->is_active),
-                EditAction::make(),
-                DeleteAction::make(),
+                // Checked on the action itself: the resource's canEdit() is
+                // not applied to actions on a ManageRecords table, and QA
+                // found someone who only runs reports deleting a shared one.
+                EditAction::make()
+                    ->visible(fn (ReportPreset $r): bool => $r->canBeChangedBy(auth()->user()))
+                    ->authorize(fn (ReportPreset $r): bool => $r->canBeChangedBy(auth()->user())),
+                DeleteAction::make()
+                    ->visible(fn (ReportPreset $r): bool => $r->canBeChangedBy(auth()->user()))
+                    ->authorize(fn (ReportPreset $r): bool => $r->canBeChangedBy(auth()->user())),
             ])
             ->defaultSort('name');
     }
