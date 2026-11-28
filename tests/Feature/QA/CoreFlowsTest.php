@@ -1319,7 +1319,9 @@ class CoreFlowsTest extends TestCase
     {
         $project = $this->readyToDrill();
 
-        foreach ([[TechnicalChangesRelationManager::class, UserRole::Engineering], [DocumentsRelationManager::class, UserRole::Finance]] as [$manager, $role]) {
+        // Donor Care rather than Finance for documents: since 28 November
+        // Finance reviews a project's documents without filing them.
+        foreach ([[TechnicalChangesRelationManager::class, UserRole::Engineering], [DocumentsRelationManager::class, UserRole::DonorCare]] as [$manager, $role]) {
             $tab = fn () => Livewire::test($manager, ['ownerRecord' => $project, 'pageClass' => ViewProject::class]);
 
             $this->signInAs($role);

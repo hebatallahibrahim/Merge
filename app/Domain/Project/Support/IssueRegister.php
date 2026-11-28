@@ -31,10 +31,10 @@ final class IssueRegister
         return $project->issues()->holding()->exists();
     }
 
-    /** Raise and work issues: every working role of the charity. */
+    /** Raise and work issues: every working role of the charity but Finance, which reviews them. */
     public static function mayWork(?User $user): bool
     {
-        return $user?->role !== null && ! $user->role->isReadOnly();
+        return $user?->role?->worksOnProjects() ?? false;
     }
 
     public static function mayVerify(?User $user): bool

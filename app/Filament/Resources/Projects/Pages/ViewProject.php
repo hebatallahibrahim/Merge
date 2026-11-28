@@ -16,6 +16,7 @@ use App\Filament\Resources\Projects\Tables\ProjectsTable;
 use App\Filament\Support\ArchiveActions;
 use App\Filament\Support\DomainStep;
 use App\Platform\Wells\WellCrsProgramme;
+use App\Filament\Support\FinancialDetails;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
@@ -118,6 +119,15 @@ class ViewProject extends ViewRecord
             // Edit on the toolbar itself, not inside More, where it was hard
             // to find (26 November 2026).
             EditAction::make()->icon('heroicon-o-pencil-square'),
+            // Finance edits the project's money here, not its record: the
+            // Edit form is for the team that runs the well (28 November 2026).
+            FinancialDetails::action(
+                'financialDetails',
+                'Financial details',
+                fn () => $this->getRecord(),
+                fn (): bool => (auth()->user()?->can('recordPayment', $this->getRecord()) ?? false),
+                fn () => $this->refreshProject(),
+            ),
             ...$this->agreementActions(),
             ActionGroup::make([
                 ...$this->stageActions()->filter(fn (Action $a): bool => in_array($a->getName(), self::SECONDARY, true))->values()->all(),

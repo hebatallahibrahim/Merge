@@ -259,7 +259,7 @@ class ProjectForm
                 ->columnSpanFull()
                 ->columns(4)
                 ->hidden(fn (string $operation): bool => $operation === 'create' || self::forPartner())
-                ->description('Set with Budget on the Payments tab.')
+                ->description('Set by Finance with Financial details.')
                 ->schema([
                     TextEntry::make('approved_budget')->label('Approved budget')->money('USD')->placeholder('Not approved yet'),
                     TextEntry::make('admin_fee')->label('Admin fee')->money('USD')->placeholder('—'),

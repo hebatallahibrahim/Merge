@@ -200,6 +200,6 @@ class DonorCareTest extends TestCase
             ->assertSee('Approved budget')
             ->assertSee('$5,000.00')
             ->assertSee('Hand pump only')
-            ->assertSee('Set with Budget on the Payments tab.');
+            ->assertSee('Set by Finance with Financial details.');
     }
 }
