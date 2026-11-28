@@ -22,4 +22,15 @@ Route::middleware(['auth', EnsureCanOpenModule::class.':crs'])->group(function (
         '/crs/program-comments/{comment}/attachments/{attachment}',
         [ProgramCommentAttachmentController::class, 'show']
     )->name('program-comments.attachments.show');
+
+    // PDF and Excel attachments open in the browser (CRS, 28 November 2026).
+    Route::get(
+        '/crs/program-comments/{comment}/attachments/{attachment}/preview',
+        [ProgramCommentAttachmentController::class, 'preview']
+    )->name('program-comments.attachments.preview');
+
+    Route::get(
+        '/crs/program-comments/{comment}/attachments/{attachment}/pdf',
+        [ProgramCommentAttachmentController::class, 'preview']
+    )->defaults('format', 'pdf')->name('program-comments.attachments.pdf');
 });

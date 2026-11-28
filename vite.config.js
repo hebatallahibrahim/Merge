@@ -14,6 +14,7 @@ export default defineConfig({
                 'resources/css/filament/crs/theme.css',
                 'resources/css/filament/crs/program-map.css',
                 'resources/js/crs/program-map.js',
+                'resources/js/crs/attachment-workbook.js',
             ],
             refresh: true,
             fonts: [

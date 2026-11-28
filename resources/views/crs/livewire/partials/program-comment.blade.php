@@ -129,13 +129,13 @@
                                     <template x-teleport="body">
                                         <div x-show="open" x-cloak x-transition.opacity.duration.150ms
                                             @keydown.escape.window="open = false" @click.self="open = false"
-                                            class="fixed inset-0 flex items-center justify-center bg-black/80 p-4"
+                                            class="pd-image-viewer fixed inset-0 flex items-center justify-center bg-black/80 p-4"
                                             style="z-index: 100;" role="dialog" aria-modal="true"
                                             aria-label="{{ $image->original_name }}">
 
                                             <img x-bind:src="open ? $el.dataset.previewUrl : null"
                                                 data-preview-url="{{ $image->previewUrl() }}" alt="{{ $image->original_name }}"
-                                                class="max-h-[88vh] max-w-[94vw] rounded-lg object-contain shadow-2xl">
+                                                class="max-w-[94vw] rounded-lg object-contain shadow-2xl">
 
                                             <div class="absolute right-4 top-4 flex items-center gap-2">
                                                 <a href="{{ $image->downloadUrl() }}"
@@ -175,31 +175,7 @@
                 {{-- ── Actions row ───────────────────────────────────────── --}}
                 @if (!$isEditing)
                     <div class="mt-1.5 flex flex-wrap items-center gap-3">
-                        <div class="inline-flex items-center gap-1">
-                            <button type="button"
-                                wire:click="setCommentLike({{ $comment->id }}, {{ $comment->liked_by_viewer ? 'false' : 'true' }})"
-                                wire:loading.attr="disabled" wire:target="setCommentLike({{ $comment->id }}, {{ $comment->liked_by_viewer ? 'false' : 'true' }})"
-                                aria-label="Like {{ $isReply ? 'reply' : 'comment' }}"
-                                aria-pressed="{{ $comment->liked_by_viewer ? 'true' : 'false' }}"
-                                @class([
-                                    'inline-flex min-h-8 items-center gap-1 rounded-md px-1.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-primary-500',
-                                    'bg-primary-50 text-primary-800 dark:bg-primary-900/40 dark:text-primary-300' => $comment->liked_by_viewer,
-                                    'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/10' => ! $comment->liked_by_viewer,
-                                ])>
-                                <x-filament::icon :icon="$comment->liked_by_viewer ? 'heroicon-m-hand-thumb-up' : 'heroicon-o-hand-thumb-up'"
-                                    class="size-4" aria-hidden="true" />
-                                <span>{{ $comment->liked_by_viewer ? 'Liked' : 'Like' }}</span>
-                            </button>
-
-                            @if ($comment->likes_count > 0)
-                                <button type="button" wire:click="openCommentLikes({{ $comment->id }})"
-                                    aria-label="View {{ $comment->likes_count }} {{ Str::plural('like', $comment->likes_count) }}"
-                                    aria-haspopup="dialog"
-                                    class="min-h-8 rounded-md px-1.5 text-xs font-semibold tabular-nums text-gray-600 hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-300 dark:hover:bg-white/10">
-                                    {{ number_format($comment->likes_count) }}
-                                </button>
-                            @endif
-                        </div>
+                        @include('crs.livewire.partials.program-comment-reaction')
 
                         {{-- Reply (top-level only) --}}
                         @if (!$isReply)

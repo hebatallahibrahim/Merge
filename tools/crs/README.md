@@ -11,6 +11,15 @@ The CRS (Baitulmaal programmes) is still developed in its own repository. These 
 
 The script copies the CRS code and rewrites it on the way in. It moves classes into the `App\Crs` namespace, renames the `projects` table to `crs_projects`, and moves the panel to `/crs`. Each targeted patch must match, or the script stops. When it stops, the CRS has changed the code around that patch, so update the patch to fit.
 
+### Outside the script
+
+Some CRS changes need hand edits here, because the files are this app's own:
+- **Routes.** The CRS routes outside its panel are kept in `routes/crs.php`, with `/admin` changed to `/crs`. Add any new ones there.
+- **Packages and Vite.** New npm packages go into `package.json`, and new Vite entries into `vite.config.js` (CRS ones under `resources/js/crs`). The Excel preview (`attachment-workbook.js`, from CRS `f08b341`) needed both: the `xlsx` package from the SheetJS CDN, and its own entry.
+- **`bootstrap/app.php`** stays this app's own.
+
+The last sync was CRS `6cff2d1` (28 November 2026).
+
 ## Accounts
 
 Both modules share one `users` table and one model, `App\Models\User`. The script doesn't copy the CRS `app/Models/User.php`. It writes a stub that makes `App\Crs\Models\User` an alias of `App\Models\User`.

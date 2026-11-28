@@ -51,24 +51,47 @@
         aria-label="Dashboard filters"
     >
         <div x-cloak class="hidden rounded-xl border border-gray-200 bg-[#fdfbf4] shadow-sm md:block dark:border-gray-700 dark:bg-gray-900">
-            <button
-                type="button"
-                aria-controls="dashboard-desktop-filter-fields"
-                x-bind:aria-expanded="!desktopFiltersCollapsed"
-                x-on:click="desktopFiltersCollapsed = !desktopFiltersCollapsed"
-                class="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-xl px-3 text-start text-sm text-gray-700 hover:bg-gray-950/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600 dark:text-gray-200 dark:hover:bg-white/5"
-            >
-                <x-filament::icon icon="heroicon-m-funnel" class="size-4 shrink-0" />
-                <span class="font-medium">Filters</span>
-                <span class="text-xs text-gray-600 dark:text-gray-400">
-                    {{ $activeFilterCount }} {{ $activeFilterCount === 1 ? 'filter' : 'filters' }} selected
-                </span>
-                <x-filament::icon
-                    icon="heroicon-m-chevron-down"
-                    class="ms-auto size-4 shrink-0 transition-transform duration-150 motion-reduce:transition-none"
-                    x-bind:class="{ 'rotate-180': !desktopFiltersCollapsed }"
-                />
-            </button>
+            <div class="flex items-center gap-2 pe-2">
+                <button
+                    type="button"
+                    aria-controls="dashboard-desktop-filter-fields"
+                    x-bind:aria-expanded="!desktopFiltersCollapsed"
+                    x-on:click="desktopFiltersCollapsed = !desktopFiltersCollapsed"
+                    class="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-xl px-3 text-start text-sm text-gray-700 hover:bg-gray-950/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600 dark:text-gray-200 dark:hover:bg-white/5"
+                >
+                    <x-filament::icon icon="heroicon-m-funnel" class="size-4 shrink-0" />
+                    <span class="font-medium">Filters</span>
+                    <span class="text-xs text-gray-600 dark:text-gray-400">
+                        {{ $activeFilterCount }} {{ $activeFilterCount === 1 ? 'filter' : 'filters' }} selected
+                    </span>
+                    <span class="ms-auto size-4 shrink-0">
+                        <x-filament::icon
+                            icon="heroicon-m-chevron-down"
+                            wire:loading.remove
+                            wire:target="filters,resetDashboardFilters"
+                            class="size-4 transition-transform duration-150 motion-reduce:transition-none"
+                            x-bind:class="{ 'rotate-180': !desktopFiltersCollapsed }"
+                        />
+                        <span wire:loading wire:target="filters,resetDashboardFilters" role="status">
+                            <x-filament::loading-indicator class="size-4" />
+                            <span class="sr-only">Updating dashboard</span>
+                        </span>
+                    </span>
+                </button>
+                <x-filament::button
+                    type="button"
+                    size="xs"
+                    color="gray"
+                    icon="heroicon-m-arrow-path"
+                    wire:click="resetDashboardFilters"
+                    wire:loading.attr="disabled"
+                    wire:target="resetDashboardFilters"
+                    :disabled="$activeFilterCount === 0"
+                    class="shrink-0"
+                >
+                    Reset filters
+                </x-filament::button>
+            </div>
 
             <div
                 id="dashboard-desktop-filter-fields"
@@ -78,24 +101,9 @@
             >
                 <div
                     x-bind:class="desktopFiltersCollapsed ? 'opacity-0' : 'opacity-100'"
-                    class="dashboard-desktop-filter-fields flex items-end gap-3 border-t border-gray-200 p-3 transition-opacity duration-150 ease-out motion-reduce:transition-none dark:border-gray-700"
+                    class="dashboard-desktop-filter-fields border-t border-gray-200 p-3 transition-opacity duration-150 ease-out motion-reduce:transition-none dark:border-gray-700"
                 >
-                    <div class="min-w-0 flex-1">
-                        {{ $this->getFiltersForm() }}
-                    </div>
-
-                    <div class="w-4 shrink-0 self-center text-gray-500">
-                        <span wire:loading.delay.shorter wire:target="filters,resetDashboardFilters" role="status">
-                            <x-filament::loading-indicator class="size-4" />
-                            <span class="sr-only">Updating dashboard</span>
-                        </span>
-                    </div>
-
-                    @if ($activeFilterCount > 0)
-                        <x-filament::button color="gray" icon="heroicon-m-arrow-path" wire:click="resetDashboardFilters" class="shrink-0">
-                            Reset filters
-                        </x-filament::button>
-                    @endif
+                    {{ $this->getFiltersForm() }}
                 </div>
             </div>
         </div>

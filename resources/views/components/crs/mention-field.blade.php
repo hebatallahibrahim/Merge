@@ -21,7 +21,16 @@
     paint() {
         this.items().forEach((b, i) => {
             b.classList.toggle('is-active', i === this.active);
-            if (i === this.active) b.scrollIntoView({ block: 'nearest' });
+            if (i !== this.active) return;
+            if (!b.closest('.rw-frame.is-mobile')) {
+                b.scrollIntoView({ block: 'nearest' });
+                return;
+            }
+            const list = b.closest('[data-mention-list]');
+            const optionBounds = b.getBoundingClientRect();
+            const listBounds = list.getBoundingClientRect();
+            if (optionBounds.top < listBounds.top) list.scrollTop += optionBounds.top - listBounds.top;
+            else if (optionBounds.bottom > listBounds.bottom) list.scrollTop += optionBounds.bottom - listBounds.bottom;
         });
     },
     autosize() {
@@ -51,7 +60,7 @@
             this.$nextTick(() => setTimeout(() => {
                 const ta = this.$refs.ta;
                 if (!ta) return;
-                ta.focus();
+                ta.focus({ preventScroll: !!ta.closest('.rw-frame.is-mobile') });
                 ta.setSelectionRange(ta.value.length, ta.value.length);
             }, 50));
         }

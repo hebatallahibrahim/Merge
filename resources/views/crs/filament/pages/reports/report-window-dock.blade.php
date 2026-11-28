@@ -77,8 +77,28 @@
     }
 
     .rw-frame.is-mobile {
+        --rw-mobile-dock-space: calc(56px + env(safe-area-inset-bottom, 0px));
+        --rw-fallback-height: 100vh;
+        inset-inline: 0;
+        top: var(--rw-visible-top, 0px);
+        height: max(0px, calc(var(--rw-visible-height, var(--rw-fallback-height)) - var(--rw-mobile-dock-space)));
         border-radius: 0;
         border-width: 0;
+    }
+
+    @supports (height: 100dvh) {
+        .rw-frame.is-mobile {
+            --rw-fallback-height: 100dvh;
+        }
+    }
+
+    .rw-keyboard-open .rw-frame.is-mobile {
+        --rw-mobile-dock-space: 0px;
+    }
+
+    .rw-frame.is-mobile .rw-ctl {
+        width: 44px;
+        height: 44px;
     }
 
     /* open / minimize animation */
@@ -488,9 +508,13 @@
         }
     }
 
-    @media (max-width: 767px) {
+    @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
         .rw-dock {
-            bottom: 6px;
+            bottom: calc(6px + env(safe-area-inset-bottom, 0px) + var(--rw-visible-bottom, 0px));
+        }
+
+        .rw-keyboard-open .rw-dock {
+            visibility: hidden;
         }
 
         .rw-chip-main {
@@ -627,6 +651,11 @@
         const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
         const root = document.documentElement;
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const mobileLayout = window.matchMedia('(max-width: 767px), (pointer: coarse) and (max-height: 500px)');
+
+        window.pdDiscussionScroller = (element) =>
+            (element.closest('.rw-frame.is-mobile') && element.closest('[data-discussion-feed]')) ||
+            element.closest('.rw-body');
 
         // // Marks the page so the app-wide .sticky-hscroll can be hidden by plain CSS (see top of the file)
         // const syncPage = () => root.classList.toggle('rw-page', !!document.querySelector('.rw-dock'));
@@ -657,7 +686,7 @@
                     return;
                 }
 
-                const body = comment.closest('.rw-body');
+                const body = window.pdDiscussionScroller(comment);
                 if (body) {
                     const target = comment.getBoundingClientRect();
                     const viewport = body.getBoundingClientRect();
@@ -704,6 +733,7 @@
                 list: [],
                 active: null,
                 layoutVersion: 0,
+                keyboardOpen: false,
 
                 find(id) {
                     return this.list.find(w => w.id === id);
@@ -764,9 +794,10 @@
                 playLayoutMoves(moves) {
                     if (!moves.length) return;
                     const version = this.layoutVersion;
+                    const list = this.list;
                     // Alpine applies the new bounds in its queued update, before the next paint.
                     queueMicrotask(() => {
-                        if (version !== this.layoutVersion) return;
+                        if (version !== this.layoutVersion || list !== this.list) return;
                         const animations = moves.map(measure => measure()).filter(Boolean);
                         animations.forEach(play => play());
                     });
@@ -784,9 +815,12 @@
                 minimize(id) {
                     const w = this.find(id);
                     if (!w || w.minimized) return;
+                    const moves = this.captureLayoutMoves({ excludedId: id, animateResize: true });
                     w.freezeBeforeMinimize();
                     w.minimized = true;
+                    this.list = [...this.list];
                     if (this.active === id) this.active = this.top() ? this.top().id : null;
+                    this.playLayoutMoves(moves);
                 },
 
                 // dock click: restore -> focus -> minimize
@@ -836,6 +870,73 @@
                     window.dispatchEvent(new CustomEvent('rw-tile'));
                 },
             });
+
+            const viewport = window.visualViewport;
+            const wm = Alpine.store('wm');
+            let heightBeforeKeyboard = 0;
+            let layoutWidth = 0;
+            let previousHeight = 0;
+            let previousField = null;
+            let viewportFrame = 0;
+
+            const updateVisibleViewport = () => {
+                viewportFrame = 0;
+                const mobile = mobileLayout.matches && (!viewport || Math.abs(viewport.scale - 1) < .01);
+                if (!mobile) {
+                    wm.keyboardOpen = false;
+                    root.classList.remove('rw-keyboard-open', 'rw-compact-keyboard');
+                    for (const property of ['--rw-visible-height', '--rw-visible-top', '--rw-visible-bottom']) {
+                        root.style.removeProperty(property);
+                    }
+                    heightBeforeKeyboard = layoutWidth = previousHeight = 0;
+                    previousField = null;
+                    return;
+                }
+
+                const height = Math.round(viewport?.height ?? window.innerHeight);
+                const top = Math.round(viewport?.offsetTop ?? 0);
+                const active = document.activeElement;
+                const field = active?.closest('.rw-frame') &&
+                    (active.matches('textarea, [contenteditable="true"]') ||
+                        ['text', 'search', 'number', 'email', 'tel', 'url', 'password'].includes(active.type))
+                    ? active : null;
+
+                if (layoutWidth !== window.innerWidth) heightBeforeKeyboard = 0;
+                layoutWidth = window.innerWidth;
+                heightBeforeKeyboard = Math.max(heightBeforeKeyboard, height, window.innerHeight);
+                const keyboardOpen = !!field && heightBeforeKeyboard - height > 96;
+                wm.keyboardOpen = keyboardOpen;
+                root.classList.toggle('rw-keyboard-open', keyboardOpen);
+                root.classList.toggle('rw-compact-keyboard', keyboardOpen && height < 280);
+                root.style.setProperty('--rw-visible-height', height + 'px');
+                root.style.setProperty('--rw-visible-top', top + 'px');
+                root.style.setProperty('--rw-visible-bottom', Math.max(0, window.innerHeight - top - height) + 'px');
+
+                if (field && (previousHeight !== height || previousField !== field)) {
+                    const feed = field.closest('[data-discussion-feed]');
+                    if (feed) {
+                        const bounds = feed.getBoundingClientRect();
+                        const fieldBounds = field.getBoundingClientRect();
+                        // Keep an inline reply or edit in view as the keyboard opens.
+                        const topGap = fieldBounds.top - bounds.top - 8;
+                        const bottomGap = fieldBounds.bottom - bounds.bottom + 8;
+                        if (topGap < 0) feed.scrollTop += topGap;
+                        else if (bottomGap > 0) feed.scrollTop += Math.min(topGap, bottomGap);
+                    }
+                }
+                previousHeight = height;
+                previousField = field;
+            };
+
+            const scheduleViewportUpdate = () => {
+                if (!viewportFrame) viewportFrame = requestAnimationFrame(updateVisibleViewport);
+            };
+            viewport?.addEventListener('resize', scheduleViewportUpdate);
+            viewport?.addEventListener('scroll', scheduleViewportUpdate);
+            window.addEventListener('resize', scheduleViewportUpdate);
+            window.addEventListener('focusin', scheduleViewportUpdate, true);
+            window.addEventListener('focusout', scheduleViewportUpdate, true);
+            updateVisibleViewport();
 
             // ---------- One report window ----------
             Alpine.data('reportWindow', (cfg) => {
@@ -1050,7 +1151,7 @@
                         });
 
                         this.dvh = !!(window.CSS && CSS.supports && CSS.supports('height', '100dvh'));
-                        this._mq = window.matchMedia('(max-width: 767px)');
+                        this._mq = mobileLayout;
                         this._mqh = (e) => {
                             this.mobile = e.matches;
                         };
@@ -1230,15 +1331,14 @@
                         const index = list.findIndex(w => w.id === this.id);
                         const z = String(this.item.z || Z_BASE);
 
+                        if (this.mobile) return { 'z-index': z };
+
                         if (this.fullscreen) {
-                            const g = this.mobile ? 0 : GAP;
-                            const hh = g * 2 + DOCK - (this.mobile ? 8 : 0);
                             return {
-                                left: g + 'px',
-                                right: g + 'px',
-                                top: g + 'px',
-                                // width: `calc(100vw - ${g * 2}px)`,
-                                height: `calc(${this.dvh ? '100dvh' : '100vh'} - ${hh}px)`,
+                                left: GAP + 'px',
+                                right: GAP + 'px',
+                                top: GAP + 'px',
+                                height: `calc(${this.dvh ? '100dvh' : '100vh'} - ${GAP * 2 + DOCK}px)`,
                                 'z-index': z,
                             };
                         }

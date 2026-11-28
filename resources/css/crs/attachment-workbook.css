@@ -1,0 +1,169 @@
+.workbook-viewer {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.workbook-viewer [hidden] {
+    display: none;
+}
+
+.sheet-nav,
+.sheet-tools {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    border-bottom: 1px solid #e5e5e5;
+    background: #fff;
+}
+
+.sheet-nav {
+    overflow-x: auto;
+}
+
+.sheet-tools {
+    flex-wrap: wrap;
+    justify-content: space-between;
+}
+
+.sheet-status {
+    margin: 0;
+    color: #525252;
+}
+
+.sheet-jump {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.sheet-nav button,
+.sheet-jump button,
+.sheet-jump input {
+    padding: 0.375rem 0.625rem;
+    border: 1px solid #dedbd2;
+    border-radius: 0.375rem;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+}
+
+.sheet-nav button,
+.sheet-jump button {
+    cursor: pointer;
+}
+
+.sheet-nav button {
+    flex: none;
+    white-space: nowrap;
+}
+
+.sheet-nav button[aria-pressed="true"] {
+    border-color: #edc94c;
+    background: #fff1ba;
+    font-weight: 600;
+}
+
+.sheet-nav button:hover,
+.sheet-jump button:hover {
+    border-color: #9a7b1a;
+}
+
+.sheet-jump input {
+    width: 5.5rem;
+}
+
+.sheet-viewport {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    direction: ltr;
+    background: #fff;
+}
+
+.sheet-surface {
+    position: relative;
+    overflow: clip;
+}
+
+.sheet-column-band {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: var(--sheet-header-height);
+    background: #f4f4f4;
+}
+
+.sheet-column-labels,
+.sheet-cells,
+.sheet-row-labels {
+    position: absolute;
+}
+
+.sheet-column-labels,
+.sheet-row {
+    display: flex;
+}
+
+.sheet-row-band,
+.sheet-corner {
+    position: sticky;
+    left: 0;
+    width: var(--sheet-row-header-width);
+}
+
+.sheet-row-band {
+    z-index: 1;
+    height: 0;
+}
+
+.sheet-corner {
+    z-index: 1;
+    display: block;
+}
+
+.sheet-corner,
+.sheet-column-label,
+.sheet-row-label,
+.sheet-cell {
+    box-sizing: border-box;
+    overflow: hidden;
+    border-bottom: 1px solid #e5e5e5;
+    border-right: 1px solid #e5e5e5;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    line-height: 1;
+    padding: 0.4rem 0.5rem;
+}
+
+.sheet-corner,
+.sheet-column-label {
+    height: var(--sheet-header-height);
+}
+
+.sheet-cell,
+.sheet-column-label {
+    flex: 0 0 var(--sheet-column-width);
+    width: var(--sheet-column-width);
+}
+
+.sheet-cell,
+.sheet-row-label {
+    height: var(--sheet-row-height);
+}
+
+.sheet-row-label {
+    display: block;
+    width: var(--sheet-row-header-width);
+}
+
+.sheet-corner,
+.sheet-column-label,
+.sheet-row-label {
+    background: #f4f4f4;
+    color: #525252;
+    text-align: center;
+    font-weight: 600;
+}

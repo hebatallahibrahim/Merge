@@ -31,6 +31,55 @@ trait PartiallyRendersListTabs
             'class' => 'resource-list-tabs ' . $this->getListTabsLayout(),
             'wire:loading.class' => 'is-loading',
             'wire:target' => 'activeTab',
+            'x-data' => <<<'JS'
+                {
+                    selectedTab: null,
+                    selectionObserver: null,
+
+                    init() {
+                        this.selectionObserver = new MutationObserver(() => this.readSelectedTab());
+                        this.selectionObserver.observe(this.$root, {
+                            childList: true,
+                            subtree: true,
+                            attributeFilter: ['aria-selected'],
+                        });
+                        this.$nextTick(() => this.readSelectedTab());
+                    },
+
+                    destroy() {
+                        this.selectionObserver?.disconnect();
+                    },
+
+                    readSelectedTab() {
+                        const selected = this.$root.querySelector(':scope > .fi-tabs > [aria-selected=true]');
+                        if (selected === this.selectedTab) return;
+
+                        const animate = this.selectedTab !== null;
+                        this.selectedTab = selected;
+                        this.revealSelectedTab(animate);
+                    },
+
+                    revealSelectedTab(animate = false) {
+                        const selected = this.selectedTab;
+                        if (!selected || !window.matchMedia('(width < 48rem)').matches) return;
+
+                        const strip = selected.parentElement;
+                        if (animate) strip.scrollTo({ left: strip.scrollLeft, behavior: 'instant' });
+
+                        const tab = selected.getBoundingClientRect();
+                        const viewport = strip.getBoundingClientRect();
+                        const offset = tab.left < viewport.left
+                            ? tab.left - viewport.left
+                            : Math.max(0, tab.right - viewport.right);
+
+                        if (offset) {
+                            const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                            strip.scrollBy({ left: offset, behavior: animate && !reducedMotion ? 'smooth' : 'instant' });
+                        }
+                    },
+                }
+                JS,
+            'x-on:resize.window.debounce.100ms' => 'revealSelectedTab()',
         ]);
     }
 

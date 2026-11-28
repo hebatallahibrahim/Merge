@@ -47,6 +47,39 @@
     color: #fde047;
 }
 
+@media (width < 48rem) {
+    .resource-list-tabs {
+        min-width: 0;
+    }
+
+    .resource-list-tabs > .fi-tabs {
+        display: flex;
+        align-items: stretch;
+        gap: 0.25rem;
+        margin-bottom: 1rem;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: thin;
+    }
+
+    .resource-list-tabs .fi-tabs-item {
+        flex: none;
+        min-height: 44px;
+        max-width: 100%;
+        padding-inline: 0.75rem;
+    }
+
+    .resource-list-tabs .fi-tabs-item-label {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        text-align: start;
+    }
+
+    .resource-list-tabs .fi-tabs-item > .fi-badge {
+        flex: none;
+    }
+}
+
 @media (min-width: 48rem) {
     .category-tree-tabs > .fi-tabs {
         grid-template-columns: repeat(3, minmax(0, 1fr));

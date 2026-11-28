@@ -47,7 +47,7 @@
     {{-- Mention autocomplete dropdown --}}
     @if (count($mentionResults) > 0 && $mentionTarget === $bodyModel)
         <div data-mention-list="{{ $bodyModel }}"
-            class="relative z-30 mt-1 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg
+            class="pd-mention-list relative z-30 mt-1 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg
                     dark:border-white/10 dark:bg-gray-800">
             <p
                 class="border-b border-gray-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400 dark:border-white/10 dark:text-gray-500">
@@ -94,7 +94,7 @@
                     }
                 @endphp
                 <div
-                    class="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-2 py-1 text-xs
+                    class="flex max-w-full flex-wrap items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-2 py-1 text-xs
                             dark:border-white/10 dark:bg-white/5">
                     <x-filament::icon icon="heroicon-o-paper-clip" class="h-3.5 w-3.5 shrink-0 text-gray-400" />
                     <span class="max-w-[140px] truncate font-medium text-gray-700 dark:text-gray-300"

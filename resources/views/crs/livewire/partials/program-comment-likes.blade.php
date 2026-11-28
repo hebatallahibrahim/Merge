@@ -6,7 +6,7 @@
     x-on:close="$wire.closeCommentLikes()"
     x-on:click.self="$el.close()"
     aria-labelledby="comment-likes-title-{{ $this->getId() }}"
-    class="m-auto w-[min(26rem,calc(100vw-2rem))] max-w-none rounded-2xl bg-white p-0 text-gray-950 shadow-xl backdrop:bg-black/50 dark:bg-gray-900 dark:text-white"
+    class="pd-window-dialog m-auto w-[min(26rem,calc(100vw-2rem))] max-w-none rounded-2xl bg-white p-0 text-gray-950 shadow-xl backdrop:bg-black/50 dark:bg-gray-900 dark:text-white"
 >
     <div class="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-white/10">
         <h2 id="comment-likes-title-{{ $this->getId() }}" class="text-sm font-semibold">

@@ -103,7 +103,7 @@ final class CategoryTreeTable
 
         foreach ($tree::roots() as $root) {
             $ids = $tree::subtreeIds($root['id']);
-            $tabs['sector-' . $root['id']] = Tab::make(Str::limit($root['name'], 18))
+            $tabs['sector-' . $root['id']] = Tab::make($root['name'])
                 ->badge(count($ids))
                 ->modifyQueryUsing(fn (Builder $query): Builder => $tree::scope($query, $ids));
         }

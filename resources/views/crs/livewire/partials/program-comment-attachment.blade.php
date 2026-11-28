@@ -3,6 +3,7 @@
     $extension = strtolower(pathinfo($attachment->original_name, PATHINFO_EXTENSION));
     $type = match ($kind) {
         'pdf' => 'PDF',
+        'excel' => 'Excel',
         'video' => $attachment->mime_type === 'video/webm' ? 'WebM' : 'MP4',
         default => in_array($extension, ['doc', 'docx', 'xls', 'xlsx', 'csv', 'txt'], true) ? strtoupper($extension) : 'File',
     };
@@ -48,7 +49,7 @@
 
         <dialog x-ref="viewer" wire:ignore.self x-on:click.self="$el.close()" x-on:close="stopVideo($el)"
             aria-label="Watch {{ $name }}"
-            class="m-auto w-[min(56rem,94vw)] max-w-none overflow-hidden rounded-2xl bg-gray-950 p-0 text-white shadow-2xl backdrop:bg-black/75">
+            class="pd-window-dialog pd-video-viewer m-auto w-[min(56rem,94vw)] max-w-none overflow-hidden rounded-2xl bg-gray-950 p-0 text-white shadow-2xl backdrop:bg-black/75">
             <div class="flex items-center justify-between gap-3 px-4 py-3">
                 <p class="min-w-0 truncate text-sm font-medium" title="{{ $name }}">{{ $name }}</p>
                 <a href="{{ $attachment->downloadUrl() }}" aria-label="Download {{ $name }}"
@@ -81,9 +82,18 @@
             <span class="rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-700 dark:bg-white/10 dark:text-gray-200">{{ $type }}</span>
             <span>{{ $size }}</span>
         </div>
-        @if ($kind === 'pdf')
-            <a href="{{ $attachment->previewUrl() }}" target="_blank" rel="noopener noreferrer"
-                class="mt-1 inline-block text-xs font-medium text-primary-700 hover:underline dark:text-primary-300">Preview PDF</a>
+        @if (in_array($kind, ['pdf', 'excel'], true))
+            <a
+                href="{{ $attachment->viewerUrl() }}"
+                @if ($kind === 'pdf')
+                    x-data
+                    data-inline-pdf="{{ $attachment->previewUrl() }}"
+                    x-bind:href="window.matchMedia('(pointer: coarse)').matches ? $el.dataset.inlinePdf : @js($attachment->viewerUrl())"
+                @endif
+                target="_blank"
+                rel="noopener noreferrer"
+                class="mt-1 inline-block text-xs font-medium text-primary-700 hover:underline dark:text-primary-300"
+            >Preview {{ $type }}</a>
         @endif
     </div>
 

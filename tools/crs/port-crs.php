@@ -69,7 +69,7 @@ function transform(string $s, array $viewMap, array $componentMap): string {
     $s = preg_replace('/^namespace App;/m', 'namespace App\\Crs;', $s);
     // Paths into the app and resources folders.
     $s = preg_replace("/app_path\\((['\"])(?!Crs\\/)/", 'app_path($1Crs/', $s);
-    $s = str_replace(["'resources/css/filament/admin/", "'resources/css/filament/program-map.css'", "'resources/js/filament/"], ["'resources/css/filament/crs/", "'resources/css/filament/crs/program-map.css'", "'resources/js/crs/"], $s);
+    $s = str_replace(["'resources/css/filament/admin/", "'resources/css/filament/program-map.css'", "'resources/js/filament/", "'resources/js/attachment-workbook.js'"], ["'resources/css/filament/crs/", "'resources/css/filament/crs/program-map.css'", "'resources/js/crs/", "'resources/js/crs/attachment-workbook.js'"], $s);
     $s = str_replace("resource_path('data/", "resource_path('data/crs/", $s);
     // The panel becomes 'crs' at /crs.
     $s = str_replace(["'filament.admin.", '"filament.admin.', "getPanel('admin')", "Filament::getPanel(\"admin\")"], ["'filament.crs.", '"filament.crs.', "getPanel('crs')", "Filament::getPanel(\"crs\")"], $s);
@@ -232,6 +232,14 @@ foreach (files("$crs/resources/css/filament/admin") as $f) {
 }
 if (is_file("$crs/resources/css/filament/program-map.css")) { put("$wms/resources/css/filament/crs/program-map.css", file_get_contents("$crs/resources/css/filament/program-map.css")); $written++; }
 foreach (files("$crs/resources/js/filament") as $f) { put("$wms/resources/js/crs/".substr($f, strlen("$crs/resources/js/filament/")), file_get_contents($f)); $written++; }
+// The discussion's Excel preview (CRS, 28 November 2026) is its own Vite
+// entry with a worker and a stylesheet, outside resources/js/filament.
+foreach (['attachment-workbook.js', 'attachment-workbook.worker.js'] as $js) {
+    if (! is_file("$crs/resources/js/$js")) continue;
+    put("$wms/resources/js/crs/$js", str_replace(["'../css/attachment-workbook.css'", ' /licenses/sheetjs.txt'], ["'../../css/crs/attachment-workbook.css'", ' /crs-assets/licenses/sheetjs.txt'], file_get_contents("$crs/resources/js/$js")));
+    $written++;
+}
+if (is_file("$crs/resources/css/attachment-workbook.css")) { put("$wms/resources/css/crs/attachment-workbook.css", file_get_contents("$crs/resources/css/attachment-workbook.css")); $written++; }
 foreach (files("$crs/resources/data") as $f) { put("$wms/resources/data/crs/".substr($f, strlen("$crs/resources/data/")), file_get_contents($f)); $written++; }
 // ---- config (only files the WMS does not have) ----------------------------
 // laravel-permission is on v8 here; the CRS config is v6 (two keys short).

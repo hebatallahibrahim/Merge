@@ -22,7 +22,7 @@
     x-transition:enter-end="rw-in" x-transition:leave="rw-t" x-transition:leave-start="rw-in"
     x-transition:leave-end="rw-out" :style="frameStyle"
     :class="{ 'is-active': active, 'is-fullscreen': fullscreen, 'is-mobile': mobile }" class="rw-frame" role="dialog"
-    :aria-label="title" @pointerdown="focus()" @resize.window.debounce.150ms="clamp()" x-cloak>
+    :aria-label="title" x-bind:inert="mobile && !active" @pointerdown="focus()" @resize.window.debounce.150ms="clamp()" x-cloak>
 
     {{-- Title bar --}}
     <div class="rw-head" @pointerdown="startDrag($event)" @dblclick="onHeaderDblClick($event)">
@@ -31,14 +31,19 @@
         </span>
         <h3 class="rw-title" x-text="title" :title="title">{{ $title }}</h3>
         <div class="rw-controls" data-rw-no-drag>
-            <button type="button" class="rw-ctl" title="Minimize" @click="minimize()">
+            <button type="button" class="rw-ctl" x-show="mobile && active && $store.wm.keyboardOpen"
+                x-on:pointerdown.prevent x-on:click="document.activeElement?.blur()" aria-label="Hide keyboard">
+                Done
+            </button>
+            <button type="button" class="rw-ctl" aria-label="Minimize" title="Minimize" @click="minimize()">
                 <x-filament::icon icon="heroicon-m-minus" />
             </button>
-            <button type="button" class="rw-ctl" x-show="!mobile" @click="toggleMax()">
+            <button type="button" class="rw-ctl" x-show="!mobile"
+                x-bind:aria-label="maximized ? 'Restore window size' : 'Maximize'" @click="toggleMax()">
                 <x-filament::icon x-show="!maximized" icon="heroicon-m-arrows-pointing-out" />
                 <x-filament::icon x-show="maximized" icon="heroicon-m-arrows-pointing-in" />
             </button>
-            <button type="button" class="rw-ctl rw-ctl-close" title="Close" @click="closeWindow()">
+            <button type="button" class="rw-ctl rw-ctl-close" aria-label="Close" title="Close" @click="closeWindow()">
                 <x-filament::icon icon="heroicon-m-x-mark" />
             </button>
         </div>

@@ -50,6 +50,8 @@ class CommentAttachment extends Model
             'image/jpeg', 'image/png', 'image/gif', 'image/webp' => 'image',
             'video/mp4', 'video/webm' => 'video',
             'application/pdf' => 'pdf',
+            'application/vnd.ms-excel',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'excel',
             default => null,
         };
     }
@@ -57,6 +59,15 @@ class CommentAttachment extends Model
     public function previewUrl(): string
     {
         return $this->downloadUrl() . '?preview=1';
+    }
+
+    public function viewerUrl(?int $sheet = null): string
+    {
+        return route('program-comments.attachments.preview', [
+            'comment' => $this->comment_id,
+            'attachment' => $this->id,
+            'sheet' => $sheet,
+        ]);
     }
 
     public function downloadUrl(): string
