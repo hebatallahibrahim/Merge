@@ -15,6 +15,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
@@ -64,9 +65,12 @@ class ProjectForm
 
     public static function configure(Schema $schema): Schema
     {
-        return $schema->components([
+        // Two sections side by side rather than one long column, so the
+        // project page is shorter (client, "WMS UI edits", 28 November 2026).
+        return $schema->columns(2)->components([
             Section::make('Identity')
-                ->columnSpanFull()
+                ->icon('heroicon-o-identification')
+                ->compact()
                 ->columns(2)
                 ->schema([
                     TextInput::make('project_id')
@@ -77,6 +81,13 @@ class ProjectForm
                         ->unique(table: Project::class, column: 'project_id', ignoreRecord: true)
                         // The permanent Project ID: set once, changed only by an Administrator.
                         ->disabled(fn (string $operation): bool => $operation === 'edit' && auth()->user()?->role !== UserRole::Administrator),
+
+                    // The gift the well came from, beside its Project ID.
+                    TextEntry::make('donation.reference')
+                        ->label('Donation ID')
+                        ->placeholder('No gift: entered by hand')
+                        ->hiddenOn('create')
+                        ->hidden(self::forPartner(...)),
 
                     Select::make('well_type_id')
                         ->label('Project type')
@@ -122,8 +133,9 @@ class ProjectForm
                         ->required(),
                 ]),
 
-            Section::make('Location')
-                ->columnSpanFull()
+            Section::make('Location & Partner')
+                ->icon('heroicon-o-map-pin')
+                ->compact()
                 ->columns(2)
                 ->schema([
                     Select::make('country_id')
@@ -168,7 +180,8 @@ class ProjectForm
                 ]),
 
             Section::make('Delivery')
-                ->columnSpanFull()
+                ->icon('heroicon-o-cube')
+                ->compact()
                 ->columns(2)
                 ->schema([
                     TextInput::make('contracted_amount')->label('Cost')->numeric()->prefix('$')
@@ -183,8 +196,9 @@ class ProjectForm
 
             // The workbook's named Project Owner and next action owner, and its
             // master-record people fields. Internal to the charity.
-            Section::make('Ownership and next action')
-                ->columnSpanFull()
+            Section::make('Ownership & Next Action')
+                ->icon('heroicon-o-user-group')
+                ->compact()
                 ->hidden(self::forPartner(...))
                 ->columns(3)
                 ->schema([
@@ -204,6 +218,8 @@ class ProjectForm
                 ]),
 
             Section::make('Donor')
+                ->icon('heroicon-o-heart')
+                ->compact()
                 ->columnSpanFull()
                 // The donor and the gift are the charity's business, not the
                 // partner's (6 November 2026). It sees the price it is paid.

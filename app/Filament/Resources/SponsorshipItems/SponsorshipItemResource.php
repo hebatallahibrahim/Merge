@@ -30,7 +30,7 @@ class SponsorshipItemResource extends Resource
 
     protected static ?string $pluralModelLabel = 'donation form items';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Reference data';
+    protected static string|\UnitEnum|null $navigationGroup = 'System Settings';
 
     protected static ?int $navigationSort = 10;
 

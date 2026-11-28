@@ -24,6 +24,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\View\View as ViewContract;
@@ -263,7 +264,14 @@ class ViewProject extends ViewRecord
                         'canRunAction' => $this->canRun($step->action),
                     ];
                 }),
-            ...$content->getComponents(),
+            // One folding panel for the record, open on arrival, with the
+            // tabs straight under it (client, "WMS UI edits", 28 November 2026).
+            Section::make('Project Information')
+                ->icon('heroicon-o-square-3-stack-3d')
+                ->collapsible()
+                ->extraAttributes(['class' => 'wms-project-information'])
+                ->schema([$this->getFormContentComponent()]),
+            $this->getRelationManagersContentComponent(),
         ]);
     }
 

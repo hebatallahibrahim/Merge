@@ -60,7 +60,9 @@ class AdminPanelProvider extends PanelProvider
                 ],
             ])
             ->navigationGroups([
-                NavigationGroup::make('Reference data')->collapsible(false),
+                // Last in the side menu, at the client's request of 28 November 2026
+                // ("WMS UI edits"): the settings screens, unchanged, under one name.
+                NavigationGroup::make('System Settings'),
             ])
             // The bell in the top bar. Polled rather than broadcast: the
             // host has no websocket server. Every 10 seconds, because at 30
@@ -96,8 +98,11 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::TOPBAR_LOGO_AFTER,
                 fn (): View => view('filament.partials.menu-trail'),
             )
+            // At the end of the bar, as the CRS has it: the search and avatar
+            // box is kept as it is between in-app page changes, so a menu
+            // inside it went on showing the page it was first drawn on.
             ->renderHook(
-                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                PanelsRenderHook::TOPBAR_END,
                 fn (): View => view('filament.partials.top-menu'),
             )
             ->renderHook(

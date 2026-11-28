@@ -33,7 +33,7 @@ class EngineeringTemplateResource extends Resource
 
     protected static ?string $slug = 'stage-templates';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Reference data';
+    protected static string|\UnitEnum|null $navigationGroup = 'System Settings';
 
     protected static ?int $navigationSort = 10;
 
