@@ -192,6 +192,16 @@ class ProjectForm
                     TextInput::make('actual_depth')->label('Actual depth (m)')->numeric(),
                     DatePicker::make('completed_at')->label('Completion date'),
                     DatePicker::make('closed_at')->label('Closed on'),
+
+                    // Set by Finance with "Financial details", shown here so the
+                    // record reads whole. Not part of this form's save.
+                    TextEntry::make('approved_budget')->label('Approved budget')->money('USD')->placeholder('Not approved yet')
+                        ->hiddenOn('create')->hidden(self::forPartner(...)),
+                    TextEntry::make('admin_fee')->label('Admin fee')->money('USD')->placeholder('—')
+                        ->hiddenOn('create')->hidden(self::forPartner(...)),
+                    TextEntry::make('donor_restriction')->label('Donor restriction')->placeholder('None')
+                        ->columnSpanFull()
+                        ->hiddenOn('create')->hidden(self::forPartner(...)),
                 ]),
 
             // The workbook's named Project Owner and next action owner, and its
