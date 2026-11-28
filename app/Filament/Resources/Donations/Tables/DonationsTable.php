@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Donations\Tables;
 
+use App\Domain\Donation\Models\CommunicationStatus;
 use App\Domain\Donation\Models\Donation;
 use App\Domain\Project\Actions\CreateProjectsFromDonation;
+use App\Domain\Project\Support\WorkStatus;
+use App\Domain\Report\Support\WellReport;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -15,6 +18,7 @@ use Filament\Notifications\Notification;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -35,7 +39,9 @@ class DonationsTable
                 TextColumn::make('donor_name')->label('Donor')->placeholder('—')->searchable(),
 
                 TextColumn::make('sponsorshipItem.external_name')
-                    ->label('Item')->limit(35)->wrap()->placeholder('—'),
+                    ->label('Item')->limit(35)->wrap()->placeholder('—')
+                    // Donor Care searches by donor, reference or item.
+                    ->searchable(),
 
                 TextColumn::make('quantity')->label('Qty')->sortable(),
 
@@ -60,8 +66,49 @@ class DonationsTable
                     ->toggleable(),
 
                 TextColumn::make('received_at')->date('d M Y')->sortable(),
+
+                // Where Donor Care's follow-up stands (the client's Donor Care workflow).
+                TextColumn::make('communication_status')
+                    ->label('Communication')
+                    ->badge()
+                    ->formatStateUsing(fn (?CommunicationStatus $state): string => $state?->label() ?? '—')
+                    ->color(fn (?CommunicationStatus $state): string => $state?->color() ?? 'gray')
+                    ->placeholder('—'),
+
+                TextColumn::make('donor_email')->label('Email')->placeholder('—')->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                SelectFilter::make('communication_status')
+                    ->label('Communication status')
+                    ->multiple()
+                    ->options(CommunicationStatus::options()),
+
+                // "Project Status" on the client's screen: the stage of the
+                // wells the gift pays for, and their status as on the projects list.
+                SelectFilter::make('project_stage')
+                    ->label('Project stage')
+                    ->multiple()
+                    ->options(fn (): array => WellReport::stages())
+                    ->query(fn (Builder $query, array $data): Builder => filled($data['values'] ?? null)
+                        ? $query->whereHas('projects', fn (Builder $p) => $p->whereIn('status', $data['values']))
+                        : $query),
+
+                SelectFilter::make('project_status')
+                    ->label('Project status')
+                    ->multiple()
+                    ->options(fn (): array => collect(WorkStatus::cases())
+                        ->mapWithKeys(fn (WorkStatus $s): array => [$s->value => $s->label()])->all())
+                    ->query(fn (Builder $query, array $data): Builder => filled($data['values'] ?? null)
+                        ? $query->whereHas('projects', function (Builder $p) use ($data): void {
+                            $p->where(function (Builder $q) use ($data): void {
+                                foreach ($data['values'] as $value) {
+                                    $q->orWhere(fn (Builder $one) => WorkStatus::constrain($one, WorkStatus::from($value)));
+                                }
+                            });
+                        })
+                        : $query),
+
                 Filter::make('not_split')
                     ->label('No projects created')
                     ->query(fn (Builder $query) => $query->doesntHave('projects')
