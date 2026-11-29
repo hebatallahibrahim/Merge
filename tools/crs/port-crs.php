@@ -163,6 +163,10 @@ $patches = [
     'Filament/Resources/ProjectResource/Infolists/ProjectInfolist.php' => [
         ["                Section::make('General Notes')\n", "                \\App\\Platform\\Wells\\CrsProgrammeWells::section(),\n\n                Section::make('General Notes')\n"],
     ],
+    // The wells pipeline card under the key figures (mockup screen 3): see App\Platform\Wells\WellsPipelineWidget.
+    'Filament/Pages/Dashboard.php' => [
+        ["            KeyFiguresWidget::class,\n", "            KeyFiguresWidget::class,\n\n            \\App\\Platform\\Wells\\WellsPipelineWidget::class,\n"],
+    ],
     // One running number per year shared with the wells: see App\Platform\ProgrammeNumbers.
     'Support/ProjectCode.php' => [
         ["        \$max = DB::table('crs_projects')\n            ->where('project_code', 'like', \"P-%-%-{\$year}-%\")\n            ->selectRaw('MAX(CAST(RIGHT(project_code, 5) AS UNSIGNED)) as m')\n            ->value('m');\n\n        return ((int) \$max) + 1;\n", "        // One counter with the wells since the merge: see App\\Platform\\ProgrammeNumbers.\n        return \\App\\Platform\\ProgrammeNumbers::next(\$year);\n"],

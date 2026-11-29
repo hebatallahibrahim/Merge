@@ -82,6 +82,8 @@ class Dashboard extends BaseDashboard
 
             KeyFiguresWidget::class,
 
+            \App\Platform\Wells\WellsPipelineWidget::class,
+
             BeneficiariesGrowthWidget::class,
             CashFundsGrowthWidget::class,
             InKindGrowthWidget::class,
