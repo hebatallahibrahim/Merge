@@ -14,8 +14,9 @@ use App\Domain\Project\Models\LocationRequest;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\ProjectIssue;
 use App\Domain\Project\States\Cancelled;
-use App\Domain\Project\States\Closed;
+use App\Domain\Project\States\CountryAssigned;
 use App\Domain\Project\States\ImplementerAssigned;
+use App\Domain\Project\States\Inauguration;
 use App\Domain\Project\States\ProjectState;
 use App\Enums\StaffPermission;
 use App\Enums\UserRole;
@@ -102,9 +103,79 @@ final readonly class TeamNotifier
                 ->iconColor($to->color())
                 ->actions([$this->openProject($project)]),
             fn (UserRole $r): bool => $r->managesProjects()
-                // Donor Care tells the donor when a well is finished or dropped.
-                || ($r === UserRole::DonorCare && ($to instanceof Closed || $to instanceof Cancelled)),
+                // Donor Care tells the donor when a well is dropped; the
+                // location and the completion get a message of their own.
+                || ($r === UserRole::DonorCare && $to instanceof Cancelled),
             $this->isTest($project),
+        );
+
+        $this->tellDonorCare($project, $to);
+    }
+
+    /**
+     * The two moments Donor Care writes to the donor (the client's Donor
+     * Care workflow, 28 November 2026, steps 4B and 4C): the well has a
+     * location, and the well is built. Each says which email to send and
+     * opens the gift, where Send Email is.
+     */
+    private function tellDonorCare(Project $project, ProjectState $to): void
+    {
+        $donation = $project->donation;
+
+        // A well brought in from the old records has no gift to write about.
+        if ($donation === null) {
+            return;
+        }
+
+        $donor = $donation->donor_name ? " to {$donation->donor_name}" : '';
+
+        [$title, $body, $icon] = match (true) {
+            $to instanceof CountryAssigned => [
+                "Tell the donor: location assigned for {$project->project_id}",
+                'The well now has a location ('.$this->place($project)."). Send the Location Update email{$donor}.",
+                'heroicon-o-map-pin',
+            ],
+            $to instanceof Inauguration => [
+                "Tell the donor: {$project->project_id} is completed",
+                "The well is built and inaugurated. Send the Project Completion Update{$donor}, with the final photos from Documents.",
+                'heroicon-o-check-circle',
+            ],
+            default => [null, null, null],
+        };
+
+        if ($title === null) {
+            return;
+        }
+
+        $this->send(
+            Notification::make()
+                ->title($title)
+                ->body($body)
+                ->icon($icon)
+                ->iconColor('info')
+                ->actions([$this->openDonation($donation)]),
+            fn (UserRole $r): bool => $r === UserRole::DonorCare,
+            $this->isTest($project),
+        );
+    }
+
+    /**
+     * Operations needs a detail only the donor can give (step 4A): Donor
+     * Care is asked to contact them.
+     */
+    public function clarificationRequested(Donation $donation, User $by, string $question, ?Project $project = null): void
+    {
+        $this->send(
+            Notification::make()
+                ->title("Clarification needed: {$donation->reference}"
+                    .($donation->donor_name ? " ({$donation->donor_name})" : ''))
+                ->body("{$by->name} asks: ".str($question)->limit(200)
+                    .($project !== null ? " About {$project->project_id}." : ''))
+                ->icon('heroicon-o-question-mark-circle')
+                ->iconColor('warning')
+                ->actions([$this->openDonation($donation)]),
+            fn (UserRole $r): bool => $r === UserRole::DonorCare,
+            TestGift::isTestDonation($donation),
         );
     }
 
@@ -177,9 +248,7 @@ final readonly class TeamNotifier
     /** A partner or office chose the location from the email; the well can be contracted. */
     public function locationChosen(Project $project, LocationRequest $request): void
     {
-        // The village and province are typed on a public page and the body
-        // is shown as HTML, so any markup in them is taken out.
-        $place = strip_tags(collect([$project->village, $project->region?->name, $project->country?->name])->filter()->implode(', '));
+        $place = $this->place($project);
 
         $this->send(
             Notification::make()
@@ -345,6 +414,19 @@ final readonly class TeamNotifier
     private function openProject(Project $project): Action
     {
         return $this->open(ProjectResource::getUrl('view', ['record' => $project]), 'Open project');
+    }
+
+    private function openDonation(Donation $donation): Action
+    {
+        return $this->open(DonationResource::getUrl('view', ['record' => $donation]), 'Open donation');
+    }
+
+    /** Village, province and country, as far as they are known. */
+    private function place(Project $project): string
+    {
+        // The village and province are typed on a public page when chosen
+        // by email, and the body is shown as HTML, so markup is taken out.
+        return strip_tags(collect([$project->village, $project->region?->name, $project->country?->name])->filter()->implode(', '));
     }
 
     private function open(string $url, string $label): Action
