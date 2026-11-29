@@ -69,6 +69,9 @@ class AdminPanelProvider extends PanelProvider
         return $panel
             ->id('crs')
             ->path('crs')
+            // One search across both modules, Ctrl K / Cmd K: see App\Platform\Search.
+            ->globalSearch(\App\Platform\Search\PlatformSearchProvider::class)
+            ->globalSearchKeyBindings(['mod+k'])
             ->bootUsing(function (): void {
                 // CRS forms lay every group out full width. Set here, not app-wide,
                 // so the wells forms keep their own layout.

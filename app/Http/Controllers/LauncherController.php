@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Platform\LauncherFigures;
+use App\Platform\Search\PlatformSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,7 +18,7 @@ use Illuminate\View\View;
  */
 final class LauncherController extends Controller
 {
-    public function __invoke(Request $request, LauncherFigures $figures): View|RedirectResponse
+    public function __invoke(Request $request, LauncherFigures $figures, PlatformSearch $search): View|RedirectResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -36,8 +37,14 @@ final class LauncherController extends Controller
             return redirect()->to($modules[0]->url());
         }
 
+        // The search box above the cards looks across both modules.
+        $query = trim((string) $request->query('q', ''));
+
         return view('platform.launcher', [
             'user' => $user,
+            'query' => $query,
+            'searched' => mb_strlen($query) >= PlatformSearch::MIN_LENGTH,
+            'results' => $search->search($query, $user),
             'cards' => array_map(fn ($module) => $figures->for($module, $user), $modules),
         ]);
     }

@@ -41,6 +41,17 @@
         .open { justify-self: start; display: inline-flex; align-items: center; gap: 8px; background: var(--gold); color: var(--ink); text-decoration: none; font-weight: 600; padding: 10px 18px; border-radius: 10px; }
         .open:hover, .open:focus-visible { background: #E6AF00; outline: none; }
         .open:focus-visible { box-shadow: 0 0 0 3px var(--gold-dark); }
+        .search { display: flex; gap: 8px; }
+        .search input { flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px; font: inherit; background: #fff; }
+        .search input:focus { outline: none; border-color: var(--gold-dark); box-shadow: 0 0 0 3px #FFF18A; }
+        .search button { border: 0; border-radius: 10px; padding: 0 18px; background: var(--ink); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+        .hint { color: var(--muted); font-size: 12px; margin: 6px 2px 0; }
+        .results { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px 22px; display: grid; gap: 16px; }
+        .results h3 { margin: 0 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+        .results ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+        .results a { display: flex; justify-content: space-between; gap: 16px; padding: 8px 10px; border-radius: 8px; color: inherit; text-decoration: none; }
+        .results a:hover, .results a:focus-visible { background: #f5f5f4; outline: none; }
+        .results small { color: var(--muted); }
     </style>
 </head>
 <body>
@@ -58,6 +69,37 @@
                 </form>
             </div>
         </header>
+
+        {{-- One search across both modules (merge mockup). Inside a module, Ctrl K does the same. --}}
+        <form method="GET" action="{{ route('home') }}" role="search">
+            <div class="search">
+                <input type="search" name="q" value="{{ $query }}" placeholder="Search wells, gifts, programmes and partners" aria-label="Search both modules" autofocus>
+                <button type="submit">Search</button>
+            </div>
+            <p class="hint">By code, title, village, donor or partner name. Inside a module, press Ctrl K.</p>
+        </form>
+
+        @if ($searched)
+            <section class="results" aria-label="Search results">
+                @forelse ($results as $group)
+                    <div>
+                        <h3>{{ $group['module']->badge() }} · {{ $group['label'] }}</h3>
+                        <ul>
+                            @foreach ($group['results'] as $hit)
+                                <li>
+                                    <a href="{{ $hit['url'] }}">
+                                        <span>{{ $hit['title'] }}</span>
+                                        <small>{{ collect($hit['details'])->map(fn ($value, $label) => $label.': '.$value)->implode(' · ') }}</small>
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @empty
+                    <p class="hint">Nothing found for “{{ $query }}”.</p>
+                @endforelse
+            </section>
+        @endif
 
         <section class="cards" aria-label="Modules">
             @foreach ($cards as $card)

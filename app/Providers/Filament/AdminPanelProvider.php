@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Dashboard;
+use App\Platform\Search\PlatformSearchProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -38,6 +39,9 @@ class AdminPanelProvider extends PanelProvider
             // /wells, not /admin, so the address names the module (merge mockup).
             // Old /admin links are sent on by routes/web.php.
             ->path('wells')
+            // One search across both modules, Ctrl K / Cmd K: see App\Platform\Search.
+            ->globalSearch(PlatformSearchProvider::class)
+            ->globalSearchKeyBindings(['mod+k'])
             // The one sign-in for both modules (the CRS panel has none of
             // its own), with the password reset the CRS sign-in had.
             ->login(Login::class)
