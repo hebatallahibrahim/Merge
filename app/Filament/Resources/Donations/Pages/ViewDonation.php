@@ -28,6 +28,8 @@ class ViewDonation extends ViewRecord
         return [
             DonorEmail::sendAction('sendEmail', fn (): Donation => $this->getRecord(), after: fn () => $this->recorded()),
             DonorEmail::noteAction('addNote', fn (): Donation => $this->getRecord(), after: fn () => $this->recorded()),
+            // Operations' request to Donor Care for a detail from the donor.
+            DonorEmail::askAction('askDonorCare', fn (): Donation => $this->getRecord(), after: fn () => $this->recorded()),
             EditAction::make()->icon('heroicon-o-pencil-square'),
         ];
     }

@@ -60,7 +60,8 @@ class CommunicationsRelationManager extends RelationManager
                     ->badge()
                     ->state(fn (DonorCommunication $record): string => $record->kindLabel())
                     ->color(fn (DonorCommunication $record): string => match (true) {
-                        $record->isDraft() => 'warning',
+                        $record->isDraft(),
+                        $record->kind === DonorCommunication::KIND_CLARIFICATION_REQUEST => 'warning',
                         $record->kind === DonorCommunication::KIND_EMAIL_SENT => 'success',
                         $record->kind === DonorCommunication::KIND_EMAIL_RECEIVED => 'info',
                         default => 'gray',

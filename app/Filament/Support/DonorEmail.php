@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Support;
 
 use App\Domain\Document\Models\ProjectDocument;
+use App\Domain\Donation\Actions\AskDonorCare;
 use App\Domain\Donation\Actions\RecordDonorCommunication;
 use App\Domain\Donation\Actions\SendDonorEmail;
 use App\Domain\Donation\Models\CommunicationStatus;
@@ -209,6 +210,54 @@ final class DonorEmail
                 }
 
                 Notification::make()->success()->title('Added to the communication history')->send();
+
+                if ($after) {
+                    $after();
+                }
+            });
+    }
+
+    /**
+     * Operations' side of the clarification step: asks Donor Care to get a
+     * detail from the donor, which then shows as Follow-up Needed.
+     *
+     * @param  Closure(): Donation  $donation
+     * @param  Closure(): void|null  $after
+     */
+    public static function askAction(string $name, Closure $donation, ?Closure $after = null): Action
+    {
+        return Action::make($name)
+            ->label('Ask Donor Care')
+            ->icon('heroicon-o-question-mark-circle')
+            ->color('warning')
+            ->visible(fn (): bool => AskDonorCare::mayAsk(auth()->user()))
+            ->modalHeading('Ask Donor Care to contact the donor')
+            ->modalDescription('Donor Care is notified, and the gift shows as Follow-up Needed until they record the answer.')
+            ->modalSubmitActionLabel('Send to Donor Care')
+            ->schema(fn (): array => [
+                Select::make('project_id')
+                    ->label('Project')
+                    ->options(fn (): array => $donation()->projects()->orderBy('project_id')->pluck('project_id', 'id')->all())
+                    ->placeholder('About the donation as a whole'),
+                Textarea::make('question')
+                    ->label('What do you need from the donor?')
+                    ->required()
+                    ->maxLength(2000)
+                    ->rows(4),
+            ])
+            ->action(function (array $data, Action $action) use ($donation, $after): void {
+                $done = DomainStep::attempt(fn () => app(AskDonorCare::class)->handle(
+                    $donation(),
+                    auth()->user(),
+                    $data['question'],
+                    filled($data['project_id'] ?? null) ? (int) $data['project_id'] : null,
+                ));
+
+                if (! $done) {
+                    $action->halt();
+                }
+
+                Notification::make()->success()->title('Sent to Donor Care')->send();
 
                 if ($after) {
                     $after();
