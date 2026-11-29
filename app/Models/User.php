@@ -33,6 +33,20 @@ class User extends Authenticatable implements FilamentUser
         'remember_token',
     ];
 
+    /**
+     * A new staff member starts with the ticks their role always had
+     * (StaffPermission::defaultsFor), so who may sign or decide what does
+     * not change until an Administrator changes it.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (self $user): void {
+            if ($user->staff_permissions === null && ! $user->isPartner()) {
+                $user->staff_permissions = StaffPermission::defaultsFor($user->role);
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
@@ -96,8 +110,9 @@ class User extends Authenticatable implements FilamentUser
         $granted = $this->staff_permissions ?? [];
 
         // Managing reports includes running them. A Viewer is read-only, so
-        // a "manage" tick on one only lets them run reports.
-        if ($this->role === UserRole::Viewer && $permission === StaffPermission::ManageReports) {
+        // a "manage" tick on one only lets them run reports, and signing,
+        // deciding and reopening are changes a Viewer cannot make.
+        if ($this->role === UserRole::Viewer && $permission !== StaffPermission::ViewReports) {
             return false;
         }
 

@@ -7,6 +7,7 @@ namespace App\Domain\Engineering\Actions;
 use App\Domain\Engineering\Models\TechnicalChange;
 use App\Domain\Project\Exceptions\InvalidProjectTransition;
 use App\Domain\Project\Support\ProjectTimeline;
+use App\Enums\StaffPermission;
 use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -74,8 +75,10 @@ final readonly class DecideChangeRequest
             return false;
         }
 
+        // Who decides each kind of change is ticked per person on the Staff
+        // screen (29 November 2026), starting from the role's old mapping.
         return $role === UserRole::Administrator
-            || in_array($role, config('wms.change_approvers.'.$change->change_type, []), true);
+            || $user->hasStaffPermission(StaffPermission::forChange($change->change_type));
     }
 
     /**

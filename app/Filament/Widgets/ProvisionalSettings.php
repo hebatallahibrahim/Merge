@@ -41,8 +41,8 @@ class ProvisionalSettings extends Widget
                 ],
                 [
                     'title' => 'Engineering approval authority',
-                    'current' => 'Engineering signs technical gates; Operations shares closure',
-                    'open' => 'Which role signs off each of the gates.',
+                    'current' => 'Ticked per person on the Staff screen. New staff start with their role\'s usual ticks: Engineering signs the technical gates, Operations shares permits and closure.',
+                    'open' => 'Tick who signs each gate and decides each kind of change request (Staff screen).',
                 ],
                 [
                     'title' => 'Stage deliverables',

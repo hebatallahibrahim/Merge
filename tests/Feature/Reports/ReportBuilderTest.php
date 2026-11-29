@@ -81,7 +81,8 @@ class ReportBuilderTest extends TestCase
         $finance = $this->staff(UserRole::Finance);
 
         Livewire::test(ManageStaff::class)
-            ->callTableAction('edit', $finance, data: ['staff_permissions' => ['reports.view']])
+            // The Staff form groups the ticks; reports are their own group.
+            ->callTableAction('edit', $finance, data: ['permissions_reports' => ['reports.view']])
             ->assertHasNoTableActionErrors();
 
         $this->assertTrue($finance->refresh()->hasStaffPermission(StaffPermission::ViewReports));

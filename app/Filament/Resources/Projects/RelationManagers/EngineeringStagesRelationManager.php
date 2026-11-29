@@ -22,6 +22,7 @@ use App\Domain\Engineering\Support\FieldFormCatalogue;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\States\Cancelled;
 use App\Domain\Project\States\Closed;
+use App\Enums\StaffPermission;
 use App\Filament\Support\DomainStep;
 use App\Filament\Support\EvidenceUploads;
 use App\Filament\Support\FieldFormSchema;
@@ -109,10 +110,24 @@ class EngineeringStagesRelationManager extends RelationManager
             return true;
         }
 
+        return self::canSign($stage);
+    }
+
+    /**
+     * Signing a gate or recording an outcome: whoever has its tick on the
+     * Staff screen (29 November 2026), whatever their role. A stage with
+     * no tick of its own stays with those who work the checklist.
+     */
+    private static function canSign(ProjectEngineeringStage $stage): bool
+    {
         $user = auth()->user();
 
-        return ($user?->role?->approvesEngineering() ?? false)
-            && app(ApproveEngineeringStage::class)->mayApprove($stage, $user);
+        if ($user === null || $user->isPartner() || ($user->role?->isReadOnly() ?? true)) {
+            return false;
+        }
+
+        return app(ApproveEngineeringStage::class)->mayApprove($stage, $user)
+            && (StaffPermission::forGate($stage->stage) !== null || self::canWork());
     }
 
     /**
@@ -122,7 +137,7 @@ class EngineeringStagesRelationManager extends RelationManager
      */
     private static function canRecord(ProjectEngineeringStage $stage): bool
     {
-        return self::canWork() && app(ApproveEngineeringStage::class)->mayApprove($stage, auth()->user());
+        return self::canSign($stage);
     }
 
     /**
@@ -851,8 +866,10 @@ class EngineeringStagesRelationManager extends RelationManager
                         ->label('Approve')
                         ->icon('heroicon-o-check-circle')
                         ->color('success')
-                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWork() && ! $r->isSettled()
-                            && ! $r?->is_recorded_outcome)
+                        // A gate shows Approve only to those ticked to sign it.
+                        ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && ! $r->isSettled()
+                            && ! $r->is_recorded_outcome
+                            && ($r->is_approval_gate ? self::canSign($r) : self::canWork()))
                         // Evidence still missing: say what, rather than take
                         // a note that is then refused (found in QA).
                         ->modalDescription(fn (ProjectEngineeringStage $record): ?string => $record->missingDeliverables() === []
