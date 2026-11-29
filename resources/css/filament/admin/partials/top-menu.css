@@ -47,6 +47,15 @@
     margin-inline-start: 0;
 }
 
+/* With the menu centred, the search, bell, module switcher and avatar go to
+   the right edge: the merge added the search and switcher, and next to the
+   logo they reached under the menu (test copy, 29 November 2026). */
+@media (min-width: 1680px) {
+    .fi-topbar:has(> .wms-top-menu) > .fi-topbar-end {
+        margin-inline-start: auto;
+    }
+}
+
 .wms-top-menu-btn {
     display: inline-flex;
     align-items: center;

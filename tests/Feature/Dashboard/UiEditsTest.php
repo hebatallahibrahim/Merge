@@ -45,6 +45,15 @@ class UiEditsTest extends TestCase
 
         $this->assertSame(['default' => 1, 'lg' => 12], (new Dashboard)->getColumns());
 
+        // Each row fills the twelve columns: figures 5 + notifications 7,
+        // approvals 7 + queues 5. A span of 1 squeezed the figures into a
+        // twelfth on the merge test copy (29 November 2026).
+        $this->actingAs($this->admin());
+        $this->assertSame(['default' => 'full', 'lg' => 5], (new ProjectOverview)->getColumnSpan());
+        $this->assertSame(['default' => 'full', 'lg' => 7], (new LatestNotifications)->getColumnSpan());
+        $this->assertSame(['default' => 'full', 'lg' => 7], (new EngineeringGates)->getColumnSpan());
+        $this->assertSame(['default' => 'full', 'lg' => 5], (new ActionQueues)->getColumnSpan());
+
         $this->withoutVite();
         $this->actingAs($this->admin())->get('/wells')->assertOk();
     }

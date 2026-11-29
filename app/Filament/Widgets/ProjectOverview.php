@@ -28,7 +28,10 @@ class ProjectOverview extends Widget
     protected static ?int $sort = 1;
 
     // Upper left of Welcome, the four cards in two rows (client, 28 Nov 2026).
-    protected int|string|array $columnSpan = 1;
+    // Five of the Welcome page's twelve columns: WMS lays Welcome out in two
+    // columns, so its span of 1 squeezed the cards into a twelfth here
+    // (merge test copy, 29 November 2026).
+    protected int|string|array $columnSpan = ['default' => 'full', 'lg' => 5];
 
     /** The stages an active well moves through, lightest to darkest. */
     private const STAGE_COLOURS = ['#fde68a', '#fcd34d', '#fbbf24', '#f59e0b', '#d97706', '#b45309', '#78350f'];
