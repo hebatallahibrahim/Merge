@@ -52,6 +52,10 @@
         .results a { display: flex; justify-content: space-between; gap: 16px; padding: 8px 10px; border-radius: 8px; color: inherit; text-decoration: none; }
         .results a:hover, .results a:focus-visible { background: #f5f5f4; outline: none; }
         .results small { color: var(--muted); }
+        .results .activity { display: flex; justify-content: space-between; gap: 16px; padding: 8px 10px; border-radius: 8px; }
+        .tag { display: inline-block; min-width: 38px; text-align: center; font-size: 10px; letter-spacing: .03em; color: #fff; border-radius: 5px; padding: 2px 5px; margin-right: 6px; }
+        .tag-crs { background: var(--ink); }
+        .tag-admin { background: #0c4a6e; }
     </style>
 </head>
 <body>
@@ -130,6 +134,24 @@
                 </article>
             @endforeach
         </section>
+
+        @if ($activity !== [])
+            <section class="results" aria-label="Latest activity">
+                <div>
+                    <h3>Latest activity</h3>
+                    <ul>
+                        @foreach ($activity as $item)
+                            <li>
+                                <{{ $item['url'] ? 'a' : 'div' }} @if ($item['url']) href="{{ $item['url'] }}" @endif class="activity">
+                                    <span><b class="tag tag-{{ $item['module']->value }}">{{ $item['module']->badge() }}</b> {{ $item['text'] }}</span>
+                                    <small>{{ $item['by'] ? $item['by'].' · ' : '' }}<time datetime="{{ $item['at']->toIso8601String() }}" title="{{ $item['at']->format('j M Y, H:i') }}">{{ $item['at']->diffForHumans() }}</time></small>
+                                </{{ $item['url'] ? 'a' : 'div' }}>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            </section>
+        @endif
     </main>
 </body>
 </html>

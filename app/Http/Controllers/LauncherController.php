@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Platform\Activity\LatestActivity;
 use App\Platform\LauncherFigures;
 use App\Platform\Search\PlatformSearch;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +19,7 @@ use Illuminate\View\View;
  */
 final class LauncherController extends Controller
 {
-    public function __invoke(Request $request, LauncherFigures $figures, PlatformSearch $search): View|RedirectResponse
+    public function __invoke(Request $request, LauncherFigures $figures, PlatformSearch $search, LatestActivity $activity): View|RedirectResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -45,6 +46,7 @@ final class LauncherController extends Controller
             'query' => $query,
             'searched' => mb_strlen($query) >= PlatformSearch::MIN_LENGTH,
             'results' => $search->search($query, $user),
+            'activity' => $activity->for($user),
             'cards' => array_map(fn ($module) => $figures->for($module, $user), $modules),
         ]);
     }
