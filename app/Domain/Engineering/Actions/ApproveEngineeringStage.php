@@ -6,6 +6,7 @@ namespace App\Domain\Engineering\Actions;
 
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Project\Exceptions\InvalidProjectTransition;
+use App\Enums\StaffPermission;
 use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
@@ -80,15 +81,16 @@ final class ApproveEngineeringStage
             return true;
         }
 
-        /** @var array<int, UserRole> $allowed */
-        $allowed = config('wms.gate_approvers.'.$stage->stage->value, []);
+        // Who signs each gate is ticked per person on the Staff screen
+        // (29 November 2026), starting from the role's old mapping.
+        $permission = StaffPermission::forGate($stage->stage);
 
-        // A gate with no mapping is left open rather than locked, so an
-        // unconfigured gate does not silently block delivery.
-        if ($allowed === []) {
+        // A gate with no tick of its own is left open rather than locked,
+        // so an unconfigured gate does not silently block delivery.
+        if ($permission === null) {
             return true;
         }
 
-        return in_array($user->role, $allowed, true);
+        return $user->hasStaffPermission($permission);
     }
 }

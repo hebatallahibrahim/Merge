@@ -36,12 +36,14 @@ return [
     ],
 
     /*
-     * Who may sign off each engineering approval gate.
+     * Who may sign off each engineering approval gate, as the ticks a new
+     * staff member of each role starts with. Since 29 November 2026 the
+     * ticks on each person (Staff screen) decide; this only fills them in
+     * (StaffPermission::defaultsFor). Administrators can approve anything.
      *
-     * OPEN: the client has not yet assigned these. Engineering is set as
-     * the approver for the technical gates and Operations for closure,
-     * which matches how the documents describe the work. Administrators
-     * can approve anything.
+     * Engineering is set for the technical gates and Operations shares
+     * permits and closure, which matches how the documents describe the
+     * work.
      */
     'gate_approvers' => [
         'feasibility_decision' => [UserRole::Engineering],
@@ -52,11 +54,12 @@ return [
     ],
 
     /*
-     * Who may reopen an archived project.
+     * Who may reopen an archived project, as the tick a new staff member
+     * starts with (the tick on each person decides).
      *
-     * OPEN: the client's workbook asks for "logged authorization" without
-     * naming who gives it. Administrators only, as the narrowest reading,
-     * until the approval matrix is confirmed.
+     * The client's workbook asks for "logged authorization" without
+     * naming who gives it. Administrators only by default, as the
+     * narrowest reading; others can be ticked on the Staff screen.
      */
     'archive_reopen_roles' => [UserRole::Administrator],
 
@@ -78,8 +81,9 @@ return [
     /*
      * Who decides a change request, by its type. The workbook says
      * "approver based on policy/threshold" and leaves the policy to
-     * Leadership; until it is set, each type goes to the role that owns
-     * that part of the work. Administrators decide any.
+     * Leadership. Like the gates above, these are now the ticks a new
+     * staff member starts with; the ticks on each person decide.
+     * Administrators decide any.
      */
     /*
      * When a closed well's post-handover visits fall due, in months from

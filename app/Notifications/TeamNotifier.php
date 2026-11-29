@@ -17,6 +17,7 @@ use App\Domain\Project\States\Cancelled;
 use App\Domain\Project\States\Closed;
 use App\Domain\Project\States\ImplementerAssigned;
 use App\Domain\Project\States\ProjectState;
+use App\Enums\StaffPermission;
 use App\Enums\UserRole;
 use App\Filament\Resources\Donations\DonationResource;
 use App\Filament\Resources\Implementers\ImplementerResource;
@@ -134,9 +135,10 @@ final readonly class TeamNotifier
                 ->icon('heroicon-o-check-badge')
                 ->iconColor('warning')
                 ->actions([$this->openProject($stage->project)]),
-            // Only those who can actually sign this gate (config/wms.php).
+            // Only those ticked to sign this gate on the Staff screen.
             fn (UserRole $r, User $u): bool => ! $r->isReadOnly()
-                && ($r->approvesEngineering() || in_array($r, config('wms.gate_approvers.'.$stage->stage->value, []), true))
+                && ! $u->isPartner()
+                && (StaffPermission::forGate($stage->stage) !== null || $r->approvesEngineering())
                 && $approve->mayApprove($stage, $u),
             $this->isTest($stage->project),
         );
