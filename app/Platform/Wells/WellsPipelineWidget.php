@@ -24,6 +24,10 @@ class WellsPipelineWidget extends Widget
 {
     protected static bool $isDiscovered = false;
 
+    // A handful of counts, so drawn with the page. Lazy loading also broke
+    // the CRS dashboard: its loading placeholder fails there.
+    protected static bool $isLazy = false;
+
     protected string $view = 'platform.wells-pipeline';
 
     protected int|string|array $columnSpan = 'full';

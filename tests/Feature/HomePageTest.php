@@ -13,8 +13,8 @@ class HomePageTest extends TestCase
 
     public function test_the_site_address_leads_a_guest_to_the_login_page(): void
     {
-        $this->get('/')->assertRedirect('/admin/login');
-        $this->get('/login')->assertRedirect('/admin/login');
-        $this->get('/admin')->assertRedirect('/admin/login');
+        $this->get('/')->assertRedirect('/wells/login');
+        $this->get('/login')->assertRedirect('/wells/login');
+        $this->get('/wells')->assertRedirect('/wells/login');
     }
 }

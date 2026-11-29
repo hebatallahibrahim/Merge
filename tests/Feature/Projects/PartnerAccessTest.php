@@ -106,18 +106,18 @@ class PartnerAccessTest extends TestCase
             ->assertCanSeeTableRecords([$own])
             ->assertCanNotSeeTableRecords([$theirs]);
 
-        $this->get("/admin/projects/{$own->id}")->assertOk()->assertDontSee('Ahmed Hassan');
-        $this->get("/admin/projects/{$theirs->id}")->assertNotFound();
-        $this->get("/admin/projects/{$own->id}/edit")->assertForbidden();
+        $this->get("/wells/projects/{$own->id}")->assertOk()->assertDontSee('Ahmed Hassan');
+        $this->get("/wells/projects/{$theirs->id}")->assertNotFound();
+        $this->get("/wells/projects/{$own->id}/edit")->assertForbidden();
     }
 
     public function test_a_partner_sees_nothing_of_the_charitys_set_up(): void
     {
         $this->actingAs($this->partner);
 
-        $this->get('/admin')->assertOk()->assertDontSee('Engineering approvals outstanding');
+        $this->get('/wells')->assertOk()->assertDontSee('Engineering approvals outstanding');
 
-        foreach (['/admin/donations', '/admin/partners', '/admin/sponsorship-items', '/admin/waiting-list/waiting-list-entries'] as $url) {
+        foreach (['/wells/donations', '/wells/partners', '/wells/sponsorship-items', '/wells/waiting-list/waiting-list-entries'] as $url) {
             $this->get($url)->assertForbidden();
         }
     }
@@ -126,7 +126,7 @@ class PartnerAccessTest extends TestCase
     {
         $this->actingAs(User::factory()->create(['role' => UserRole::Partner]));
 
-        $this->get('/admin')->assertForbidden();
+        $this->get('/wells')->assertForbidden();
     }
 
     public function test_a_partner_hands_in_evidence_and_sends_for_review_but_cannot_approve(): void
@@ -256,7 +256,7 @@ class PartnerAccessTest extends TestCase
         $this->actingAs($stranger)->get($url)->assertForbidden();
 
         auth()->logout();
-        $this->get($url)->assertRedirect('/admin/login');
+        $this->get($url)->assertRedirect('/wells/login');
     }
 
     public function test_a_login_does_only_what_is_ticked_on_it(): void

@@ -46,7 +46,7 @@ class UiEditsTest extends TestCase
         $this->assertSame(['default' => 1, 'lg' => 12], (new Dashboard)->getColumns());
 
         $this->withoutVite();
-        $this->actingAs($this->admin())->get('/admin')->assertOk();
+        $this->actingAs($this->admin())->get('/wells')->assertOk();
     }
 
     public function test_the_side_menu_follows_the_clients_order_with_system_settings_last(): void

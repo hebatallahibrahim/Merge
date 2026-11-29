@@ -205,7 +205,7 @@ class TeamNotificationsTest extends TestCase
     {
         $this->actingAs(User::factory()->create(['role' => UserRole::Administrator]));
 
-        $this->assertStringEndsWith('/admin/partners', ImplementerResource::getUrl('index'));
+        $this->assertStringEndsWith('/wells/partners', ImplementerResource::getUrl('index'));
 
         // Visible text only: the class names in Livewire's markup still say Implementer.
         $this->get(ImplementerResource::getUrl('index'))

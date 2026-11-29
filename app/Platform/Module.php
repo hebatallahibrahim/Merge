@@ -38,8 +38,20 @@ enum Module: string
         };
     }
 
+    /**
+     * The module's address. The wells panel keeps the id "admin" (its
+     * routes, roles and links are named after it) but lives at /wells.
+     */
+    public function path(): string
+    {
+        return match ($this) {
+            self::Crs => 'crs',
+            self::Wells => 'wells',
+        };
+    }
+
     public function url(): string
     {
-        return url('/'.$this->value);
+        return url('/'.$this->path());
     }
 }

@@ -373,8 +373,8 @@ class EdgeCaseTest extends TestCase
         $this->assertSame(
             ['partners/create' => 403, 'donations/create' => 403],
             [
-                'partners/create' => $this->get('/admin/partners/create')->status(),
-                'donations/create' => $this->get('/admin/donations/create')->status(),
+                'partners/create' => $this->get('/wells/partners/create')->status(),
+                'donations/create' => $this->get('/wells/donations/create')->status(),
             ],
         );
     }
@@ -1080,8 +1080,8 @@ class EdgeCaseTest extends TestCase
 
             $this->actingAs($this->user($role));
 
-            $this->get('/admin/partners')->assertOk()->assertSeeText('Partners');
-            $this->get('/admin/implementers')->assertNotFound();
+            $this->get('/wells/partners')->assertOk()->assertSeeText('Partners');
+            $this->get('/wells/implementers')->assertNotFound();
         }
     }
 }

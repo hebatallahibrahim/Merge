@@ -40,7 +40,7 @@ class ProjectLifecycleWizardTest extends TestCase
     {
         $this->actingAs(User::factory()->create(['role' => UserRole::Administrator]));
 
-        $this->get('/admin/lifecycle-wizard')->assertOk();
+        $this->get('/wells/lifecycle-wizard')->assertOk();
 
         Livewire::test(ProjectLifecycleWizard::class)
             ->assertSee('Pre-Approval')

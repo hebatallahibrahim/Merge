@@ -7,6 +7,7 @@ Rehearsed on 28 November 2026. The rehearsal used a read-only dump of the live W
 ## Before the day
 
 - **Domain.** `baitulmaalprograms.opdev.ai` (named 28 November 2026). Set `APP_URL=https://baitulmaalprograms.opdev.ai` and create its database. Point the domain at the app's `public` folder, with HTTPS.
+- **Addresses.** Water Wells is at `/wells` and the CRS at `/crs`, with one sign-in at `/wells/login`. Every old `/admin/...` address (bookmarks, emails, notifications already sent) is sent on to the same page under `/wells`.
 - **Code.** This repository's `main` must include everything live WMS runs. In the rehearsal, live ran WMS `feat/top-menu` (`8562550`), three commits ahead of what this repo had. They were merged in on 28 November. Check again on the day: `git log` on the live server against this repo.
 - **Assets.** Build `public/build` elsewhere, because the server has no Node. It now includes the CRS panel theme and the CRS Excel preview (`xlsx` package).
 - **CRS code.** The CRS developer is still working. Last synced at CRS `6cff2d1` (28 November 2026, 14:21). Sync again just before the day (see `tools/crs/README.md`) and compare with what live CRS runs.

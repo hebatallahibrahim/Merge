@@ -63,7 +63,7 @@ class SharedSignInTest extends TestCase
 
     public function test_the_launcher_opens_the_only_module_straight_away(): void
     {
-        $this->actingAs($this->account(UserRole::Operations))->get('/')->assertRedirect('/admin');
+        $this->actingAs($this->account(UserRole::Operations))->get('/')->assertRedirect('/wells');
         $this->actingAs($this->account(null, 'reporter'))->get('/')->assertRedirect('/crs');
     }
 
@@ -78,7 +78,7 @@ class SharedSignInTest extends TestCase
             ->assertSee('Data Entry')
             ->assertSee(UserRole::Operations->label())
             ->assertSee('href="'.url('/crs').'"', escape: false)
-            ->assertSee('href="'.url('/admin').'"', escape: false);
+            ->assertSee('href="'.url('/wells').'"', escape: false);
     }
 
     // One panel per test: a panel's render hooks stay registered for the
@@ -86,7 +86,7 @@ class SharedSignInTest extends TestCase
     public function test_the_switcher_shows_in_the_wells_for_someone_with_both(): void
     {
         $this->actingAs($this->account(UserRole::Administrator, 'super_admin'))
-            ->get('/admin')->assertOk()->assertSee('Switch module');
+            ->get('/wells')->assertOk()->assertSee('Switch module');
     }
 
     public function test_the_switcher_shows_in_the_crs_for_someone_with_both(): void
@@ -98,7 +98,7 @@ class SharedSignInTest extends TestCase
     public function test_the_switcher_is_hidden_with_one_module(): void
     {
         $this->actingAs($this->account(UserRole::Administrator))
-            ->get('/admin')->assertOk()->assertDontSee('Switch module');
+            ->get('/wells')->assertOk()->assertDontSee('Switch module');
     }
 
     public function test_signing_in_with_no_access_left_lands_back_on_the_sign_in(): void
@@ -116,7 +116,7 @@ class SharedSignInTest extends TestCase
         $guard = new EnsureCanOpenModule;
         $next = fn (): Response => new Response('ok');
 
-        $request = Request::create('/admin/documents/1/file');
+        $request = Request::create('/wells/documents/1/file');
         $request->setUserResolver(fn () => $this->account(UserRole::Viewer));
         $this->assertSame('ok', $guard->handle($request, $next, 'admin')->getContent());
 

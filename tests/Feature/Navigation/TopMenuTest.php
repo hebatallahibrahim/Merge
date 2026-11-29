@@ -59,13 +59,13 @@ class TopMenuTest extends TestCase
     {
         $this->actingAs(User::factory()->create(['role' => UserRole::Operations]));
 
-        $this->get('/admin/projects')
+        $this->get('/wells/projects')
             ->assertOk()
             ->assertSee('wms-top-menu', false)
             ->assertSee('Main Menu')
             ->assertSee('Explore Projects');
 
-        $this->get('/admin/projects');
+        $this->get('/wells/projects');
         $this->assertSame('Projects', TopMenu::activeGroup());
     }
 
@@ -96,7 +96,7 @@ class TopMenuTest extends TestCase
     {
         $this->actingAs(User::factory()->create(['role' => UserRole::Administrator]));
 
-        $this->get('/admin/projects/create')->assertOk()->assertSee('Add New Project');
+        $this->get('/wells/projects/create')->assertOk()->assertSee('Add New Project');
 
         $lit = collect(TopMenu::groups())->flatMap(fn (array $g) => $g['items'])->where('active', true);
 

@@ -24,7 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // The site has no login of its own, only the panel's. A guest who
         // opens a printable agreement is sent there.
-        $middleware->redirectGuestsTo('/admin/login');
+        $middleware->redirectGuestsTo('/wells/login');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

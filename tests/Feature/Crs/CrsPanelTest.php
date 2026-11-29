@@ -47,7 +47,7 @@ class CrsPanelTest extends TestCase
 
     public function test_a_guest_is_sent_to_the_one_sign_in(): void
     {
-        $this->get('/crs')->assertRedirect('/admin/login');
+        $this->get('/crs')->assertRedirect('/wells/login');
     }
 
     public function test_a_wells_only_account_cannot_open_the_crs(): void
@@ -60,7 +60,7 @@ class CrsPanelTest extends TestCase
     public function test_a_crs_only_account_cannot_open_the_wells(): void
     {
         $this->actingAs($this->crsAdmin())
-            ->get('/admin')
+            ->get('/wells')
             ->assertForbidden();
     }
 }

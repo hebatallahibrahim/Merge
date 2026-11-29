@@ -9,11 +9,21 @@ use App\Http\Controllers\PrintFieldFormController;
 use App\Http\Controllers\PrintProjectReportController;
 use App\Http\Controllers\ProjectDocumentFileController;
 use App\Http\Middleware\EnsureCanOpenModule;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // One sign-in for both modules (merge mockup, screen 1). The page itself is
 // the wells panel's login, which lets in anyone with a role in either module.
-Route::redirect('/login', '/admin/login')->name('login');
+Route::redirect('/login', '/wells/login')->name('login');
+
+// The wells module lived at /admin until 29 November 2026. Bookmarks,
+// emails and notifications already sent still point there, so every old
+// address is sent on to the same page under /wells, query string kept.
+Route::get('/admin/{path?}', function (Request $request, ?string $path = null) {
+    $query = $request->getQueryString();
+
+    return redirect('/wells'.($path !== null ? '/'.$path : '').($query ? '?'.$query : ''), 301);
+})->where('path', '.*');
 
 // The launcher: a guest is sent to the sign-in, someone with one module
 // straight into it, someone with both picks one.
@@ -21,21 +31,21 @@ Route::get('/', LauncherController::class)->middleware('auth')->name('home');
 
 // A well's agreement, laid out for printing. Signed-in users only; the
 // controller checks the user may open that well.
-Route::get('/admin/agreements/{contract}/print', PrintAgreementController::class)
+Route::get('/wells/agreements/{contract}/print', PrintAgreementController::class)
     ->middleware(['auth', EnsureCanOpenModule::class.':admin'])
     ->name('agreements.print');
 
 // A well's final or donor report, and a filled field form, laid out for
 // printing. Signed-in users only; the controllers check access.
-Route::get('/admin/projects/{project}/reports/{report}/print', PrintProjectReportController::class)
+Route::get('/wells/projects/{project}/reports/{report}/print', PrintProjectReportController::class)
     ->middleware(['auth', EnsureCanOpenModule::class.':admin'])
     ->name('reports.print');
-Route::get('/admin/field-forms/{record}/print', PrintFieldFormController::class)
+Route::get('/wells/field-forms/{record}/print', PrintFieldFormController::class)
     ->middleware(['auth', EnsureCanOpenModule::class.':admin'])
     ->name('field-forms.print');
 
 // An uploaded document, only for a signed-in user who may see it.
-Route::get('/admin/documents/{document}/file', ProjectDocumentFileController::class)
+Route::get('/wells/documents/{document}/file', ProjectDocumentFileController::class)
     ->middleware(['auth', EnsureCanOpenModule::class.':admin'])
     ->name('documents.file');
 

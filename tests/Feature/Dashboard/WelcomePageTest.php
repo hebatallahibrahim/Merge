@@ -19,7 +19,7 @@ class WelcomePageTest extends TestCase
         $this->withoutVite();
 
         $this->actingAs(User::factory()->create(['role' => UserRole::Operations]))
-            ->get('/admin')
+            ->get('/wells')
             ->assertOk()
             ->assertSeeText('Welcome')
             ->assertSeeText('WMS Welcome')

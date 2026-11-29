@@ -495,7 +495,7 @@ class EngineeringTemplatesTest extends TestCase
 
     public function test_templates_and_deliverables_are_not_in_the_side_menu(): void
     {
-        $this->get('/admin')
+        $this->get('/wells')
             ->assertOk()
             ->assertDontSee('Stage templates')
             ->assertDontSee('Stage deliverables');

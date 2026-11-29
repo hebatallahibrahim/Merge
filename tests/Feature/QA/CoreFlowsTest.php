@@ -295,7 +295,7 @@ class CoreFlowsTest extends TestCase
         $this->signInAs($role);
 
         $managesProjects = $role->managesProjects();
-        $urls = ['/admin' => 200];
+        $urls = ['/wells' => 200];
 
         foreach ([
             ProjectResource::class, DonationResource::class, ImplementerResource::class,

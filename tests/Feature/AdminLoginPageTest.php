@@ -25,7 +25,7 @@ class AdminLoginPageTest extends TestCase
 
     public function test_the_login_page_uses_the_crs_layout(): void
     {
-        $this->get('/admin/login')
+        $this->get('/wells/login')
             ->assertOk()
             ->assertSee('Remember me')
             ->assertSee('images/slide1.jpg', escape: false);

@@ -35,7 +35,9 @@ class AdminPanelProvider extends PanelProvider
         return $panel
             ->default()
             ->id('admin')
-            ->path('admin')
+            // /wells, not /admin, so the address names the module (merge mockup).
+            // Old /admin links are sent on by routes/web.php.
+            ->path('wells')
             // The one sign-in for both modules (the CRS panel has none of
             // its own), with the password reset the CRS sign-in had.
             ->login(Login::class)
