@@ -47,14 +47,4 @@ class DonationPolicy
     {
         return $user->role === UserRole::Administrator;
     }
-
-    /**
-     * Email the donor, log a note, and keep the donor's contact details and
-     * communication status up to date (Donor Care, 28 November 2026).
-     * Finance reads the gift but does not write to donors.
-     */
-    public function contactDonor(User $user, Donation $donation): bool
-    {
-        return $user->role?->contactsDonors() ?? false;
-    }
 }

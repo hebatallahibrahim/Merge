@@ -4,42 +4,39 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Donations\Pages;
 
+use App\Domain\Donation\Models\Donation;
 use App\Filament\Resources\Donations\DonationResource;
-use App\Filament\Resources\Donations\DonorCareActions;
+use App\Filament\Support\DonorEmail;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
-use Livewire\Attributes\On;
 
 /**
- * One gift and its donor (Donor Care's Screen 02, 28 November 2026): the
- * donor's details, the wells the gift paid for, and every email and note,
- * with Send email and Add note at hand. Finance reads the same page.
+ * A gift, read only, with the donor's communication history and the wells
+ * it pays for underneath. Finance and Donor Care review donations here
+ * without changing the donor's record (the client's workflows of 28
+ * November 2026); whoever runs projects still edits it.
+ *
+ * It is also Donor Care's donor page: Send Email and Add Communication
+ * Note are its quick actions.
  */
 class ViewDonation extends ViewRecord
 {
     protected static string $resource = DonationResource::class;
 
-    public function getTitle(): string
-    {
-        return (string) $this->getRecord()->reference;
-    }
-
     protected function getHeaderActions(): array
     {
-        $refresh = fn () => $this->refreshDonation();
-
         return [
-            DonorCareActions::sendEmail(fn () => $this->getRecord(), $refresh),
-            DonorCareActions::addNote(fn () => $this->getRecord(), $refresh),
-            DonorCareActions::editContact(fn () => $this->getRecord(), $refresh),
+            DonorEmail::sendAction('sendEmail', fn (): Donation => $this->getRecord(), after: fn () => $this->recorded()),
+            DonorEmail::noteAction('addNote', fn (): Donation => $this->getRecord(), after: fn () => $this->recorded()),
             EditAction::make()->icon('heroicon-o-pencil-square'),
         ];
     }
 
-    /** The Communication tab announces what it added, so the status shows at once. */
-    #[On('donation-updated')]
-    public function refreshDonation(): void
+    /** The history tab reloads, and the status shown above follows the email. */
+    private function recorded(): void
     {
         $this->getRecord()->refresh();
+        $this->refreshFormData(['communication_status']);
+        $this->dispatch('donor-communication-recorded');
     }
 }

@@ -7,6 +7,8 @@ namespace App\Domain\Donation\Models;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Project;
 use App\Domain\Sponsorship\Models\SponsorshipItem;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -33,12 +35,6 @@ class Donation extends Model
         ];
     }
 
-    /** Donor Care's emails and notes, newest first. */
-    public function communications(): HasMany
-    {
-        return $this->hasMany(DonorCommunication::class)->latest('occurred_at')->latest('id');
-    }
-
     public function projects(): HasMany
     {
         return $this->hasMany(Project::class);
@@ -52,6 +48,38 @@ class Donation extends Model
     public function preferredCountry(): BelongsTo
     {
         return $this->belongsTo(Country::class, 'preferred_country_id');
+    }
+
+    /** Emails, calls and notes with the donor about this gift, newest first. */
+    public function communications(): HasMany
+    {
+        return $this->hasMany(DonorCommunication::class)->latest('occurred_at')->latest('id');
+    }
+
+    /**
+     * The same donor's other gifts. Matched on the CRM contact, or failing
+     * that the email address: names are too often shared to go by.
+     *
+     * @return Collection<int, self>
+     */
+    public function relatedDonations(): Collection
+    {
+        if ($this->virtuous_contact_id === null && blank($this->donor_email)) {
+            return new Collection;
+        }
+
+        return self::query()
+            ->whereKeyNot($this->getKey())
+            ->where(function (Builder $q): void {
+                if ($this->virtuous_contact_id !== null) {
+                    $q->orWhere('virtuous_contact_id', $this->virtuous_contact_id);
+                }
+                if (filled($this->donor_email)) {
+                    $q->orWhere('donor_email', $this->donor_email);
+                }
+            })
+            ->orderByDesc('received_at')
+            ->get();
     }
 
     /** How much of this gift is attributable to each project it funds. */

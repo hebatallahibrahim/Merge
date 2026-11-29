@@ -10,18 +10,29 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One entry in a donor's communication history: an email sent from the
- * system, an email the donor sent back, a follow-up note or an update.
+ * One entry in a donor's communication history: an email sent from here
+ * (or a draft of one), an email the donor sent back, a call or a note.
  */
 class DonorCommunication extends Model
 {
-    public const EMAIL_SENT = 'email_sent';
+    public const KIND_EMAIL_SENT = 'email_sent';
 
-    public const EMAIL_RECEIVED = 'email_received';
+    public const KIND_EMAIL_RECEIVED = 'email_received';
 
-    public const NOTE = 'note';
+    public const KIND_PHONE_CALL = 'phone_call';
 
-    public const UPDATE_SENT = 'update_sent';
+    public const KIND_NOTE = 'note';
+
+    /** What Donor Care can record by hand; sent emails are recorded by sending. */
+    public const MANUAL_KINDS = [
+        self::KIND_NOTE => 'Follow-up note',
+        self::KIND_EMAIL_RECEIVED => 'Email received',
+        self::KIND_PHONE_CALL => 'Phone call',
+    ];
+
+    public const STATUS_SENT = 'sent';
+
+    public const STATUS_DRAFT = 'draft';
 
     protected $guarded = [];
 
@@ -30,17 +41,6 @@ class DonorCommunication extends Model
         return [
             'attachments' => 'array',
             'occurred_at' => 'datetime',
-        ];
-    }
-
-    /** @return array<string, string> */
-    public static function kinds(): array
-    {
-        return [
-            self::EMAIL_SENT => 'Email sent',
-            self::EMAIL_RECEIVED => 'Email received',
-            self::NOTE => 'Follow-up note',
-            self::UPDATE_SENT => 'Project update sent',
         ];
     }
 
@@ -57,5 +57,18 @@ class DonorCommunication extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function isDraft(): bool
+    {
+        return $this->status === self::STATUS_DRAFT;
+    }
+
+    public function kindLabel(): string
+    {
+        return match ($this->kind) {
+            self::KIND_EMAIL_SENT => $this->isDraft() ? 'Email draft' : 'Email sent',
+            default => self::MANUAL_KINDS[$this->kind] ?? ucfirst(str_replace('_', ' ', (string) $this->kind)),
+        };
     }
 }

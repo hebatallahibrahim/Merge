@@ -15,9 +15,11 @@ use App\Filament\Widgets\EngineeringGates;
 use App\Filament\Widgets\LatestNotifications;
 use App\Filament\Widgets\ProjectOverview;
 use App\Models\User;
+use Database\Seeders\ReferenceDataSeeder;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -98,5 +100,25 @@ class UiEditsTest extends TestCase
             ->assertSee('Project Information')
             ->assertSee('Donation ID')
             ->assertSee('DON-2026-00042');
+    }
+
+    /** Each card charts what lies behind its number (WMS d38829b, client 28 Nov 2026). */
+    public function test_the_welcome_cards_chart_what_lies_behind_each_number(): void
+    {
+        $this->seed(ReferenceDataSeeder::class);
+        $this->actingAs(User::factory()->create(['role' => UserRole::Operations]));
+
+        $make = fn (string $id, string $status, array $extra = []) => Project::create([
+            'project_id' => $id, 'status' => $status, 'payment_status' => 'not_funded', ...$extra,
+        ]);
+        $make('P-IH-WSH-2026-05001', 'drilling', ['country_id' => DB::table('countries')->value('id')]);
+        $make('P-IH-WSH-2026-05002', 'donation_received');
+        $make('P-IH-WSH-2026-05003', 'closed', ['closed_at' => now()->subYear()->toDateString()]);
+
+        Livewire::withoutLazyLoading()->test(ProjectOverview::class)
+            ->assertSeeInOrder(['Awaiting country', '1', 'Under a week', '1'])
+            ->assertSeeInOrder(['Active projects', '2', 'Donation Received', '1', 'Drilling', '1'])
+            ->assertSeeInOrder(['Completed', '1', (string) (now()->year - 1)])
+            ->assertSee('0 completed this year');
     }
 }

@@ -9,20 +9,15 @@ use App\Domain\Donation\Models\Donation;
 use App\Domain\Project\Models\Project;
 
 /**
- * The three emails Donor Care sends (client document, 28 November 2026),
- * each a starting draft that Donor Care reads and edits before sending:
- *
- * - Location update: Operations has assigned the well's location.
- * - Completion update: the well is finished; photos go as attachments.
- * - Clarification: Operations needs something from the donor.
- *
- * The wording is a first draft for the charity to replace with its own.
+ * The three emails Donor Care sends from a donation (the client's Donor
+ * Care workflow, 28 November 2026, "Proposed Email Templates"). Each is a
+ * starting point: the subject and message stay editable before sending.
  */
 final class DonorEmailTemplates
 {
-    public const LOCATION = 'location_update';
+    public const LOCATION_UPDATE = 'location_update';
 
-    public const COMPLETION = 'completion_update';
+    public const COMPLETION_UPDATE = 'completion_update';
 
     public const CLARIFICATION = 'clarification';
 
@@ -30,76 +25,78 @@ final class DonorEmailTemplates
     public static function options(): array
     {
         return [
-            self::LOCATION => 'Location update',
-            self::COMPLETION => 'Project completion update',
-            self::CLARIFICATION => 'Clarification / follow-up',
+            self::LOCATION_UPDATE => 'Location Update',
+            self::COMPLETION_UPDATE => 'Project Completion Update',
+            self::CLARIFICATION => 'Clarification / Follow-up',
         ];
     }
 
-    /** Where Donor Care stands with the donor once this email has gone. */
-    public static function statusAfter(?string $template): ?CommunicationStatus
+    public static function label(?string $template): ?string
+    {
+        return $template === null ? null : (self::options()[$template] ?? null);
+    }
+
+    /** What sending this template tells the team about the follow-up. */
+    public static function statusAfterSending(?string $template): ?CommunicationStatus
     {
         return match ($template) {
-            self::LOCATION => CommunicationStatus::LocationUpdateSent,
-            self::COMPLETION => CommunicationStatus::CompletionSent,
+            self::LOCATION_UPDATE => CommunicationStatus::LocationUpdateSent,
+            self::COMPLETION_UPDATE => CommunicationStatus::CompletionSent,
+            // Asking the donor something leaves an answer to chase.
             self::CLARIFICATION => CommunicationStatus::FollowUpNeeded,
             default => null,
         };
     }
 
-    /** @return array{subject: string, body: string} */
-    public static function draft(string $template, Donation $donation, ?Project $project): array
+    public static function subject(string $template, Donation $donation, ?Project $project): string
     {
-        $donor = trim((string) $donation->donor_name) !== '' ? $donation->donor_name : 'friend';
-        $charity = (string) config('wms.agreement.charity');
-        $well = $project?->project_id ?? 'your well';
-        $place = $project ? self::place($project) : null;
-        $item = $donation->sponsorshipItem?->external_name;
-        $thanks = "With heartfelt thanks,\n{$charity}";
+        $well = $project ? " {$project->project_id}" : '';
 
         return match ($template) {
-            self::LOCATION => [
-                'subject' => "Your well {$well} has a location",
-                'body' => "Dear {$donor},\n\n"
-                    .'Thank you again for your gift'.($item ? " ({$item})" : '').".\n\n"
-                    ."We are pleased to tell you that your well {$well} has been assigned a location"
-                    .($place ? ": {$place}" : '').".\n\n"
-                    ."Our partners will now prepare the work, and we will write to you again when your well is complete.\n\n"
-                    .$thanks,
-            ],
-            self::COMPLETION => [
-                'subject' => "Your well {$well} is complete",
-                'body' => "Dear {$donor},\n\n"
-                    ."We are delighted to tell you that your well {$well}"
-                    .($place ? " in {$place}" : '')
-                    .' has been completed'
-                    .($project?->completed_at ? ' on '.$project->completed_at->format('j F Y') : '')
-                    .".\n\n"
-                    .($donation->dedication ? "It carries your dedication: \"{$donation->dedication}\".\n\n" : '')
-                    ."We have attached photos of the finished well. Thank you for bringing clean water to this community.\n\n"
-                    .$thanks,
-            ],
-            default => [
-                'subject' => "A question about your gift {$donation->reference}",
-                'body' => "Dear {$donor},\n\n"
-                    ."Thank you for your gift {$donation->reference}. So that we can put it to work as you intended, could you please help us with the following:\n\n"
-                    ."[Write the question here]\n\n"
-                    ."You can simply reply to this email.\n\n"
-                    .$thanks,
-            ],
+            self::LOCATION_UPDATE => "Your well{$well} has a location",
+            self::COMPLETION_UPDATE => "Your well{$well} is complete",
+            default => "A question about your donation {$donation->reference}",
         };
     }
 
-    /** "Islamkot, Tharparkar, Sindh, Pakistan", from what the well has. */
-    public static function place(Project $project): ?string
+    public static function body(string $template, Donation $donation, ?Project $project): string
     {
-        $parts = array_filter([
+        $name = filled($donation->donor_name) ? $donation->donor_name : 'friend';
+        $charity = (string) config('wms.agreement.charity', config('app.name'));
+
+        $text = match ($template) {
+            self::LOCATION_UPDATE => "We are pleased to let you know that the well your donation {$donation->reference} funds has been given its location.\n\n"
+                .self::details($project)
+                ."\n\nWe will write again when the well is complete.",
+            self::COMPLETION_UPDATE => "We are delighted to tell you that the well your donation {$donation->reference} funds is complete"
+                .($project?->completed_at ? ' ('.$project->completed_at->format('d M Y').')' : '').".\n\n"
+                .self::details($project)
+                ."\n\nPhotos and documents from the project are attached.",
+            default => "Thank you for your donation {$donation->reference}. To make sure it is used as you intended, we need a little more information from you:\n\n"
+                ."[What we need to know]\n\n"
+                .'You can reply to this email with the details.',
+        };
+
+        return "Dear {$name},\n\n{$text}\n\nWith thanks,\n{$charity}";
+    }
+
+    /** The well and where it is, as far as it is known. */
+    private static function details(?Project $project): string
+    {
+        if ($project === null) {
+            return '';
+        }
+
+        $where = collect([
             $project->village,
             $project->district,
             $project->region?->name,
             $project->country?->name,
-        ], fn (?string $part): bool => filled($part));
+        ])->filter()->implode(', ');
 
-        return $parts === [] ? null : implode(', ', $parts);
+        return collect([
+            'Well: '.$project->project_id.($project->wellType ? ' ('.$project->wellType->name.')' : ''),
+            $where !== '' ? 'Location: '.$where : null,
+        ])->filter()->implode("\n");
     }
 }

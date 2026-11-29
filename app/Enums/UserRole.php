@@ -64,15 +64,6 @@ enum UserRole: string
     }
 
     /**
-     * Write to donors and keep the record of it: Donor Care's own work, with
-     * Operations, who raise the questions (client document, 28 November 2026).
-     */
-    public function contactsDonors(): bool
-    {
-        return in_array($this, [self::Administrator, self::Operations, self::DonorCare], true);
-    }
-
-    /**
      * Changes a project's work: files documents, raises and works issues.
      * Finance reviews all of it but changes only the money, in the
      * Payments tab and the financial details (the client's Finance
