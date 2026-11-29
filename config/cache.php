@@ -131,6 +131,13 @@ return [
     |
     */
 
-    'serializable_classes' => false,
+    // Only what the code caches as objects. The CRS report form caches its
+    // saved report types (a collection of models): written for Laravel 12,
+    // which unserialized anything, it failed here on its second load
+    // (found on the merge test copy, 29 November 2026).
+    'serializable_classes' => [
+        Illuminate\Database\Eloquent\Collection::class,
+        App\Crs\Models\SavedReportType::class,
+    ],
 
 ];
