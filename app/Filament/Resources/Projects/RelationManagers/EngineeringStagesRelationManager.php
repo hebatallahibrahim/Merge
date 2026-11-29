@@ -110,7 +110,11 @@ class EngineeringStagesRelationManager extends RelationManager
             return true;
         }
 
-        return self::canSign($stage);
+        // Signing a gate is a tick any role can be given, but waving one
+        // through stays with Engineering (user's decision, 29 November
+        // 2026): Operations signs permits and closure, it does not skip them.
+        return (auth()->user()?->role?->approvesEngineering() ?? false)
+            && self::canSign($stage);
     }
 
     /**
