@@ -196,4 +196,20 @@ class StaffPermissionTicksTest extends TestCase
         $this->assertContains(StaffPermission::DecideDesignChanges->value, $ticks);
         $this->assertNull($partner->refresh()->staff_permissions);
     }
+
+    public function test_only_engineering_waves_a_gate_through_as_not_applicable(): void
+    {
+        $project = $this->project();
+        $permits = $this->gate($project, EngineeringStage::PermitsAndApprovals);
+
+        // Operations signs the permits gate by default, but may not skip it.
+        $this->actingAs($this->staff(UserRole::Operations));
+        Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class])
+            ->assertActionVisible(TestAction::make('approve')->table($permits))
+            ->assertActionHidden(TestAction::make('notApplicable')->table($permits));
+
+        $this->actingAs($this->staff(UserRole::Engineering));
+        Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class])
+            ->assertActionVisible(TestAction::make('notApplicable')->table($permits));
+    }
 }
