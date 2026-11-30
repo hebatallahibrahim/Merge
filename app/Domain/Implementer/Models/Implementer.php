@@ -6,6 +6,7 @@ namespace App\Domain\Implementer\Models;
 
 use App\Domain\Implementer\Support\PartnerCodes;
 use App\Domain\Project\Models\Country;
+use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\Region;
 use App\Domain\Project\Models\WellType;
 use App\Models\User;
@@ -51,6 +52,12 @@ class Implementer extends Model
     public function users(): HasMany
     {
         return $this->hasMany(User::class);
+    }
+
+    /** The wells this partner has been assigned to build. */
+    public function projects(): HasMany
+    {
+        return $this->hasMany(Project::class);
     }
 
     public function agreements(): HasMany

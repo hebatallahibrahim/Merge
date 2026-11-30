@@ -8,9 +8,11 @@ use App\Domain\Implementer\Models\Implementer;
 use App\Filament\Resources\Implementers\Pages\CreateImplementer;
 use App\Filament\Resources\Implementers\Pages\EditImplementer;
 use App\Filament\Resources\Implementers\Pages\ListImplementers;
+use App\Filament\Resources\Implementers\Pages\ViewImplementer;
 use App\Filament\Resources\Implementers\RelationManagers\AgreementsRelationManager;
 use App\Filament\Resources\Implementers\RelationManagers\LoginsRelationManager;
 use App\Filament\Resources\Implementers\RelationManagers\PricesRelationManager;
+use App\Filament\Resources\Implementers\RelationManagers\ProjectsRelationManager;
 use App\Filament\Resources\Implementers\Schemas\ImplementerForm;
 use App\Filament\Resources\Implementers\Tables\ImplementersTable;
 use BackedEnum;
@@ -52,6 +54,8 @@ class ImplementerResource extends Resource
     public static function getRelations(): array
     {
         return [
+            // Screen 03 of the Operations workflow: the partner's wells first.
+            ProjectsRelationManager::class,
             AgreementsRelationManager::class,
             PricesRelationManager::class,
             LoginsRelationManager::class,
@@ -63,6 +67,7 @@ class ImplementerResource extends Resource
         return [
             'index' => ListImplementers::route('/'),
             'create' => CreateImplementer::route('/create'),
+            'view' => ViewImplementer::route('/{record}'),
             'edit' => EditImplementer::route('/{record}/edit'),
         ];
     }

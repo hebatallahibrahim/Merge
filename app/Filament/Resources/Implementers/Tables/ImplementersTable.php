@@ -6,9 +6,11 @@ namespace App\Filament\Resources\Implementers\Tables;
 
 use App\Domain\Implementer\Models\Implementer;
 use App\Domain\Project\Models\Country;
+use App\Filament\Resources\Implementers\ImplementerResource;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -37,6 +39,16 @@ class ImplementersTable
                         : null),
 
                 TextColumn::make('contact_email')->placeholder('—')->toggleable(),
+
+                // The client's Operations workflow, Screen 01: how many
+                // wells each partner has; the partner's page lists them.
+                TextColumn::make('projects_count')
+                    ->label('Assigned projects')
+                    ->counts('projects')
+                    ->badge()
+                    ->color(fn (?int $state): string => ($state ?? 0) > 0 ? 'info' : 'gray')
+                    ->sortable(),
+
                 IconColumn::make('is_active')->boolean()->label('Active'),
             ])
             ->filters([
@@ -48,7 +60,9 @@ class ImplementersTable
                         ? $query->whereHas('countries', fn ($q) => $q->whereKey($data['value']))
                         : $query),
             ])
-            ->recordActions([EditAction::make()])
+            // A click on a row opens the partner's profile and its wells.
+            ->recordUrl(fn (Implementer $record): string => ImplementerResource::getUrl('view', ['record' => $record]))
+            ->recordActions([ViewAction::make(), EditAction::make()])
             ->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make()])])
             ->defaultSort('name');
     }
