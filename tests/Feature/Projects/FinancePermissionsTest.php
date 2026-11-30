@@ -9,7 +9,9 @@ use App\Domain\Engineering\Actions\InitialiseEngineeringStages;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\WellType;
+use App\Enums\StaffPermission;
 use App\Enums\UserRole;
+use App\Filament\Pages\Reports\NewReport;
 use App\Filament\Resources\Donations\DonationResource;
 use App\Filament\Resources\Donations\Pages\ViewDonation;
 use App\Filament\Resources\Donations\RelationManagers\ProjectsRelationManager;
@@ -158,5 +160,23 @@ class FinancePermissionsTest extends TestCase
             ->assertCanSeeTableRecords([$project]);
 
         $this->assertNotNull(ProjectResource::getUrl('view', ['record' => $project]));
+    }
+
+    /** Step 8 of the client's Finance workflow: financial and project reports. */
+    public function test_finance_opens_reports_from_the_start(): void
+    {
+        $this->get(NewReport::getUrl())->assertOk();
+
+        // Someone in Finance from before the tick existed gets it too.
+        $earlier = User::factory()->create(['role' => UserRole::Finance]);
+        DB::table('users')->where('id', $earlier->id)->update(['staff_permissions' => json_encode([StaffPermission::DecideCostChanges->value])]);
+
+        (require database_path('migrations/2026_12_01_000100_tick_reports_for_finance.php'))->up();
+
+        $this->assertEqualsCanonicalizing(
+            [StaffPermission::DecideCostChanges->value, StaffPermission::ViewReports->value],
+            $earlier->refresh()->staff_permissions,
+        );
+        $this->actingAs($earlier)->get(NewReport::getUrl())->assertOk();
     }
 }

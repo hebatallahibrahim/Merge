@@ -132,6 +132,10 @@ enum StaffPermission: string
             $granted[] = self::ReopenArchived->value;
         }
 
+        if (in_array($role, (array) config('wms.report_roles', []), true)) {
+            $granted[] = self::ViewReports->value;
+        }
+
         return $granted;
     }
 }
