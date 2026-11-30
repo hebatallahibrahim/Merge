@@ -92,7 +92,7 @@ class StaffPermissionTicksTest extends TestCase
         $this->assertFalse($engineering->hasStaffPermission(StaffPermission::DecideCostChanges));
 
         $finance = $this->staff(UserRole::Finance);
-        $this->assertSame([StaffPermission::DecideCostChanges->value], $finance->staff_permissions);
+        $this->assertSame([StaffPermission::DecideCostChanges->value, StaffPermission::ViewReports->value], $finance->staff_permissions);
 
         $operations = $this->staff(UserRole::Operations);
         $this->assertTrue($operations->hasStaffPermission(StaffPermission::SignPermitsAndApprovals));

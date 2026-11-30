@@ -64,6 +64,14 @@ return [
     'archive_reopen_roles' => [UserRole::Administrator],
 
     /*
+     * Who starts out ticked for "Run reports and save drafts" on the Staff
+     * screen. Finance, from the client's Finance workflow (28 November
+     * 2026, step 8: "Access financial & project reports"). Anyone else is
+     * ticked by hand.
+     */
+    'report_roles' => [UserRole::Finance],
+
+    /*
      * How many days ahead a stage's target date counts as "due soon" in
      * the daily alerts. The workbook asks for due-soon alerts without
      * giving the window; a week until the client says otherwise.
