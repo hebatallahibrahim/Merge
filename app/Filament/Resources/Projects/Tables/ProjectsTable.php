@@ -129,13 +129,28 @@ class ProjectsTable
                     ->hidden(self::forPartner(...)),
 
                 // Where the well stands in the Unified Program Lifecycle
-                // (1 December 2026): Phase, then Sub-Phase › Step and its status.
+                // (1 December 2026), one level a column: Phase, Sub-Phase,
+                // and the Step with its status under it.
                 TextColumn::make('lifecycle_phase')
-                    ->label('Lifecycle')
+                    ->label('Phase')
                     ->badge()
                     ->formatStateUsing(fn (?string $state): string => LifecyclePhase::tryFrom((string) $state)?->label() ?? '—')
                     ->color(fn (?string $state): string => LifecyclePhase::tryFrom((string) $state)?->color() ?? 'gray')
-                    ->description(fn (?Project $record): ?string => self::lifecycleLine($record))
+                    ->toggleable(),
+
+                TextColumn::make('lifecycle_sub_phase')
+                    ->label('Sub-Phase')
+                    ->formatStateUsing(fn (?string $state): string => ($sub = LifecycleSubPhase::tryFrom((string) $state)) ? $sub->number().'. '.$sub->label() : '—')
+                    ->extraHeaderAttributes(['style' => 'min-width: 11rem'])
+                    ->wrap()
+                    ->toggleable(),
+
+                TextColumn::make('lifecycle_step')
+                    ->label('Step')
+                    ->formatStateUsing(fn (?string $state): string => WaterWellSteps::find($state)?->label ?? '—')
+                    ->weight('medium')
+                    ->description(fn (?Project $record): ?string => self::stepStatusLine($record))
+                    ->extraHeaderAttributes(['style' => 'min-width: 12rem'])
                     ->wrap()
                     ->toggleable(),
 
@@ -438,18 +453,22 @@ class ProjectsTable
         };
     }
 
-    /** "2. Assessment & Feasibility › Site / Engineering Assessment · In Progress" under the phase. */
-    private static function lifecycleLine(?Project $project): ?string
+    /** "In Progress · 5 days" under the step; "Delayed" when past its target. */
+    private static function stepStatusLine(?Project $project): ?string
     {
-        $step = WaterWellSteps::find($project?->lifecycle_step);
+        $status = StepStatus::tryFrom((string) $project?->lifecycle_step_status);
 
-        if ($step === null) {
+        if ($status === null) {
             return null;
         }
 
-        $status = StepStatus::tryFrom((string) $project->lifecycle_step_status);
+        $days = $project->lifecycle_since !== null && ! $status->isSettled()
+            ? (int) $project->lifecycle_since->diffInDays(now())
+            : null;
 
-        return $step->subPhase->label().' › '.$step->label.($status ? ' · '.$status->label() : '');
+        return $status->label()
+            .($days !== null ? ' · '.$days.' day'.($days === 1 ? '' : 's') : '')
+            .(LifecycleDelay::isDelayed($project) ? ' · Delayed' : '');
     }
 
     private static function engineeringSummary(?Project $project): string
