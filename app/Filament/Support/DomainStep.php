@@ -6,6 +6,7 @@ namespace App\Filament\Support;
 
 use App\Domain\Contract\Exceptions\AgreementRefused;
 use App\Domain\Donation\Exceptions\DonorCommunicationRefused;
+use App\Domain\Lifecycle\Exceptions\LifecycleRefused;
 use App\Domain\Project\Exceptions\InvalidProjectTransition;
 use App\Domain\Project\Exceptions\LocationRequestRefused;
 use Filament\Notifications\Notification;
@@ -28,7 +29,7 @@ final class DomainStep
             $step();
 
             return true;
-        } catch (InvalidProjectTransition|AgreementRefused|LocationRequestRefused|DonorCommunicationRefused $e) {
+        } catch (InvalidProjectTransition|AgreementRefused|LocationRequestRefused|DonorCommunicationRefused|LifecycleRefused $e) {
             self::refuse($e->getMessage());
         } catch (CouldNotPerformTransition) {
             self::refuse('This project cannot move to that stage from where it is now.');

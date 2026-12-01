@@ -10,6 +10,7 @@ use App\Filament\Resources\Projects\ProjectResource;
 use App\Filament\Resources\Projects\RelationManagers\EngineeringStagesRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\FieldFormsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\IssuesRelationManager;
+use App\Filament\Resources\Projects\RelationManagers\LifecycleRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\ReportsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\StageHistoryRelationManager;
 use App\Filament\Widgets\ActionQueues;
@@ -72,11 +73,14 @@ class UiEditsTest extends TestCase
     {
         $relations = ProjectResource::getRelations();
 
-        $this->assertSame(EngineeringStagesRelationManager::class, $relations[0]);
-        $this->assertSame(FieldFormsRelationManager::class, $relations[1]);
+        // Progress Tracking (the lifecycle, 1 December 2026) comes first; the
+        // client's order of 28 November follows it unchanged.
+        $this->assertSame(LifecycleRelationManager::class, $relations[0]);
+        $this->assertSame(EngineeringStagesRelationManager::class, $relations[1]);
+        $this->assertSame(FieldFormsRelationManager::class, $relations[2]);
         $this->assertSame(
             [IssuesRelationManager::class, ReportsRelationManager::class, StageHistoryRelationManager::class],
-            array_slice($relations, 5, 3),
+            array_slice($relations, 6, 3),
         );
     }
 

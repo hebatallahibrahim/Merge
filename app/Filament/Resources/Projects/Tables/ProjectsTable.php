@@ -8,6 +8,11 @@ use App\Domain\Contract\Actions\SignContract;
 use App\Domain\Engineering\Models\EngineeringStage;
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Implementer\Models\Implementer;
+use App\Domain\Lifecycle\Support\LifecycleDelay;
+use App\Domain\Lifecycle\Support\LifecyclePhase;
+use App\Domain\Lifecycle\Support\LifecycleSubPhase;
+use App\Domain\Lifecycle\Support\StepStatus;
+use App\Domain\Lifecycle\Support\WaterWellSteps;
 use App\Domain\Project\Actions\AdvanceProjectStage;
 use App\Domain\Project\Actions\AssignCountry;
 use App\Domain\Project\Actions\CancelProject;
@@ -123,6 +128,26 @@ class ProjectsTable
                     })
                     ->hidden(self::forPartner(...)),
 
+                // Where the well stands in the Unified Program Lifecycle
+                // (1 December 2026): Phase, then Sub-Phase › Step and its status.
+                TextColumn::make('lifecycle_phase')
+                    ->label('Lifecycle')
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => LifecyclePhase::tryFrom((string) $state)?->label() ?? '—')
+                    ->color(fn (?string $state): string => LifecyclePhase::tryFrom((string) $state)?->color() ?? 'gray')
+                    ->description(fn (?Project $record): ?string => self::lifecycleLine($record))
+                    ->wrap()
+                    ->toggleable(),
+
+                TextColumn::make('lifecycle_since')
+                    ->label('At step since')
+                    ->since()
+                    ->dateTimeTooltip('d M Y')
+                    ->color(fn (?Project $record): string => LifecycleDelay::isDelayed($record) ? 'danger' : 'gray')
+                    ->description(fn (?Project $record): ?string => LifecycleDelay::isDelayed($record) ? 'Delayed' : null)
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 TextColumn::make('projectOwner.name')->label('Owner')->placeholder('—')->toggleable()->hidden(self::forPartner(...)),
 
                 TextColumn::make('payment_status')
@@ -188,6 +213,34 @@ class ProjectsTable
                             }
                         })
                         : $query),
+
+                // The Unified Program Lifecycle: track wells by Phase, Sub-Phase
+                // and Step, the step's status, and those past their target time.
+                SelectFilter::make('lifecycle_phase')
+                    ->label('Phase')
+                    ->multiple()
+                    ->options(LifecyclePhase::options()),
+
+                SelectFilter::make('lifecycle_sub_phase')
+                    ->label('Sub-Phase')
+                    ->multiple()
+                    ->options(LifecycleSubPhase::groupedOptions()),
+
+                SelectFilter::make('lifecycle_step')
+                    ->label('Step')
+                    ->multiple()
+                    ->searchable()
+                    ->options(WaterWellSteps::options()),
+
+                SelectFilter::make('lifecycle_step_status')
+                    ->label('Step status')
+                    ->multiple()
+                    ->options(StepStatus::options()),
+
+                Filter::make('lifecycle_delayed')
+                    ->label('Delayed at their step')
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => LifecycleDelay::constrain($query)),
 
                 SelectFilter::make('payment_status')
                     ->label('Funding')
@@ -383,6 +436,20 @@ class ProjectsTable
             'none' => $query->whereDoesntHave('engineeringStages', $gates),
             default => $query,
         };
+    }
+
+    /** "2. Assessment & Feasibility › Site / Engineering Assessment · In Progress" under the phase. */
+    private static function lifecycleLine(?Project $project): ?string
+    {
+        $step = WaterWellSteps::find($project?->lifecycle_step);
+
+        if ($step === null) {
+            return null;
+        }
+
+        $status = StepStatus::tryFrom((string) $project->lifecycle_step_status);
+
+        return $step->subPhase->label().' › '.$step->label.($status ? ' · '.$status->label() : '');
     }
 
     private static function engineeringSummary(?Project $project): string

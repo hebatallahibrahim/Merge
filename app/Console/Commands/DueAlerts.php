@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Domain\Donation\Models\Donation;
+use App\Domain\Lifecycle\Support\LifecycleDelay;
+use App\Domain\Lifecycle\Support\WaterWellSteps;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\ProjectFollowUp;
 use App\Domain\Project\Models\ProjectIssue;
@@ -51,6 +53,14 @@ final class DueAlerts extends Command
                     } elseif ($target !== null && ProjectTimeline::isDueSoon($project)) {
                         $notifier->dueAlert($project, "Stage due soon: {$project->project_id}",
                             "{$project->status->label()} is due on {$target->format('d M Y')}.", $project->projectOwner);
+                        $sent++;
+                    }
+
+                    // Past the target time at its lifecycle step (once targets are set).
+                    if (LifecycleDelay::isDelayed($project)) {
+                        $notifier->dueAlert($project, "Delayed at its step: {$project->project_id}",
+                            (WaterWellSteps::find($project->lifecycle_step)?->label ?? 'Current step').' since '.$project->lifecycle_since->format('d M Y').'.',
+                            $project->projectOwner, overdue: true);
                         $sent++;
                     }
 

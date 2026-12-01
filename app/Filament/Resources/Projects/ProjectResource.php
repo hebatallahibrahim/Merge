@@ -15,6 +15,7 @@ use App\Filament\Resources\Projects\RelationManagers\EngineeringStagesRelationMa
 use App\Filament\Resources\Projects\RelationManagers\FieldFormsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\FollowUpsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\IssuesRelationManager;
+use App\Filament\Resources\Projects\RelationManagers\LifecycleRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\PaymentsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\ReportsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\StageHistoryRelationManager;
@@ -66,6 +67,8 @@ class ProjectResource extends Resource
     public static function getRelations(): array
     {
         return [
+            // Where the well stands in the Unified Program Lifecycle (1 December 2026).
+            LifecycleRelationManager::class,
             EngineeringStagesRelationManager::class,
             FieldFormsRelationManager::class,
             DocumentsRelationManager::class,

@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace App\Domain\Report\Support;
 
 use App\Domain\Implementer\Models\Implementer;
+use App\Domain\Lifecycle\Support\LifecycleDelay;
+use App\Domain\Lifecycle\Support\LifecyclePhase;
+use App\Domain\Lifecycle\Support\LifecycleSubPhase;
+use App\Domain\Lifecycle\Support\StepStatus;
+use App\Domain\Lifecycle\Support\WaterWellSteps;
 use App\Domain\Payment\Support\ProjectFinances;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\PaymentStatus;
@@ -65,6 +70,11 @@ final class WellReport
             'entry_source' => ['label' => 'Source', 'options' => fn (): array => self::SOURCES],
             'project_owner_id' => ['label' => 'Owner', 'options' => fn (): array => User::orderBy('name')->get()->reject(fn (User $u): bool => $u->isPartner())->pluck('name', 'id')->all()],
             'archived' => ['label' => 'Archived', 'options' => fn (): array => ['no' => 'Not archived', 'yes' => 'Archived only']],
+            // The Unified Program Lifecycle (1 December 2026).
+            'lifecycle_phase' => ['label' => 'Lifecycle phase', 'options' => fn (): array => LifecyclePhase::options()],
+            'lifecycle_sub_phase' => ['label' => 'Lifecycle sub-phase', 'options' => fn (): array => collect(LifecycleSubPhase::cases())->mapWithKeys(fn (LifecycleSubPhase $s): array => [$s->value => $s->number().'. '.$s->label()])->all()],
+            'lifecycle_step' => ['label' => 'Lifecycle step', 'options' => fn (): array => WaterWellSteps::options()],
+            'lifecycle_step_status' => ['label' => 'Step status', 'options' => fn (): array => StepStatus::options()],
         ];
     }
 
@@ -120,6 +130,16 @@ final class WellReport
                 'owner' => ['label' => 'Owner', 'value' => fn (Project $p) => $p->projectOwner?->name],
                 'next_action' => ['label' => 'Next action', 'value' => fn (Project $p) => $p->next_action],
                 'next_action_due' => ['label' => 'Next action due', 'value' => fn (Project $p) => $p->next_action_due?->toDateString()],
+            ],
+            // Where each well stands, and since when (Unified Program Lifecycle).
+            'Lifecycle' => [
+                'lifecycle_phase' => ['label' => 'Phase', 'value' => fn (Project $p) => LifecyclePhase::tryFrom((string) $p->lifecycle_phase)?->label()],
+                'lifecycle_sub_phase' => ['label' => 'Sub-phase', 'value' => fn (Project $p) => LifecycleSubPhase::tryFrom((string) $p->lifecycle_sub_phase)?->label()],
+                'lifecycle_step' => ['label' => 'Step', 'value' => fn (Project $p) => WaterWellSteps::find($p->lifecycle_step)?->label],
+                'lifecycle_step_status' => ['label' => 'Step status', 'value' => fn (Project $p) => StepStatus::tryFrom((string) $p->lifecycle_step_status)?->label()],
+                'lifecycle_since' => ['label' => 'At step since', 'value' => fn (Project $p) => $p->lifecycle_since?->toDateString()],
+                'lifecycle_days' => ['label' => 'Days at step', 'value' => fn (Project $p) => $p->lifecycle_since ? (int) $p->lifecycle_since->diffInDays(now()) : null],
+                'lifecycle_delayed' => ['label' => 'Delayed', 'value' => fn (Project $p) => LifecycleDelay::isDelayed($p) ? 'Yes' : 'No'],
             ],
             'Financial' => [
                 'funding' => ['label' => 'Funding', 'value' => fn (Project $p) => $p->payment_status?->label()],
@@ -177,7 +197,8 @@ final class WellReport
                 'project_id' => $query->where('project_id', 'like', '%'.$value.'%'),
                 'year' => $query->whereYear('created_at', (int) $value),
                 'archived' => $value === 'yes' ? $query->whereNotNull('archived_at') : $query->whereNull('archived_at'),
-                'country_id', 'well_type_id', 'implementer_id', 'status', 'payment_status', 'entry_source', 'project_owner_id' => $query->where($key, $value),
+                'country_id', 'well_type_id', 'implementer_id', 'status', 'payment_status', 'entry_source', 'project_owner_id',
+                'lifecycle_phase', 'lifecycle_sub_phase', 'lifecycle_step', 'lifecycle_step_status' => $query->where($key, $value),
                 default => null,
             };
         }

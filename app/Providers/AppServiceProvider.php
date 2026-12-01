@@ -8,6 +8,7 @@ use App\Domain\Engineering\Models\StageDeliverableDefinition;
 use App\Domain\Implementer\Models\Implementer;
 use App\Domain\Implementer\Models\ImplementerAgreement;
 use App\Domain\Implementer\Models\ImplementerPrice;
+use App\Domain\Lifecycle\Support\LifecycleObserver;
 use App\Domain\Project\Events\ProjectStageAdvanced;
 use App\Domain\Project\Models\Project;
 use App\Domain\Sponsorship\Models\SponsorshipItem;
@@ -37,6 +38,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Event::listen(ProjectStageAdvanced::class, NotifyTeamOfStageChange::class);
+
+        // The Unified Program Lifecycle (Phase → Sub-Phase → Step) follows
+        // every recorded change to a well by itself.
+        LifecycleObserver::register();
 
         // Models live under App\Domain, so policies are mapped by hand
         // rather than left to name guessing. A model without a policy is

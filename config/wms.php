@@ -72,6 +72,15 @@ return [
     'report_roles' => [UserRole::Finance],
 
     /*
+     * Target days a well may spend at a lifecycle step before it counts
+     * as delayed (Unified Program Lifecycle, 1 December 2026), by step
+     * key (see App\Domain\Lifecycle\Support\WaterWellSteps), e.g.
+     * 'ww_contract_readiness' => 14. The client has not set them yet: a
+     * step with no target is never delayed, and its time is still kept.
+     */
+    'lifecycle_target_days' => [],
+
+    /*
      * How many days ahead a stage's target date counts as "due soon" in
      * the daily alerts. The workbook asks for due-soon alerts without
      * giving the window; a week until the client says otherwise.

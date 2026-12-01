@@ -13,6 +13,8 @@ use App\Domain\Engineering\Models\FieldFormRecord;
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Engineering\Models\TechnicalChange;
 use App\Domain\Implementer\Models\Implementer;
+use App\Domain\Lifecycle\Models\ProjectLifecycleEvent;
+use App\Domain\Lifecycle\Models\ProjectLifecycleStep;
 use App\Domain\Payment\Models\FinancialReconciliation;
 use App\Domain\Payment\Models\ProjectPayment;
 use App\Domain\Project\States\ProjectState;
@@ -99,7 +101,20 @@ class Project extends Model
             'stage_target_date' => 'date',
             'country_assigned_at' => 'datetime',
             'implementer_assigned_at' => 'datetime',
+            'lifecycle_since' => 'datetime',
         ];
+    }
+
+    /** The well's lifecycle steps (Main Phase → Sub-Phase → Step), kept by LifecycleTracker. */
+    public function lifecycleSteps(): HasMany
+    {
+        return $this->hasMany(ProjectLifecycleStep::class)->orderBy('sequence');
+    }
+
+    /** Every change of a lifecycle step's status or of the well's position, newest first. */
+    public function lifecycleEvents(): HasMany
+    {
+        return $this->hasMany(ProjectLifecycleEvent::class)->latest('occurred_at')->latest('id');
     }
 
     public function donation(): BelongsTo
