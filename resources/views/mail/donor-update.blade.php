@@ -1,7 +1,7 @@
 {!! $body !!}
-@if ($links !== [])
+@if ($textLinks !== [])
 
-@foreach ($links as $link)
+@foreach ($textLinks as $link)
 {!! $link !!}
 @endforeach
 @endif

@@ -370,6 +370,25 @@ final readonly class TeamNotifier
         );
     }
 
+    /** The day Donor Care set to contact a donor again has come (wms:due-alerts). */
+    public function donorFollowUpDue(Donation $donation): void
+    {
+        $overdue = $donation->next_follow_up_on->isPast() && ! $donation->next_follow_up_on->isToday();
+
+        $this->send(
+            Notification::make()
+                ->title(($overdue ? 'Donor follow-up overdue: ' : 'Donor follow-up today: ').$donation->reference
+                    .($donation->donor_name ? " ({$donation->donor_name})" : ''))
+                ->body(($donation->next_follow_up_note ?: 'Contact the donor again.')
+                    .($overdue ? ' It was due on '.$donation->next_follow_up_on->format('d M Y').'.' : ''))
+                ->icon('heroicon-o-calendar-days')
+                ->iconColor($overdue ? 'danger' : 'warning')
+                ->actions([$this->openDonation($donation)]),
+            fn (UserRole $r): bool => $r === UserRole::DonorCare,
+            TestGift::isTestDonation($donation),
+        );
+    }
+
     /** Someone has been made owner of an issue on a well. */
     public function issueAssigned(ProjectIssue $issue, User $owner): void
     {

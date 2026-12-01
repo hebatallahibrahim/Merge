@@ -11,7 +11,9 @@ use App\Domain\Integration\Models\VirtuousWebhookEvent;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Project;
 use App\Domain\Sponsorship\Models\SponsorshipItem;
+use App\Enums\UserRole;
 use App\Filament\Resources\Donations\DonationResource;
+use App\Filament\Resources\Donations\Widgets\DonorCareRoleStrip;
 use App\Jobs\ProcessVirtuousGift;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -31,6 +33,19 @@ use Throwable;
 class ListDonations extends ListRecords
 {
     protected static string $resource = DonationResource::class;
+
+    /** Donor Care's strip across the top (the client's design, Screen 01). */
+    protected function getHeaderWidgets(): array
+    {
+        return [DonorCareRoleStrip::class];
+    }
+
+    public function getSubheading(): ?string
+    {
+        return auth()->user()?->role === UserRole::DonorCare
+            ? 'Manage donor communication and follow up on donation-related updates.'
+            : null;
+    }
 
     protected function getHeaderActions(): array
     {

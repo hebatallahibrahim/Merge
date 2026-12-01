@@ -9,9 +9,12 @@ use App\Domain\Project\Models\Project;
 use App\Domain\Project\States\ProjectState;
 use App\Domain\Project\Support\WorkStatus;
 use App\Filament\Resources\Projects\ProjectResource;
+use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * The wells a gift pays for, with what each has received and been
@@ -24,7 +27,15 @@ class ProjectsRelationManager extends RelationManager
 {
     protected static string $relationship = 'projects';
 
-    protected static ?string $title = 'Wells paid for by this gift';
+    // A tab on the donation page (the client's Donor Care design, Screen 02).
+    protected static ?string $title = 'Project';
+
+    protected static string|BackedEnum|null $icon = 'heroicon-o-square-3-stack-3d';
+
+    public static function getBadge(Model $ownerRecord, string $pageClass): ?string
+    {
+        return (string) $ownerRecord->projects()->count();
+    }
 
     public function isReadOnly(): bool
     {
@@ -58,6 +69,13 @@ class ProjectsRelationManager extends RelationManager
                 TextColumn::make('approved_budget')->label('Approved budget')->money('USD')->placeholder('—'),
                 TextColumn::make('admin_fee')->label('Admin fee')->money('USD')->placeholder('—'),
             ])
-            ->recordUrl(fn (Project $record): string => ProjectResource::getUrl('view', ['record' => $record]));
+            ->recordUrl(fn (Project $record): string => ProjectResource::getUrl('view', ['record' => $record]))
+            ->recordActions([
+                Action::make('viewProject')
+                    ->label('View Project')
+                    ->icon('heroicon-o-arrow-top-right-on-square')
+                    ->url(fn (Project $record): string => ProjectResource::getUrl('view', ['record' => $record])),
+            ])
+            ->emptyStateHeading('No wells yet');
     }
 }

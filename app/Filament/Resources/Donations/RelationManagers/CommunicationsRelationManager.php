@@ -7,8 +7,10 @@ namespace App\Filament\Resources\Donations\RelationManagers;
 use App\Domain\Donation\Actions\SendDonorEmail;
 use App\Domain\Donation\Models\Donation;
 use App\Domain\Donation\Models\DonorCommunication;
+use App\Domain\Donation\Support\DonorEmailBody;
 use App\Domain\Donation\Support\DonorEmailTemplates;
 use App\Filament\Support\DonorEmail;
+use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Infolists\Components\TextEntry;
@@ -16,6 +18,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Livewire\Attributes\On;
 
 /**
@@ -28,7 +31,15 @@ class CommunicationsRelationManager extends RelationManager
 {
     protected static string $relationship = 'communications';
 
-    protected static ?string $title = 'Communication history';
+    // A tab on the donation page (the client's design, Screen 02).
+    protected static ?string $title = 'Communication';
+
+    protected static string|BackedEnum|null $icon = 'heroicon-o-chat-bubble-left-right';
+
+    public static function getBadge(Model $ownerRecord, string $pageClass): ?string
+    {
+        return (string) $ownerRecord->communications()->count();
+    }
 
     /** Each action checks the role itself. */
     public function isReadOnly(): bool
@@ -72,7 +83,7 @@ class CommunicationsRelationManager extends RelationManager
                     ->wrap()
                     // Otherwise squeezed to a word a line by the columns beside it.
                     ->extraHeaderAttributes(['style' => 'min-width: 20rem'])
-                    ->description(fn (DonorCommunication $record): string => str((string) $record->body)->squish()->limit(90)->toString()),
+                    ->description(fn (DonorCommunication $record): string => str(DonorEmailBody::toText($record->body))->squish()->limit(90)->toString()),
                 TextColumn::make('project.project_id')->label('Project')->placeholder('—'),
                 TextColumn::make('to_email')->label('To')->placeholder('—')->toggleable(),
                 TextColumn::make('user.name')->label('By')->placeholder('—'),
@@ -94,14 +105,14 @@ class CommunicationsRelationManager extends RelationManager
                         TextEntry::make('meta')->hiddenLabel()->state($record->kindLabel().' · '.$record->occurred_at?->format('d M Y H:i')
                             .($record->user ? ' · '.$record->user->name : '')
                             .($record->to_email ? ' · to '.$record->to_email : '')),
-                        TextEntry::make('body')->label('Message')->state($record->body)->placeholder('—')
-                            ->extraAttributes(['style' => 'white-space: pre-line']),
+                        // Cleaned, and plain-text messages keep their line breaks.
+                        TextEntry::make('body')->label('Message')->state(DonorEmailBody::toHtml($record->body) ?: null)->html()->placeholder('—'),
                         TextEntry::make('attachments')->label('Attachments')
                             ->state(collect($record->attachments ?? [])->pluck('name')->filter()->implode(', '))
                             ->placeholder('None'),
                     ]),
 
-                DonorEmail::sendAction('continueDraft', fn (): Donation => $this->donation(), fromDraft: true, after: fn () => $this->dispatch('donor-communication-recorded'))
+                DonorEmail::sendAction('continueDraft', fn (): Donation => $this->donation(), fromDraft: true)
                     ->visible(fn (DonorCommunication $record): bool => $record->isDraft() && SendDonorEmail::mayCommunicate(auth()->user())),
 
                 DeleteAction::make()

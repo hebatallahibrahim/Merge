@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Donation\Models;
 
+use App\Domain\Document\Models\ProjectDocument;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Project;
 use App\Domain\Sponsorship\Models\SponsorshipItem;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 /**
  * A gift from a donor.
@@ -32,12 +34,19 @@ class Donation extends Model
             'is_recurring' => 'boolean',
             'received_at' => 'datetime',
             'communication_status' => CommunicationStatus::class,
+            'next_follow_up_on' => 'date',
         ];
     }
 
     public function projects(): HasMany
     {
         return $this->hasMany(Project::class);
+    }
+
+    /** The documents filed on this gift's wells, for the donation page's Documents tab. */
+    public function documents(): HasManyThrough
+    {
+        return $this->hasManyThrough(ProjectDocument::class, Project::class);
     }
 
     public function sponsorshipItem(): BelongsTo
