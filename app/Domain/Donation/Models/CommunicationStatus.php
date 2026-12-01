@@ -33,6 +33,14 @@ enum CommunicationStatus: string
         };
     }
 
+    public function icon(): string
+    {
+        return match ($this) {
+            self::FollowUpNeeded => 'heroicon-o-clock',
+            self::LocationUpdateSent, self::CompletionSent => 'heroicon-o-envelope',
+        };
+    }
+
     /** @return array<string, string> */
     public static function options(): array
     {

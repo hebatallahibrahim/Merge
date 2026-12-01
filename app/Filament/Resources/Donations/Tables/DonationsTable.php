@@ -9,6 +9,7 @@ use App\Domain\Donation\Models\Donation;
 use App\Domain\Project\Actions\CreateProjectsFromDonation;
 use App\Domain\Project\Support\WorkStatus;
 use App\Domain\Report\Support\WellReport;
+use App\Filament\Resources\Donations\Schemas\DonationInfolist;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -17,6 +18,7 @@ use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -34,6 +36,8 @@ class DonationsTable
     public static function configure(Table $table): Table
     {
         return $table
+            // The wells and their status facts in one go, for the Project Status column.
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['projects' => fn ($p) => $p->withWorkFacts(), 'sponsorshipItem']))
             ->columns([
                 TextColumn::make('reference')->searchable()->sortable(),
                 TextColumn::make('donor_name')->label('Donor')->placeholder('—')->searchable(),
@@ -67,22 +71,33 @@ class DonationsTable
 
                 TextColumn::make('received_at')->date('d M Y')->sortable(),
 
+                // Where the gift's wells stand (the client's Donor Care design,
+                // Screen 01, "Project Status"), each status once.
+                TextColumn::make('project_status')
+                    ->label('Project Status')
+                    ->badge()
+                    ->state(fn (?Donation $record): array => $record === null ? [] : array_map(
+                        fn (WorkStatus $s): string => $s->label(),
+                        DonationInfolist::projectStatuses($record),
+                    ))
+                    ->color(fn (string $state): string => collect(WorkStatus::cases())
+                        ->first(fn (WorkStatus $s): bool => $s->label() === $state)?->color() ?? 'gray')
+                    ->placeholder('—'),
+
                 // Where Donor Care's follow-up stands (the client's Donor Care workflow).
+                // Nothing recorded yet reads "No Action", as on the client's screen.
                 TextColumn::make('communication_status')
                     ->label('Communication')
                     ->badge()
-                    ->formatStateUsing(fn (?CommunicationStatus $state): string => $state?->label() ?? '—')
-                    ->color(fn (?CommunicationStatus $state): string => $state?->color() ?? 'gray')
-                    ->placeholder('—'),
+                    ->state(fn (?Donation $record): string => $record?->communication_status?->value ?? 'none')
+                    ->formatStateUsing(fn (string $state): string => CommunicationStatus::tryFrom($state)?->label() ?? 'No Action')
+                    ->icon(fn (string $state): string => CommunicationStatus::tryFrom($state)?->icon() ?? 'heroicon-o-minus')
+                    ->color(fn (string $state): string => CommunicationStatus::tryFrom($state)?->color() ?? 'gray'),
 
                 TextColumn::make('donor_email')->label('Email')->placeholder('—')->searchable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                SelectFilter::make('communication_status')
-                    ->label('Communication status')
-                    ->multiple()
-                    ->options(CommunicationStatus::options()),
 
                 // "Project Status" on the client's screen: the stage of the
                 // wells the gift pays for, and their status as on the projects list.
@@ -95,7 +110,7 @@ class DonationsTable
                         : $query),
 
                 SelectFilter::make('project_status')
-                    ->label('Project status')
+                    ->label('Project Status')
                     ->multiple()
                     ->options(fn (): array => collect(WorkStatus::cases())
                         ->mapWithKeys(fn (WorkStatus $s): array => [$s->value => $s->label()])->all())
@@ -108,6 +123,25 @@ class DonationsTable
                             });
                         })
                         : $query),
+
+                SelectFilter::make('communication_status')
+                    ->label('Communication Status')
+                    ->multiple()
+                    ->options(['none' => 'No Action', ...CommunicationStatus::options()])
+                    ->query(fn (Builder $query, array $data): Builder => blank($data['values'] ?? null)
+                        ? $query
+                        : $query->where(function (Builder $q) use ($data): void {
+                            $q->whereIn('communication_status', array_diff($data['values'], ['none']));
+
+                            if (in_array('none', $data['values'], true)) {
+                                $q->orWhereNull('communication_status');
+                            }
+                        })),
+
+                // Donor Care's own reminders (Set Follow-up on the donation).
+                Filter::make('follow_up_due')
+                    ->label('Follow-up due')
+                    ->query(fn (Builder $query) => $query->whereNotNull('next_follow_up_on')->whereDate('next_follow_up_on', '<=', today())),
 
                 Filter::make('not_split')
                     ->label('No projects created')
@@ -146,6 +180,9 @@ class DonationsTable
                 EditAction::make(),
             ])
             ->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make()])])
+            // Laid out above the list, as on the client's screen.
+            ->filtersLayout(FiltersLayout::AboveContent)
+            ->filtersFormColumns(['md' => 2, 'xl' => 4])
             ->defaultSort('received_at', 'desc');
     }
 

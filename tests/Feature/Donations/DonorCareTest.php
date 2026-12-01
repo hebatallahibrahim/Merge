@@ -17,6 +17,7 @@ use App\Domain\Project\Models\WellType;
 use App\Enums\UserRole;
 use App\Filament\Resources\Donations\DonationResource;
 use App\Filament\Resources\Donations\Pages\ListDonations;
+use App\Filament\Resources\Donations\Pages\SendDonationEmail;
 use App\Filament\Resources\Donations\Pages\ViewDonation;
 use App\Filament\Resources\Donations\RelationManagers\CommunicationsRelationManager;
 use App\Mail\DonorUpdateMail;
@@ -100,12 +101,14 @@ class DonorCareTest extends TestCase
         $donation = $this->donation();
         $project = $this->project($donation);
 
-        Livewire::test(ViewDonation::class, ['record' => $donation->getKey()])
-            ->mountAction('sendEmail')
+        $page = Livewire::test(SendDonationEmail::class, ['record' => $donation->getKey()])
             // One well: the email is about it without being asked.
-            ->assertSchemaStateSet(['to_email' => 'amina@example.test', 'project_id' => $project->getKey()], 'mountedActionSchema0')
-            ->fillForm(['template' => DonorEmailTemplates::COMPLETION_UPDATE], 'mountedActionSchema0')
-            ->assertSchemaStateSet(['subject' => "Your well {$project->project_id} is complete"], 'mountedActionSchema0');
+            ->assertSchemaStateSet(['to_email' => 'amina@example.test', 'project_id' => $project->getKey()])
+            ->fillForm(['template' => DonorEmailTemplates::COMPLETION_UPDATE])
+            ->assertSchemaStateSet(['subject' => "Your well {$project->project_id} is complete"]);
+
+        // The template's plain text goes into the editor as paragraphs.
+        $this->assertStringStartsWith('<p>Dear Amina Khan,</p>', $page->instance()->form->getState()['body']);
     }
 
     public function test_sending_the_location_update_emails_the_donor_and_records_it(): void
@@ -115,14 +118,21 @@ class DonorCareTest extends TestCase
 
         Livewire::test(ViewDonation::class, ['record' => $donation->getKey()])
             ->assertActionVisible('sendEmail')
-            ->callAction('sendEmail', [
+            ->assertActionHasUrl('sendEmail', DonationResource::getUrl('email', ['record' => $donation]));
+
+        Livewire::test(SendDonationEmail::class, ['record' => $donation->getKey()])
+            ->fillForm([
                 'to_email' => 'amina@example.test',
                 'project_id' => $project->getKey(),
                 'template' => DonorEmailTemplates::LOCATION_UPDATE,
-                'subject' => 'Your well has a location',
-                'body' => 'Dear Amina, your well is in Chak 42.',
             ])
-            ->assertHasNoActionErrors();
+            ->fillForm([
+                'subject' => 'Your well has a location',
+                'body' => '<p>Dear Amina, your well is in <strong>Chak 42</strong>.</p>',
+            ])
+            ->callAction('send')
+            ->assertHasNoFormErrors()
+            ->assertRedirect(DonationResource::getUrl('view', ['record' => $donation]));
 
         Mail::assertSent(DonorUpdateMail::class, fn (DonorUpdateMail $mail): bool => $mail->hasTo('amina@example.test')
             && $mail->communication->subject === 'Your well has a location');
@@ -138,29 +148,33 @@ class DonorCareTest extends TestCase
     {
         $donation = $this->donation();
 
-        Livewire::test(ViewDonation::class, ['record' => $donation->getKey()])
-            ->callAction('sendEmail', [
-                'to_email' => 'amina@example.test',
-                'template' => DonorEmailTemplates::CLARIFICATION,
-                'subject' => 'A question',
-                'body' => 'Which village did you have in mind?',
-            ], arguments: ['draft' => true])
-            ->assertHasNoActionErrors();
+        Livewire::test(SendDonationEmail::class, ['record' => $donation->getKey()])
+            ->fillForm(['to_email' => 'amina@example.test', 'template' => DonorEmailTemplates::CLARIFICATION])
+            ->fillForm(['subject' => 'A question', 'body' => '<p>Which village did you have in mind?</p>'])
+            ->callAction('saveDraft')
+            ->assertHasNoFormErrors();
 
         Mail::assertNothingSent();
         $draft = DonorCommunication::sole();
         $this->assertTrue($draft->isDraft());
         $this->assertNull($donation->refresh()->communication_status);
 
+        // Continue opens the draft on the Send Email page, to be finished there.
         Livewire::test(CommunicationsRelationManager::class, ['ownerRecord' => $donation, 'pageClass' => ViewDonation::class])
             ->assertCanSeeTableRecords([$draft])
-            ->callAction(TestAction::make('continueDraft')->table($draft), ['body' => 'Which village, please?'])
-            ->assertHasNoActionErrors();
+            ->assertActionHasUrl(TestAction::make('continueDraft')->table($draft), DonationResource::getUrl('email', ['record' => $donation, 'draft' => $draft->getKey()]));
+
+        Livewire::withQueryParams(['draft' => $draft->getKey()])
+            ->test(SendDonationEmail::class, ['record' => $donation->getKey()])
+            ->assertSchemaStateSet(['subject' => 'A question', 'to_email' => 'amina@example.test'])
+            ->fillForm(['body' => '<p>Which village, please?</p>'])
+            ->callAction('send')
+            ->assertHasNoFormErrors();
 
         Mail::assertSent(DonorUpdateMail::class, 1);
         $this->assertSame(1, DonorCommunication::count());
         $this->assertSame(DonorCommunication::STATUS_SENT, $draft->refresh()->status);
-        $this->assertSame('Which village, please?', $draft->body);
+        $this->assertSame('<p>Which village, please?</p>', $draft->body);
         $this->assertSame(CommunicationStatus::FollowUpNeeded, $donation->refresh()->communication_status);
     }
 
@@ -211,14 +225,12 @@ class DonorCareTest extends TestCase
         $donation = $this->donation();
         Mail::shouldReceive('to')->andThrow(new TransportException('Connection refused'));
 
-        Livewire::test(ViewDonation::class, ['record' => $donation->getKey()])
-            ->callAction('sendEmail', [
-                'to_email' => 'amina@example.test',
-                'template' => DonorEmailTemplates::CLARIFICATION,
-                'subject' => 'A question',
-                'body' => 'Hello',
-            ])
-            ->assertNotified('The email could not be sent');
+        Livewire::test(SendDonationEmail::class, ['record' => $donation->getKey()])
+            ->fillForm(['to_email' => 'amina@example.test', 'template' => DonorEmailTemplates::CLARIFICATION])
+            ->fillForm(['subject' => 'A question', 'body' => '<p>Hello</p>'])
+            ->callAction('send')
+            ->assertNotified('The email could not be sent')
+            ->assertNoRedirect();
 
         $this->assertSame(0, DonorCommunication::count());
         $this->assertNull($donation->refresh()->communication_status);

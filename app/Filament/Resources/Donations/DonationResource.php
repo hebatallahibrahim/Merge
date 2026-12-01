@@ -8,10 +8,13 @@ use App\Domain\Donation\Models\Donation;
 use App\Filament\Resources\Donations\Pages\CreateDonation;
 use App\Filament\Resources\Donations\Pages\EditDonation;
 use App\Filament\Resources\Donations\Pages\ListDonations;
+use App\Filament\Resources\Donations\Pages\SendDonationEmail;
 use App\Filament\Resources\Donations\Pages\ViewDonation;
 use App\Filament\Resources\Donations\RelationManagers\CommunicationsRelationManager;
+use App\Filament\Resources\Donations\RelationManagers\DocumentsRelationManager;
 use App\Filament\Resources\Donations\RelationManagers\ProjectsRelationManager;
 use App\Filament\Resources\Donations\Schemas\DonationForm;
+use App\Filament\Resources\Donations\Schemas\DonationInfolist;
 use App\Filament\Resources\Donations\Tables\DonationsTable;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -34,6 +37,11 @@ class DonationResource extends Resource
         return DonationForm::configure($schema);
     }
 
+    public static function infolist(Schema $schema): Schema
+    {
+        return DonationInfolist::configure($schema);
+    }
+
     public static function table(Table $table): Table
     {
         return DonationsTable::configure($table);
@@ -46,15 +54,17 @@ class DonationResource extends Resource
             'create' => CreateDonation::route('/create'),
             'view' => ViewDonation::route('/{record}'),
             'edit' => EditDonation::route('/{record}/edit'),
+            'email' => SendDonationEmail::route('/{record}/email'),
         ];
     }
 
     public static function getRelations(): array
     {
-        // The order of the client's donor screen: history, then projects.
+        // The tabs of the client's donation screen, in its order.
         return [
-            CommunicationsRelationManager::class,
             ProjectsRelationManager::class,
+            CommunicationsRelationManager::class,
+            DocumentsRelationManager::class,
         ];
     }
 }

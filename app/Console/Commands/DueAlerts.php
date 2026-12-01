@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Domain\Donation\Models\Donation;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\ProjectFollowUp;
 use App\Domain\Project\Models\ProjectIssue;
@@ -18,7 +19,8 @@ use Illuminate\Console\Command;
  * Three things can be late: a well's current stage against its target
  * date, a well's named next action, and an issue against its target
  * resolution date. Each alert goes to whoever owns that thing, or to
- * Operations where nobody does.
+ * Operations where nobody does. Donor Care also hears on the day a
+ * donor follow-up they set on a gift comes due, and each day after.
  *
  * Runs once a day from the scheduler (routes/console.php), so a late item
  * is mentioned once a day until it is dealt with.
@@ -86,6 +88,17 @@ final class DueAlerts extends Command
                     $notifier->dueAlert($followUp->project, "Follow-up visit overdue: {$followUp->project->project_id}",
                         "The post-handover visit was due on {$followUp->due_date->format('d M Y')}.",
                         $followUp->project->projectOwner, overdue: true);
+                    $sent++;
+                }
+            });
+
+        // Donor Care's own reminders: the next follow-up set on a gift.
+        Donation::query()
+            ->whereNotNull('next_follow_up_on')
+            ->whereDate('next_follow_up_on', '<=', today())
+            ->chunkById(200, function ($donations) use ($notifier, &$sent) {
+                foreach ($donations as $donation) {
+                    $notifier->donorFollowUpDue($donation);
                     $sent++;
                 }
             });
