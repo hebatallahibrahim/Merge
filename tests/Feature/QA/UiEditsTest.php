@@ -66,7 +66,7 @@ class UiEditsTest extends TestCase
 
         $top = collect(Filament::getNavigation())->first(fn ($g) => $g->getLabel() === null)
             ->getItems()->map(fn ($i) => $i->getLabel())->values()->all();
-        $this->assertSame(['Welcome', 'Projects', 'Donations', 'Partners', 'Waiting list', 'Performance', 'Lifecycle wizard'], $top);
+        $this->assertSame(['Welcome', 'Projects', 'Donations', 'Partners', 'Waiting list', 'Performance'], $top);
     }
 
     public function test_the_project_tabs_are_in_the_clients_order(): void

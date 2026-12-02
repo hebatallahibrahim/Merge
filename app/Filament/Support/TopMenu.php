@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Filament\Support;
 
 use App\Filament\Pages\Performance;
-use App\Filament\Pages\ProjectLifecycleWizard;
 use App\Filament\Pages\Reports\NewReport;
 use App\Filament\Resources\Donations\DonationResource;
 use App\Filament\Resources\Implementers\ImplementerResource;
@@ -50,7 +49,6 @@ final class TopMenu
                     DonationResource::class,
                     WaitingListEntryResource::class,
                     ImplementerResource::class,
-                    ProjectLifecycleWizard::class,
                     // The reference data projects are run against, as the CRS
                     // keeps "Program Settings" under Programs.
                     [StageDurationResource::class, null, null, 'Project Settings'],
