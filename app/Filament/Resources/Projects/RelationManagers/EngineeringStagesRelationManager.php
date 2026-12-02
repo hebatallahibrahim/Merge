@@ -687,7 +687,7 @@ class EngineeringStagesRelationManager extends RelationManager
                                     $form = self::screenForm($state, $record);
                                     $set('source', $form !== null ? self::SOURCE_FORM : ProjectDocument::SOURCE_LINK);
                                     $set('form', $form !== null
-                                        ? FieldFormSchema::blank($form) + ['recorded_by_name' => auth()->user()?->name]
+                                        ? FieldFormSchema::start($form, $this->getOwnerRecord())
                                         : []);
                                 })
                                 ->required(),

@@ -166,7 +166,7 @@ class FieldFormsRelationManager extends RelationManager
             FieldFormCatalogue::name($form),
             $form['note'],
         )
-            ->fillForm(fn (): array => FieldFormSchema::blank($form) + ['recorded_by_name' => auth()->user()?->name])
+            ->fillForm(fn (): array => FieldFormSchema::start($form, $this->getOwnerRecord()))
             ->schema(fn (): array => FieldFormSchema::components($form))
             ->action(fn (array $data, array $arguments) => $this->save($code, $data, $arguments));
     }

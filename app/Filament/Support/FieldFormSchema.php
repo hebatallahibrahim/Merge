@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Support;
 
 use App\Domain\Engineering\Models\FieldFormRecord;
+use App\Domain\Project\Models\Project;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Repeater;
@@ -82,6 +83,24 @@ final class FieldFormSchema
         }
 
         return $state;
+    }
+
+    /**
+     * A new sheet for this well: section A starts from what the project
+     * already holds, so the district and the well's ID are not typed
+     * twice (2 December 2026). Both stay editable, since the ID painted
+     * on site or a drilling attempt can differ from the Project ID.
+     *
+     * @param  array<string, mixed>  $form
+     * @return array<string, mixed>
+     */
+    public static function start(array $form, Project $project): array
+    {
+        return self::blank($form) + [
+            'asset_id' => $project->project_id,
+            'district' => $project->district,
+            'recorded_by_name' => auth()->user()?->name,
+        ];
     }
 
     /** @return array<string, mixed> a saved record as the screen takes it */
