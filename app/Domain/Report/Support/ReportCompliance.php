@@ -38,6 +38,17 @@ final class ReportCompliance
         return $due->isEmpty() ? '—' : round(self::onTime($due) / $due->count() * 100).'%';
     }
 
+    /**
+     * @param  Collection<int, int>  $projectIds
+     * @return array{0: int, 1: int} sent on time, and due in the period
+     */
+    public static function counts(Collection $projectIds, Carbon $from, Carbon $to): array
+    {
+        $due = self::due($projectIds, $from, $to);
+
+        return [self::onTime($due), $due->count()];
+    }
+
     /** @param  Collection<int, int>  $projectIds */
     public static function basis(Collection $projectIds, Carbon $from, Carbon $to): string
     {

@@ -16,6 +16,7 @@
 @import "./partials/top-menu.css";
 @import "./partials/project-page.css";
 @import "./partials/welcome-cards.css";
+@import "./partials/performance.css";
 
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
