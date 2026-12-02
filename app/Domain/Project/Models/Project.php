@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Spatie\ModelStates\HasStates;
 
 /**
@@ -73,6 +74,16 @@ class Project extends Model
                 ]);
             }
         });
+
+        // A deleted well leaves no row behind, so the log keeps who removed
+        // which well and when (audit R-05).
+        static::deleted(fn (self $project) => Log::warning('Project deleted', [
+            'id' => $project->getKey(),
+            'project_id' => $project->project_id,
+            'status' => $project->getRawOriginal('status'),
+            'donation_id' => $project->donation_id,
+            'user_id' => Auth::id(),
+        ]));
     }
 
     private static function scalar(mixed $value): ?string

@@ -14,6 +14,7 @@ use App\Domain\Payment\Models\ProjectPayment;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\ProjectFollowUp;
 use App\Domain\Project\Models\ProjectIssue;
+use App\Domain\Project\States\Cancelled;
 use App\Domain\Project\States\Closed;
 use App\Domain\Project\States\Construction;
 use App\Domain\Project\States\Contracted;
@@ -126,9 +127,26 @@ final class ProjectFacts
         return $f;
     }
 
-    /** 0 Donation Received, 1 Location Assigned, 2 Partner Assigned, 3 Contracted, 4 Drilling, 5 Construction, 6 Inauguration, 7 Closed. Cancelled keeps 0. */
+    /** Stage names in the order of a well's life, for a cancelled well's last stage. */
+    private const STAGE_ORDER = [
+        'donation_received' => 0, 'country_assigned' => 1, 'implementer_assigned' => 2, 'contracted' => 3,
+        'drilling' => 4, 'construction' => 5, 'inauguration' => 6, 'closed' => 7,
+    ];
+
+    /**
+     * 0 Donation Received, 1 Location Assigned, 2 Partner Assigned, 3 Contracted, 4 Drilling, 5 Construction, 6 Inauguration, 7 Closed.
+     *
+     * A cancelled well keeps the order of the stage it was cancelled from, so
+     * cancelling does not undo the steps it had completed (audit R-07).
+     */
     public static function stageOrder(Project $project): int
     {
+        if ($project->status instanceof Cancelled) {
+            $from = $project->statusHistory()->where('to_status', Cancelled::getMorphClass())->latest('id')->value('from_status');
+
+            return self::STAGE_ORDER[$from] ?? 0;
+        }
+
         return match (true) {
             $project->status instanceof Closed => 7,
             $project->status instanceof Inauguration => 6,

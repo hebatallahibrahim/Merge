@@ -140,6 +140,7 @@ class DocumentsRelationManager extends RelationManager
                 ->disk('local')
                 ->directory('project-documents')
                 ->acceptedFileTypes(EvidenceUploads::ACCEPTED_TYPES)
+                ->rule(EvidenceUploads::extensionRule())
                 ->maxSize(EvidenceUploads::MAX_KILOBYTES)
                 ->columnSpanFull()
                 ->visible(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_UPLOAD)

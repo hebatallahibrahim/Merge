@@ -48,9 +48,23 @@ class ProjectPolicy
         return ! $project->status->isTerminal() || $user->role === UserRole::Administrator;
     }
 
+    /**
+     * Deleting removes a well's payments, contract and stage history with it
+     * (the foreign keys cascade), so only a well entered by mistake can go:
+     * still at its first stage, no money recorded, no contract, and no stage
+     * move in its history. Imported historical wells arrive past the first
+     * stage, so they are kept. Any other well is cancelled or archived
+     * instead (audit R-05).
+     */
     public function delete(User $user, Project $project): bool
     {
-        return $user->role === UserRole::Administrator && ! $project->isArchived();
+        return $user->role === UserRole::Administrator
+            && ! $project->isArchived()
+            && $project->getRawOriginal('status') === 'donation_received'
+            && ! $project->payments()->exists()
+            && ! $project->reconciliations()->exists()
+            && ! $project->contract()->exists()
+            && ! $project->statusHistory()->whereNotNull('from_status')->exists();
     }
 
     /** Bulk delete removes many wells and their history in one click. */

@@ -18,13 +18,14 @@ use Illuminate\Console\Command;
  */
 final class SyncLifecycle extends Command
 {
-    protected $signature = 'wms:lifecycle-sync {--project= : One project ID (e.g. P-IH-WSH-2026-00440)} {--backfill : First pass over existing wells}';
+    protected $signature = 'wms:lifecycle-sync {--project= : One project ID (e.g. P-IH-WSH-2026-00440)} {--backfill : First pass over existing wells} {--status= : Only wells in this stage (e.g. cancelled)}';
 
     protected $description = 'Bring the lifecycle phase, sub-phase and step of wells up to date';
 
     public function handle(LifecycleTracker $tracker): int
     {
-        $query = Project::query()->when($this->option('project'), fn ($q, $id) => $q->where('project_id', $id));
+        $query = Project::query()->when($this->option('project'), fn ($q, $id) => $q->where('project_id', $id))
+            ->when($this->option('status'), fn ($q, $status) => $q->where('status', $status));
         $count = 0;
 
         $query->chunkById(100, function ($projects) use ($tracker, &$count): void {

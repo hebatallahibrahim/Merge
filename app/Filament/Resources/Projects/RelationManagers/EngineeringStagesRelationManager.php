@@ -714,6 +714,7 @@ class EngineeringStagesRelationManager extends RelationManager
                                 ->disk('local')
                                 ->directory('project-documents')
                                 ->acceptedFileTypes(EvidenceUploads::ACCEPTED_TYPES)
+                                ->rule(EvidenceUploads::extensionRule())
                                 ->maxSize(EvidenceUploads::MAX_KILOBYTES)
                                 ->visible(fn (callable $get): bool => self::takesFiles($get('definition_id')) && $get('source') === ProjectDocument::SOURCE_UPLOAD)
                                 ->required(fn (callable $get): bool => self::takesFiles($get('definition_id')) && $get('source') === ProjectDocument::SOURCE_UPLOAD),

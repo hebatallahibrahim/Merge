@@ -18,6 +18,7 @@ use App\Domain\Project\Models\ProjectIssue;
 use App\Domain\Report\Models\ProjectReport;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * The lifecycle's automatic updates: whenever something a step is judged
@@ -65,17 +66,44 @@ final class LifecycleObserver
         });
     }
 
+    /**
+     * Wells waiting for their update once the current transaction commits.
+     *
+     * @var array<int, true>
+     */
+    private static array $pending = [];
+
     private static function queue(mixed $projectId): void
     {
         if (! is_numeric($projectId)) {
             return;
         }
 
-        DB::afterCommit(function () use ($projectId): void {
-            $project = Project::find((int) $projectId);
+        $id = (int) $projectId;
+        self::$pending[$id] = true;
 
-            if ($project !== null) {
-                app(LifecycleTracker::class)->sync($project);
+        DB::afterCommit(function () use ($id): void {
+            // One save can touch a well many times (a new well writes its
+            // engineering stages, history and so on): update it once. The
+            // update reads the well afresh, so the first call covers every
+            // change made before it (audit R-09).
+            if (! isset(self::$pending[$id])) {
+                return;
+            }
+
+            unset(self::$pending[$id]);
+
+            // The user's change is already committed. A failure here must not
+            // turn it into an error on screen, or they may record it twice
+            // (audit R-08). It is reported, and `wms:lifecycle-sync` repairs it.
+            try {
+                $project = Project::find($id);
+
+                if ($project !== null) {
+                    app(LifecycleTracker::class)->sync($project);
+                }
+            } catch (Throwable $e) {
+                report($e);
             }
         });
     }

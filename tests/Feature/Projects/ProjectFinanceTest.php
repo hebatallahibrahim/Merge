@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Projects;
 
 use App\Domain\Engineering\Actions\InitialiseEngineeringStages;
+use App\Domain\Implementer\Models\Implementer;
 use App\Domain\Implementer\Models\ImplementerPrice;
 use App\Domain\Payment\Actions\ApproveProjectBudget;
 use App\Domain\Payment\Actions\ReconcileProjectFinances;
@@ -14,6 +15,7 @@ use App\Domain\Project\Exceptions\InvalidProjectTransition;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\WellType;
+use App\Enums\PartnerPermission;
 use App\Enums\UserRole;
 use App\Filament\Resources\Projects\Pages\ViewProject;
 use App\Filament\Resources\Projects\RelationManagers\PaymentsRelationManager;
@@ -190,11 +192,18 @@ class ProjectFinanceTest extends TestCase
 
     public function test_a_partner_sees_only_what_it_was_paid(): void
     {
-        $project = $this->project();
+        // The partner building the well, allowed its Payments tab. Filament
+        // 5.12 enforces the tab's access rule, so an unrelated partner
+        // login no longer opens it at all.
+        $implementer = Implementer::where('name', 'Help In Need')->firstOrFail();
+        $project = $this->project(['implementer_id' => $implementer->id]);
         $this->pay($project, ProjectPayment::DIRECTION_OUT, 1000);
         $this->pay($project, ProjectPayment::DIRECTION_EXPENSE, 300, 'permits');
 
-        $partner = User::factory()->create(['role' => UserRole::Partner]);
+        $partner = User::factory()->create([
+            'role' => UserRole::Partner, 'implementer_id' => $implementer->id,
+            'partner_permissions' => [PartnerPermission::ViewPayments->value],
+        ]);
         $this->actingAs($partner);
 
         Livewire::test(PaymentsRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class])

@@ -39,6 +39,11 @@ class ProjectForm
         return auth()->user()?->isPartner() ?? false;
     }
 
+    private static function isAdministrator(): bool
+    {
+        return auth()->user()?->role === UserRole::Administrator;
+    }
+
     /**
      * The well's identity and place are fixed once it is contracted: a
      * change then goes through a change request, and an Administrator
@@ -112,11 +117,17 @@ class ProjectForm
                         ])
                         ->default('donation_received')
                         ->required()
-                        ->disabledOn('edit')
-                        ->dehydrated(fn (string $operation): bool => $operation !== 'edit')
-                        ->helperText(fn (string $operation): string => $operation === 'edit'
-                            ? 'Changed with the stage actions, which check each move and record it.'
-                            : 'Set here only because historical work arrives already finished.'),
+                        ->live()
+                        // Only an Administrator enters a well past its first
+                        // stage (historical work); for anyone else a new well
+                        // starts at Donation Received (audit R-06).
+                        ->disabled(fn (string $operation): bool => $operation === 'edit' || ! self::isAdministrator())
+                        ->dehydrated(fn (string $operation): bool => $operation !== 'edit' && self::isAdministrator())
+                        ->helperText(fn (string $operation): string => match (true) {
+                            $operation === 'edit' => 'Changed with the stage actions, which check each move and record it.',
+                            self::isAdministrator() => 'Set here only because historical work arrives already finished.',
+                            default => 'A new well starts at Donation Received and moves on with the stage actions.',
+                        }),
 
                     Select::make('payment_status')
                         ->label('Funding')
@@ -127,8 +138,9 @@ class ProjectForm
                             'fully_funded' => 'Fully funded',
                         ])
                         ->default('not_funded')
-                        ->disabledOn('edit')
-                        ->dehydrated(fn (string $operation): bool => $operation !== 'edit')
+                        // Funding is recorded by Finance as money arrives.
+                        ->disabled(fn (string $operation): bool => $operation === 'edit' || ! self::isAdministrator())
+                        ->dehydrated(fn (string $operation): bool => $operation !== 'edit' && self::isAdministrator())
                         ->hidden(self::forPartner(...))
                         ->required(),
                 ]),
@@ -144,6 +156,9 @@ class ProjectForm
                             ->orderBy('name')->pluck('name', 'id')->all())
                         ->searchable()
                         ->disabled(fn (string $operation, ?Project $record): bool => self::lockedOnEdit($operation, $record))
+                        // A well past its first stage has a place.
+                        ->required(fn (string $operation, callable $get): bool => $operation === 'create' && self::isAdministrator()
+                            && ! in_array($get('status'), [null, 'donation_received', 'cancelled'], true))
                         ->live(),
 
                     Select::make('region_id')
@@ -173,7 +188,10 @@ class ProjectForm
                         // contract; changing it here would leave the contract
                         // naming someone else.
                         ->disabledOn('edit')
-                        ->dehydrated(fn (string $operation): bool => $operation !== 'edit'),
+                        ->dehydrated(fn (string $operation): bool => $operation !== 'edit')
+                        // A well entered at Partner Assigned or later has its partner.
+                        ->required(fn (string $operation, callable $get): bool => $operation === 'create' && self::isAdministrator()
+                            && ! in_array($get('status'), [null, 'donation_received', 'country_assigned', 'cancelled'], true)),
 
                     TextInput::make('latitude')->numeric(),
                     TextInput::make('longitude')->numeric(),
@@ -188,10 +206,12 @@ class ProjectForm
                         ->disabledOn('edit')->dehydrated(fn (string $operation): bool => $operation !== 'edit'),
                     TextInput::make('amount_received')->label('Funds received')->numeric()->prefix('$')
                         ->hidden(self::forPartner(...))
-                        ->disabledOn('edit')->dehydrated(fn (string $operation): bool => $operation !== 'edit'),
+                        ->disabled(fn (string $operation): bool => $operation === 'edit' || ! self::isAdministrator())
+                        ->dehydrated(fn (string $operation): bool => $operation !== 'edit' && self::isAdministrator()),
                     TextInput::make('actual_depth')->label('Actual depth (m)')->numeric(),
                     DatePicker::make('completed_at')->label('Completion date'),
-                    DatePicker::make('closed_at')->label('Closed on'),
+                    DatePicker::make('closed_at')->label('Closed on')
+                        ->required(fn (string $operation, callable $get): bool => $operation === 'create' && self::isAdministrator() && $get('status') === 'closed'),
 
                     // Set by Finance with "Financial details", shown here so the
                     // record reads whole. Not part of this form's save.

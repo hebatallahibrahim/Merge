@@ -9,6 +9,7 @@ use App\Domain\Lifecycle\Models\ProjectLifecycleEvent;
 use App\Domain\Lifecycle\Models\ProjectLifecycleStep;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\ProjectIssue;
+use App\Domain\Project\States\Cancelled;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -73,7 +74,10 @@ final class LifecycleTracker
             $current = $this->position($facts, $statuses);
             $note = null;
 
-            if (! $statuses[$current->key]->isSettled()) {
+            if ($project->status instanceof Cancelled) {
+                // The well stops where it was; nothing more will happen to it.
+                $note = 'Cancelled: the well stopped here.';
+            } elseif (! $statuses[$current->key]->isSettled()) {
                 if ($facts->hold !== null) {
                     $statuses[$current->key] = StepStatus::OnHold;
                     $note = 'Held: '.(ProjectIssue::CATEGORIES[$facts->hold->category] ?? $facts->hold->category).' ('.$facts->hold->reference.')';

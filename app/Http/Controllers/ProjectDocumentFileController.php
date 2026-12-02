@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Document\Models\ProjectDocument;
 use App\Enums\PartnerPermission;
+use App\Filament\Support\EvidenceUploads;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -31,9 +32,21 @@ class ProjectDocumentFileController extends Controller
 
         abort_unless($document->source === ProjectDocument::SOURCE_UPLOAD && filled($document->file_path), 404);
 
+        // Only PDFs, pictures and videos open in the browser, with their type
+        // fixed by the server. Anything else, including a file stored before
+        // the extension list existed, is handed over as a download, so it can
+        // never run as a page on this site (audit R-01).
+        $name = basename($document->file_path);
+        $type = EvidenceUploads::INLINE_TYPES[strtolower(pathinfo($name, PATHINFO_EXTENSION))] ?? null;
+        $headers = [
+            'Content-Type' => $type ?? 'application/octet-stream',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'",
+        ];
+
         foreach (['local', 'public'] as $disk) {
             if (Storage::disk($disk)->exists($document->file_path)) {
-                return Storage::disk($disk)->response($document->file_path, basename($document->file_path));
+                return Storage::disk($disk)->response($document->file_path, $name, $headers, $type !== null ? 'inline' : 'attachment');
             }
         }
 

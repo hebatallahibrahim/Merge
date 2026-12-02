@@ -162,6 +162,7 @@ class SendDonationEmail extends Page implements HasSchemas
                     ->directory('donor-communications')
                     ->storeFileNamesIn('upload_names')
                     ->acceptedFileTypes(EvidenceUploads::ACCEPTED_TYPES)
+                    ->rule(EvidenceUploads::extensionRule())
                     ->maxSize(EvidenceUploads::MAX_KILOBYTES),
             ]);
     }

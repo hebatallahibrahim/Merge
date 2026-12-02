@@ -401,7 +401,8 @@ class CoreFlowsTest extends TestCase
                 'model' => Project::class, 'list' => ListProjects::class, 'create' => CreateProject::class, 'edit' => EditProject::class,
                 'createData' => ['well_type_id' => $this->type('solar-well')->id, 'status' => 'donation_received', 'payment_status' => 'not_funded'],
                 'editData' => ['village' => 'Changed by QA'], 'field' => 'village',
-                'record' => fn () => $this->project(),
+                // Only a well still at its first stage may be deleted (audit R-05).
+                'record' => fn () => $this->project(['status' => 'donation_received', 'country_id' => null]),
             ],
             'donations' => [
                 'model' => Donation::class, 'list' => ListDonations::class, 'create' => CreateDonation::class, 'edit' => EditDonation::class,
