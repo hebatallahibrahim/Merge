@@ -6,6 +6,7 @@ use App\Http\Controllers\ChooseLocationController;
 use App\Http\Controllers\PrintAgreementController;
 use App\Http\Controllers\PrintFieldFormController;
 use App\Http\Controllers\PrintProjectReportController;
+use App\Http\Controllers\PrintWelcomeController;
 use App\Http\Controllers\ProjectDocumentFileController;
 use Illuminate\Support\Facades\Route;
 
@@ -28,6 +29,12 @@ Route::get('/admin/projects/{project}/reports/{report}/print', PrintProjectRepor
 Route::get('/admin/field-forms/{record}/print', PrintFieldFormController::class)
     ->middleware('auth')
     ->name('field-forms.print');
+
+// The Welcome page's figures for its filters, to print or save as PDF.
+// Staff only; the controller refuses partners.
+Route::get('/admin/welcome/print', PrintWelcomeController::class)
+    ->middleware('auth')
+    ->name('welcome.print');
 
 // An uploaded document, only for a signed-in user who may see it.
 Route::get('/admin/documents/{document}/file', ProjectDocumentFileController::class)

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Filament\Widgets;
 
+use App\Domain\Report\Support\DashboardFilters;
 use App\Domain\Report\Support\ProjectKpis;
 use App\Filament\Pages\Performance;
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Str;
 
@@ -17,6 +19,8 @@ use Illuminate\Support\Str;
  */
 class ActionQueues extends Widget
 {
+    use InteractsWithPageFilters;
+
     protected string $view = 'filament.widgets.action-queues';
 
     protected static ?int $sort = 4;
@@ -36,7 +40,8 @@ class ActionQueues extends Widget
 
     public function getViewData(): array
     {
-        $counts = collect((new ProjectKpis)->queues())->map->count();
+        // The page's filters narrow the queues too (3 December 2026).
+        $counts = collect((new ProjectKpis(DashboardFilters::clean($this->pageFilters)))->queues())->map->count();
         $max = max(1, (int) $counts->max());
 
         return [

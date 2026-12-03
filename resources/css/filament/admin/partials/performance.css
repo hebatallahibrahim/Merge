@@ -77,3 +77,14 @@
 
 /* On Welcome the card is half the page wide: two tiles a row. */
 .wms-queues__summary--welcome { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 0; }
+
+/* The wells map on Welcome: the map, with its countries beside it. */
+.wms-map { display: grid; gap: 1rem; }
+@media (min-width: 900px) { .wms-map { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
+.wms-map__map { height: 380px; border-radius: 0.75rem; overflow: hidden; z-index: 0; }
+.wms-map__totals { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.875rem; }
+.wms-map__totals div { border: 1px solid #ececec; border-radius: 0.75rem; padding: 0.625rem 0.75rem; display: grid; }
+.wms-map__totals b { font-size: 1.5rem; line-height: 1.1; }
+.wms-map__totals span { font-size: 0.75rem; color: #6b7280; }
+.wms-map__list { max-height: 290px; overflow-y: auto; padding-inline-end: 0.25rem; }
+.dark .wms-map__totals div { border-color: rgb(255 255 255 / 0.1); }

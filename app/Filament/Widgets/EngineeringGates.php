@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Filament\Widgets;
 
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
+use App\Domain\Report\Support\DashboardFilters;
 use App\Filament\Resources\Projects\ProjectResource;
 use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\TableWidget;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -20,6 +22,8 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class EngineeringGates extends TableWidget
 {
+    use InteractsWithPageFilters;
+
     protected static ?string $heading = 'Engineering approvals outstanding';
 
     // Lower left of Welcome (client, 28 Nov 2026).
@@ -42,6 +46,8 @@ class EngineeringGates extends TableWidget
                     ProjectEngineeringStage::SUBMITTED,
                     ProjectEngineeringStage::IN_PROGRESS,
                 ])
+                // The Welcome filters narrow the gates to the wells they pick.
+                ->whereHas('project', fn (Builder $q) => DashboardFilters::apply($q, $this->pageFilters))
                 ->with(['project.country']))
             ->columns([
                 TextColumn::make('project.project_id')->label('Project')->searchable(),

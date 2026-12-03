@@ -50,7 +50,9 @@ final class ProjectKpis
             ->when($this->filters['country_id'] ?? null, fn ($q, $v) => $q->where('country_id', $v))
             ->when($this->filters['implementer_id'] ?? null, fn ($q, $v) => $q->where('implementer_id', $v))
             ->when($this->filters['well_type_id'] ?? null, fn ($q, $v) => $q->where('well_type_id', $v))
-            ->when($this->filters['owner_id'] ?? null, fn ($q, $v) => $q->where('project_owner_id', $v));
+            ->when($this->filters['owner_id'] ?? null, fn ($q, $v) => $q->where('project_owner_id', $v))
+            // Welcome's year filter (the queues there follow the page's filters).
+            ->when($this->filters['year'] ?? null, fn ($q, $v) => DashboardFilters::year($q, (int) $v));
     }
 
     /** Wells closed in the period: "completed" is the closing date. */
