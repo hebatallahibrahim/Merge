@@ -22,29 +22,26 @@
     margin-inline-end: 0.75rem;
 }
 
-/* Centred in the bar on wide screens, as in the design. Only from 1680px:
-   below that the centred bar covered the "Main Menu / System Settings"
-   trail, so it sits at the right instead. */
-@media (min-width: 1680px) {
-    .wms-top-menu {
-        position: absolute;
-        left: 50%;
-        top: 50%;
-        transform: translate(-50%, -50%);
-        margin: 0;
-    }
-}
-
 /* The menu is drawn after the search and avatar box (outside the part
    Filament keeps between page changes); put it back in front of it. */
 .fi-topbar:has(> .wms-top-menu) > .wms-top-menu {
     order: 1;
+    flex: none;
     margin-inline-start: auto;
 }
 
 .fi-topbar:has(> .wms-top-menu) > .fi-topbar-end {
     order: 2;
     margin-inline-start: 0;
+}
+
+/* Centred on wide screens, as in the design, but in the space left between
+   the "Main Menu / ..." trail and the search: pinned to the middle of the
+   bar it covered the search box (client, 3 December 2026). */
+@media (min-width: 1680px) {
+    .fi-topbar:has(> .wms-top-menu) > .wms-top-menu {
+        margin-inline: auto;
+    }
 }
 
 .wms-top-menu-btn {
