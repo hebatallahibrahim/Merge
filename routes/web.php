@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\ChooseLocationController;
+use App\Http\Controllers\PartnerAgreementController;
 use App\Http\Controllers\PrintAgreementController;
 use App\Http\Controllers\PrintFieldFormController;
 use App\Http\Controllers\PrintProjectReportController;
@@ -29,6 +30,15 @@ Route::get('/admin/projects/{project}/reports/{report}/print', PrintProjectRepor
 Route::get('/admin/field-forms/{record}/print', PrintFieldFormController::class)
     ->middleware('auth')
     ->name('field-forms.print');
+
+// A partner's annual agreement, to print, and its signed copy. Staff only;
+// the controller checks the policy.
+Route::get('/admin/partner-agreements/{agreement}/print', [PartnerAgreementController::class, 'print'])
+    ->middleware('auth')
+    ->name('partner-agreements.print');
+Route::get('/admin/partner-agreements/{agreement}/file', [PartnerAgreementController::class, 'file'])
+    ->middleware('auth')
+    ->name('partner-agreements.file');
 
 // The Welcome page's figures for its filters, to print or save as PDF.
 // Staff only; the controller refuses partners.

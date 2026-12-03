@@ -11,6 +11,10 @@
         @endif
     </dd>
 
+    @php($annual = $contract->annualAgreement())
+    <dt style="font-weight:600">Annual agreement</dt>
+    <dd style="margin:0">{{ $annual?->displayName() ?? 'None on record' }}</dd>
+
     <dt style="font-weight:600">Specifications</dt>
     <dd style="margin:0;white-space:pre-line">{{ $contract->specifications ?: '—' }}</dd>
 </dl>

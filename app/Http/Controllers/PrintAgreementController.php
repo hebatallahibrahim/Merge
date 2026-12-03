@@ -25,6 +25,8 @@ class PrintAgreementController extends Controller
             'contract' => $contract,
             'project' => $contract->project,
             'partner' => $contract->implementer,
+            // The partner's annual agreement it falls under (3 December 2026).
+            'annual' => $contract->annualAgreement(),
             'charity' => config('wms.agreement.charity'),
             'title' => config('wms.agreement.title'),
             'terms' => config('wms.agreement.terms', []),

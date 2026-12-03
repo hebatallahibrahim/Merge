@@ -95,6 +95,17 @@
         <h2>Price and term</h2>
         <table class="facts">
             <tr><th>Price</th><td><strong>{{ $contract->currency }} {{ number_format((float) $contract->contracted_price, 2) }}</strong></td></tr>
+            <tr>
+                <th>Annual agreement</th>
+                <td>
+                    @if ($annual)
+                        {{ $annual->displayName() }}
+                        <br><small>{{ $annual->valid_from->format('d M Y') }} to {{ $annual->valid_to->format('d M Y') }}</small>
+                    @else
+                        None on record
+                    @endif
+                </td>
+            </tr>
             <tr><th>Work starts</th><td>{{ $contract->starts_on?->format('d M Y') ?? 'To be set' }}</td></tr>
             <tr><th>Work ends</th><td>{{ $contract->ends_on?->format('d M Y') ?? 'To be set' }}</td></tr>
             @if ($contract->durationDays() !== null)

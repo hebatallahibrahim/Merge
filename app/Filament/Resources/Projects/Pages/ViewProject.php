@@ -199,6 +199,16 @@ class ViewProject extends ViewRecord
                     ->url(fn (): ?string => $contract() ? route('agreements.print', $contract()) : null)
                     ->openUrlInNewTab(),
 
+                // The partner's annual agreement this one falls under
+                // (3 December 2026). Staff only, as the partner's tab is.
+                Action::make('annualAgreement')
+                    ->label(fn (): string => 'Annual agreement '.($contract()?->annualAgreement()?->code ?? ''))
+                    ->icon('heroicon-o-calendar-days')
+                    ->visible(fn (): bool => ! (auth()->user()?->isPartner() ?? true)
+                        && $contract()?->annualAgreement() !== null)
+                    ->url(fn (): ?string => ($annual = $contract()?->annualAgreement()) ? route('partner-agreements.print', $annual) : null)
+                    ->openUrlInNewTab(),
+
                 Action::make('editAgreement')
                     ->label('Edit terms')
                     ->icon('heroicon-o-pencil-square')
