@@ -235,9 +235,9 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::TOPBAR_END,
                 fn(): View => view('crs.filament.components.module-menu'),
             )
-            // Move between the CRS and the wells (one sign-in).
+            // "Water Wells | CRS" by the logo, the same in both modules (one sign-in).
             ->renderHook(
-                PanelsRenderHook::USER_MENU_BEFORE,
+                PanelsRenderHook::TOPBAR_LOGO_AFTER,
                 fn (): View => view('platform.module-switcher'),
             )
             ->databaseNotifications(livewireComponent: AdminDatabaseNotifications::class)

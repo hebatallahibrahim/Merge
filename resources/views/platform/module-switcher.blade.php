@@ -1,29 +1,62 @@
-{{-- Top bar of both panels: move between the modules this person may open. Hidden with only one. --}}
+{{--
+    Top bar of both panels, by the logo: "Water Wells | CRS", the module in
+    use highlighted, the other one click away. A ⊞ icon with a menu was too
+    hidden for staff (client, 4 December 2026). Only for people who open both.
+    Styled here, not in a theme: the two panels build separate stylesheets.
+--}}
 @php
     $user = auth()->user();
     $modules = $user instanceof \App\Models\User ? $user->modules() : [];
     $current = filament()->getCurrentPanel()?->getId();
+    // Always in the same order, whichever module is open.
+    $ordered = array_values(array_filter(
+        [\App\Platform\Module::Wells, \App\Platform\Module::Crs],
+        fn (\App\Platform\Module $m): bool => in_array($m, $modules, true),
+    ));
 @endphp
 
-@if (count($modules) > 1)
-    <x-filament::dropdown placement="bottom-end" teleport>
-        <x-slot name="trigger">
-            <button type="button" class="platform-switcher-trigger" aria-label="Switch module" title="Switch module"
-                style="display:inline-flex;align-items:center;justify-content:center;width:2.25rem;height:2.25rem;border-radius:.5rem;color:rgb(107 114 128)">
-                <x-filament::icon icon="heroicon-o-squares-2x2" class="h-5 w-5" />
-            </button>
-        </x-slot>
+@if (count($ordered) > 1)
+    <style>
+        .platform-switch {
+            display: inline-flex;
+            flex: none;
+            align-items: center;
+            gap: 2px;
+            margin-inline: 0.5rem;
+            padding: 3px;
+            border-radius: 9999px;
+            border: 1px solid #e8e4da;
+            background-color: #ffffff;
+        }
 
-        <x-filament::dropdown.list>
-            @foreach ($modules as $module)
-                <x-filament::dropdown.list.item tag="a" :href="$module->url()" :color="$module->value === $current ? 'primary' : 'gray'"
-                    :icon="$module->value === $current ? 'heroicon-m-check' : null">
-                    {{ $module->label() }}
-                </x-filament::dropdown.list.item>
-            @endforeach
-            <x-filament::dropdown.list.item tag="a" :href="route('home')" icon="heroicon-o-home" color="gray">
-                All modules
-            </x-filament::dropdown.list.item>
-        </x-filament::dropdown.list>
-    </x-filament::dropdown>
+        .platform-switch-tab {
+            padding: 0.3125rem 0.875rem;
+            border-radius: 9999px;
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1.25rem;
+            white-space: nowrap;
+            color: #403a31;
+            transition: background-color 150ms;
+        }
+
+        a.platform-switch-tab:hover {
+            background-color: #f5f0e3;
+        }
+
+        .platform-switch-tab.is-current {
+            background-color: #ffc900;
+            color: #1f1f1f;
+        }
+    </style>
+
+    <nav class="platform-switch" aria-label="Switch module">
+        @foreach ($ordered as $module)
+            @if ($module->value === $current)
+                <span class="platform-switch-tab is-current" aria-current="page">{{ $module->shortLabel() }}</span>
+            @else
+                <a href="{{ $module->url() }}" class="platform-switch-tab" title="Go to {{ $module->label() }}">{{ $module->shortLabel() }}</a>
+            @endif
+        @endforeach
+    </nav>
 @endif

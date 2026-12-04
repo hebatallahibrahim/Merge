@@ -21,6 +21,15 @@ enum Module: string
         };
     }
 
+    /** The tab in the top bar's switch: short, so both fit by the logo. */
+    public function shortLabel(): string
+    {
+        return match ($this) {
+            self::Crs => 'CRS',
+            self::Wells => 'Water Wells',
+        };
+    }
+
     public function tagline(): string
     {
         return match ($this) {

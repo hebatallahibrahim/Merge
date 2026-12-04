@@ -86,13 +86,18 @@ class SharedSignInTest extends TestCase
     public function test_the_switcher_shows_in_the_wells_for_someone_with_both(): void
     {
         $this->actingAs($this->account(UserRole::Administrator, 'super_admin'))
-            ->get('/wells')->assertOk()->assertSee('Switch module');
+            ->get('/wells')->assertOk()->assertSee('Switch module')
+            // Named tabs, the open module highlighted and the other a link.
+            ->assertSee('<span class="platform-switch-tab is-current" aria-current="page">Water Wells</span>', escape: false)
+            ->assertSee('href="'.url('/crs').'" class="platform-switch-tab"', escape: false);
     }
 
     public function test_the_switcher_shows_in_the_crs_for_someone_with_both(): void
     {
         $this->actingAs($this->account(UserRole::Administrator, 'super_admin'))
-            ->get('/crs')->assertOk()->assertSee('Switch module');
+            ->get('/crs')->assertOk()->assertSee('Switch module')
+            ->assertSee('<span class="platform-switch-tab is-current" aria-current="page">CRS</span>', escape: false)
+            ->assertSee('href="'.url('/wells').'" class="platform-switch-tab"', escape: false);
     }
 
     public function test_the_switcher_is_hidden_with_one_module(): void
