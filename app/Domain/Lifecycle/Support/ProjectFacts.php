@@ -48,6 +48,9 @@ final class ProjectFacts
 
     public bool $reconciled = false;
 
+    /** Finance has started the final reconciliation, or submitted it for approval. */
+    public bool $reconciliationOpen = false;
+
     /** @var list<string> template keys of emails sent about this well */
     public array $emailsSent = [];
 
@@ -101,7 +104,8 @@ final class ProjectFacts
         $f->anyPayment = $payments->isNotEmpty();
         $f->paidOut = (float) $payments->where('direction', ProjectPayment::DIRECTION_OUT)->sum('amount');
 
-        $f->reconciled = $project->reconciliations()->exists();
+        $f->reconciled = $project->isReconciled();
+        $f->reconciliationOpen = $project->reconciliationStatus()->isOpen();
 
         $f->emailsSent = DonorCommunication::query()
             ->where('status', DonorCommunication::STATUS_SENT)

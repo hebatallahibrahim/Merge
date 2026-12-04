@@ -184,8 +184,8 @@ final class WaterWellSteps
                 }),
 
             // 12. Financial Reconciliation & Final Reporting
-            new LifecycleStep('ww_final_reconciliation', 'Final Expenditure Reconciliation', $S::FinancialReconciliationFinalReporting, 'Finance records the final reconciliation.',
-                fn (ProjectFacts $f) => $f->reconciled ? StepStatus::Completed : null),
+            new LifecycleStep('ww_final_reconciliation', 'Final Expenditure Reconciliation', $S::FinancialReconciliationFinalReporting, 'Finance prepares the final reconciliation and a second person approves it.',
+                fn (ProjectFacts $f) => $f->reconciled ? StepStatus::Completed : ($f->reconciliationOpen ? StepStatus::InProgress : null)),
             new LifecycleStep('ww_outstanding_payments', 'Outstanding Payments Review', $S::FinancialReconciliationFinalReporting, 'Every installment of the contract is paid to the partner.',
                 fn (ProjectFacts $f) => match (true) {
                     (float) $f->project->contracted_amount > 0 && $f->paidOut >= (float) $f->project->contracted_amount => StepStatus::Completed,

@@ -53,7 +53,7 @@ final class KpiExport
         $sheet->fromArray([
             'Project ID', 'Stage', 'Status', 'Country', 'District', 'Village', 'Well type', 'Partner', 'Owner',
             'Next action', 'Next action due', 'Stage target', 'Received on', 'Completed', 'Closed', 'Archived',
-            'Budget', 'Received', 'Committed', 'Paid', 'Expenses', 'Gap', 'Surplus / shortfall', 'Currency',
+            'Approved Budget', 'Funds Received', 'Committed Amount', 'Paid to Partner', 'Other Expenses', 'Funding Gap', 'Available Balance', 'Currency',
         ], null, 'A1');
 
         $row = 2;

@@ -20,10 +20,11 @@ enum PaymentStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::NotFunded => 'Not funded',
-            self::PartiallyFunded => 'Partially funded',
-            self::ReadyForExecution => round(self::threshold() * 100).'% funded',
-            self::FullyFunded => '100% funded',
+            self::NotFunded => 'Not Funded',
+            self::PartiallyFunded => 'Partially Funded',
+            self::ReadyForExecution => round(self::threshold() * 100).'% Funded',
+            // Set on its own once the funds received reach the contract price.
+            self::FullyFunded => 'Fully Funded',
         };
     }
 

@@ -48,7 +48,7 @@ final class WellReport
     public const DEFAULT_COLUMNS = ['project_id', 'stage', 'country', 'well_type', 'partner', 'funding', 'received_on'];
 
     /** Amounts, shown with two decimals on screen. */
-    public const MONEY_COLUMNS = ['budget', 'received', 'committed', 'paid', 'expenses', 'gap', 'balance'];
+    public const MONEY_COLUMNS = ['budget', 'received', 'committed', 'paid', 'expenses', 'spent', 'gap', 'balance'];
 
     /** How a well came in, in words. */
     public const SOURCES = ['gift' => 'From a gift', 'manual' => 'Entered manually', 'imported' => 'Imported'];
@@ -66,7 +66,7 @@ final class WellReport
             'well_type_id' => ['label' => 'Well type', 'options' => fn (): array => WellType::orderBy('name')->pluck('name', 'id')->all()],
             'implementer_id' => ['label' => 'Partner', 'options' => fn (): array => Implementer::orderBy('name')->pluck('name', 'id')->all()],
             'status' => ['label' => 'Stage', 'options' => fn (): array => self::stages()],
-            'payment_status' => ['label' => 'Funding', 'options' => fn (): array => collect(PaymentStatus::cases())->mapWithKeys(fn (PaymentStatus $c): array => [$c->value => $c->label()])->all()],
+            'payment_status' => ['label' => 'Funding Status', 'options' => fn (): array => collect(PaymentStatus::cases())->mapWithKeys(fn (PaymentStatus $c): array => [$c->value => $c->label()])->all()],
             'entry_source' => ['label' => 'Source', 'options' => fn (): array => self::SOURCES],
             'project_owner_id' => ['label' => 'Owner', 'options' => fn (): array => User::orderBy('name')->get()->reject(fn (User $u): bool => $u->isPartner())->pluck('name', 'id')->all()],
             'archived' => ['label' => 'Archived', 'options' => fn (): array => ['no' => 'Not archived', 'yes' => 'Archived only']],
@@ -142,15 +142,17 @@ final class WellReport
                 'lifecycle_delayed' => ['label' => 'Delayed', 'value' => fn (Project $p) => LifecycleDelay::isDelayed($p) ? 'Yes' : 'No'],
             ],
             'Financial' => [
-                'funding' => ['label' => 'Funding', 'value' => fn (Project $p) => $p->payment_status?->label()],
+                'funding' => ['label' => 'Funding Status', 'value' => fn (Project $p) => $p->payment_status?->label()],
                 'currency' => ['label' => 'Currency', 'value' => $money('currency')],
-                'budget' => ['label' => 'Budget', 'value' => $money('budget')],
-                'received' => ['label' => 'Received', 'value' => $money('received')],
-                'committed' => ['label' => 'Committed', 'value' => $money('committed')],
-                'paid' => ['label' => 'Paid', 'value' => $money('paid')],
-                'expenses' => ['label' => 'Expenses', 'value' => $money('expenses')],
-                'gap' => ['label' => 'Funding gap', 'value' => $money('gap')],
-                'balance' => ['label' => 'Surplus / shortfall', 'value' => $money('balance')],
+                'budget' => ['label' => 'Approved Budget', 'value' => $money('budget')],
+                'received' => ['label' => 'Funds Received', 'value' => $money('received')],
+                'committed' => ['label' => 'Committed Amount', 'value' => $money('committed')],
+                'paid' => ['label' => 'Paid to Partner', 'value' => $money('paid')],
+                'expenses' => ['label' => 'Other Expenses', 'value' => $money('expenses')],
+                'spent' => ['label' => 'Actual Expenditure', 'value' => $money('spent')],
+                'gap' => ['label' => 'Funding Gap', 'value' => $money('gap')],
+                'balance' => ['label' => 'Available Balance', 'value' => $money('balance')],
+                'reconciliation' => ['label' => 'Reconciliation Status', 'value' => fn (Project $p) => $p->reconciliationStatus()->label()],
             ],
             'Engineering' => [
                 'actual_depth' => ['label' => 'Depth (m)', 'value' => fn (Project $p) => $p->actual_depth],

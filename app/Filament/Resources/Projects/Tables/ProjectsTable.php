@@ -155,7 +155,7 @@ class ProjectsTable
                     ->toggleable(),
 
                 TextColumn::make('lifecycle_since')
-                    ->label('At step since')
+                    ->label('At Step Since')
                     ->since()
                     ->dateTimeTooltip('d M Y')
                     ->color(fn (?Project $record): string => LifecycleDelay::isDelayed($record) ? 'danger' : 'gray')
@@ -166,7 +166,7 @@ class ProjectsTable
                 TextColumn::make('projectOwner.name')->label('Owner')->placeholder('—')->toggleable()->hidden(self::forPartner(...)),
 
                 TextColumn::make('payment_status')
-                    ->label('Funding')
+                    ->label('Funding Status')
                     ->hidden(self::forPartner(...))
                     ->badge()
                     // A finished well keeps its last funding status, which read
@@ -203,8 +203,8 @@ class ProjectsTable
                     ->multiple()
                     ->hidden(self::forPartner(...))
                     ->options([
-                        'gift' => 'From a gift',
-                        'manual' => 'Entered manually',
+                        'gift' => 'From a Gift',
+                        'manual' => 'Entered Manually',
                         'imported' => 'Imported',
                     ]),
 
@@ -248,17 +248,17 @@ class ProjectsTable
                     ->options(WaterWellSteps::options()),
 
                 SelectFilter::make('lifecycle_step_status')
-                    ->label('Step status')
+                    ->label('Step Status')
                     ->multiple()
                     ->options(StepStatus::options()),
 
                 Filter::make('lifecycle_delayed')
-                    ->label('Delayed at their step')
+                    ->label('Delayed at Their Step')
                     ->toggle()
                     ->query(fn (Builder $query): Builder => LifecycleDelay::constrain($query)),
 
                 SelectFilter::make('payment_status')
-                    ->label('Funding')
+                    ->label('Funding Status')
                     ->multiple()
                     ->hidden(self::forPartner(...))
                     ->options(fn (): array => collect(PaymentStatus::cases())
@@ -268,11 +268,11 @@ class ProjectsTable
                 SelectFilter::make('engineering')
                     ->label('Engineering')
                     ->options([
-                        'approved' => 'All gates approved',
-                        'outstanding' => 'Gates outstanding',
-                        'submitted' => 'Waiting for approval',
-                        'rejected' => 'Sent back',
-                        'none' => 'No approval gates',
+                        'approved' => 'All Gates Approved',
+                        'outstanding' => 'Gates Outstanding',
+                        'submitted' => 'Waiting for Approval',
+                        'rejected' => 'Sent Back',
+                        'none' => 'No Approval Gates',
                     ])
                     ->query(fn (Builder $query, array $data): Builder => self::filterEngineering($query, $data['value'] ?? null)),
 
@@ -296,12 +296,12 @@ class ProjectsTable
 
                 // The date the well was received, as in the Received column.
                 Filter::make('received')
-                    ->label('Date received')
+                    ->label('Date Received')
                     // The gift's date, which partners don't see in the list either.
                     ->hidden(self::forPartner(...))
                     ->schema([
-                        DatePicker::make('from')->label('Received from'),
-                        DatePicker::make('until')->label('Received until'),
+                        DatePicker::make('from')->label('Received From'),
+                        DatePicker::make('until')->label('Received Until'),
                     ])
                     ->columns(2)
                     ->columnSpanFull()
@@ -331,12 +331,12 @@ class ProjectsTable
                     ->falseLabel('Not archived'),
 
                 Filter::make('awaiting_country')
-                    ->label('Awaiting country')
+                    ->label('Awaiting Country')
                     ->hidden(self::forPartner(...))
                     ->query(fn (Builder $q) => $q->whereNull('country_id')),
 
                 Filter::make('ready_for_execution')
-                    ->label('70% or more funded')
+                    ->label('70% or More Funded')
                     ->hidden(self::forPartner(...))
                     ->query(fn (Builder $q) => $q->whereIn('payment_status', [
                         PaymentStatus::ReadyForExecution->value,
@@ -359,7 +359,7 @@ class ProjectsTable
                     ->action(fn (HasTable $livewire) => KpiExport::projectsDownload($livewire->getFilteredTableQuery())),
 
                 Action::make('importHistorical')
-                    ->label('Import historical projects')
+                    ->label('Import Historical Projects')
                     ->icon('heroicon-o-arrow-up-tray')
                     ->color('gray')
                     // Creates projects in bulk, so it belongs to whoever runs
@@ -377,7 +377,7 @@ class ProjectsTable
                             ->directory('imports')
                             ->required(),
                         Toggle::make('dry_run')
-                            ->label('Check only, do not save')
+                            ->label('Check Only, Do Not Save')
                             ->default(true)
                             ->helperText('Leave on for the first run to see what it makes of the file.'),
                     ])
@@ -521,7 +521,7 @@ class ProjectsTable
             report($e);
 
             Notification::make()->danger()
-                ->title('The email could not be sent')
+                ->title('The Email Could Not Be Sent')
                 ->body('Nothing was recorded. Check the site\'s mail settings, then try again.')
                 ->persistent()
                 ->send();
@@ -534,7 +534,7 @@ class ProjectsTable
         }
 
         $sent = Notification::make()->success()
-            ->title('Email sent to '.$data['email'])
+            ->title('Email Sent to '.$data['email'])
             ->body('The project moves on by itself when they choose.');
 
         // While testing, the email may never leave the site (no mail server
@@ -570,9 +570,9 @@ class ProjectsTable
             // partner or one of the charity's offices a link to choose it
             // on a map, and the project moves on by itself when they do.
             Action::make('assignCountry')
-                ->label('Choose location')
+                ->label('Choose Location')
                 ->icon('heroicon-o-map-pin')
-                ->modalHeading('Choose location')
+                ->modalHeading('Choose Location')
                 ->modalDescription(function (?Project $record): string {
                     $last = $record?->locationRequests()->first();
 
@@ -598,7 +598,7 @@ class ProjectsTable
                     Radio::make('how')
                         ->label('How do you want to set it?')
                         ->options([
-                            self::MANUAL => 'Enter it here',
+                            self::MANUAL => 'Enter It Here',
                             self::BY_EMAIL => 'Send an email to choose it on a map',
                         ])
                         ->descriptions([
@@ -612,9 +612,9 @@ class ProjectsTable
                         Select::make('method')
                             ->label('How was this decided?')
                             ->options([
-                                AssignCountry::DIRECT => 'Donor selected it',
-                                AssignCountry::BY_MANAGER => 'Assigned by programme manager',
-                                AssignCountry::WAITING_LIST => 'Taken from the waiting list',
+                                AssignCountry::DIRECT => 'Donor Selected It',
+                                AssignCountry::BY_MANAGER => 'Assigned by Programme Manager',
+                                AssignCountry::WAITING_LIST => 'Taken from the Waiting List',
                             ])
                             ->default(AssignCountry::BY_MANAGER)
                             ->required()
@@ -629,7 +629,7 @@ class ProjectsTable
                             // Provinces and cities are not all on file, so a new
                             // one can be added from here instead of leaving it out.
                             Select::make('region_id')
-                                ->label('Province / city')
+                                ->label('Province / City')
                                 ->options(fn (callable $get): array => $get('country_id')
                                     ? Region::where('country_id', $get('country_id'))
                                         ->orderBy('name')->pluck('name', 'id')->all()
@@ -637,13 +637,13 @@ class ProjectsTable
                                 ->searchable()
                                 ->placeholder('Whole country')
                                 ->disabled(fn (callable $get): bool => blank($get('country_id')))
-                                ->createOptionForm([TextInput::make('name')->label('Province or city')->required()->maxLength(255)])
+                                ->createOptionForm([TextInput::make('name')->label('Province or City')->required()->maxLength(255)])
                                 ->createOptionUsing(fn (array $data, callable $get): int => Region::firstOrCreate([
                                     'country_id' => $get('country_id'),
                                     'name' => trim($data['name']),
                                 ])->getKey()),
                             TextInput::make('village')
-                                ->label('Village / site')
+                                ->label('Village / Site')
                                 ->maxLength(255)
                                 ->columnSpanFull(),
                             TextInput::make('latitude')
@@ -667,7 +667,7 @@ class ProjectsTable
                             ->live()
                             ->afterStateUpdated(fn (?string $state, callable $set) => $set('email', self::partnerEmail($state))),
                         TextInput::make('email')
-                            ->label('Send to')
+                            ->label('Send To')
                             ->helperText('The partner\'s email is filled in; for an office, type its address.')
                             ->email()
                             ->required()
@@ -697,14 +697,14 @@ class ProjectsTable
                     }
 
                     Notification::make()->success()
-                        ->title('Location saved')
+                        ->title('Location Saved')
                         ->send();
                 }),
 
             // Testing only: the same button the choose-location email carries,
             // so the cycle can be tried without a mailbox.
             Action::make('openLocationLink')
-                ->label('Open choose-location link (test)')
+                ->label('Open Choose-Location Link (Test)')
                 ->icon('heroicon-o-arrow-top-right-on-square')
                 ->color('gray')
                 ->visible(fn (?Project $r): bool => $r !== null && config('wms.test_tools')
@@ -719,7 +719,7 @@ class ProjectsTable
                     ? route('choose-location.show', $token) : null, shouldOpenInNewTab: true),
 
             Action::make('signContract')
-                ->label('Contract partner')
+                ->label('Contract Partner')
                 ->icon('heroicon-o-document-check')
                 ->modalDescription('Chooses the partner and signs the contract in one step. The price is copied from the partner\'s agreed rate and does not change afterwards.')
                 ->visible(fn (?Project $r): bool => $r !== null
@@ -737,12 +737,12 @@ class ProjectsTable
                         ->helperText('Only partners registered in this country.'),
                     TextInput::make('project_title')->maxLength(255),
                     Textarea::make('specifications')->rows(3),
-                    Textarea::make('plaque_details')->label('Plaque details')->rows(2),
+                    Textarea::make('plaque_details')->label('Plaque Details')->rows(2),
                     // The agreement's term, which the partner accepts with it.
-                    DatePicker::make('starts_on')->label('Work starts'),
-                    DatePicker::make('ends_on')->label('Work ends')->afterOrEqual('starts_on'),
+                    DatePicker::make('starts_on')->label('Work Starts'),
+                    DatePicker::make('ends_on')->label('Work Ends')->afterOrEqual('starts_on'),
                     TextInput::make('override_price')
-                        ->label('Price override')
+                        ->label('Price Override')
                         ->numeric()->prefix('$')->minValue(1)
                         ->helperText('Only where no agreement is on file. Normally left empty.'),
                 ])
@@ -764,7 +764,7 @@ class ProjectsTable
                     }
 
                     Notification::make()->success()
-                        ->title('Contract signed')
+                        ->title('Contract Signed')
                         ->body(filled($data['override_price'] ?? null)
                             ? 'Price set by hand: $'.number_format((float) $data['override_price'], 2).'.'
                             : 'Price locked at today\'s agreed rate.')
@@ -772,7 +772,7 @@ class ProjectsTable
                 }),
 
             Action::make('recordFunding')
-                ->label('Record funds received')
+                ->label('Record Funds Received')
                 ->icon('heroicon-o-banknotes')
                 ->color('info')
                 ->visible(fn (?Project $r): bool => $r !== null && (auth()->user()?->can('recordPayment', $r) ?? false) && ! $r->status->isTerminal())
@@ -792,7 +792,7 @@ class ProjectsTable
                     }
 
                     Notification::make()->success()
-                        ->title('Funding recorded')
+                        ->title('Funding Recorded')
                         ->body('Funding status recalculated.')
                         ->send();
                 }),
@@ -801,7 +801,7 @@ class ProjectsTable
             // a bright button that only answered with an error was the most
             // confusing thing on the project page.
             Action::make('startExecution')
-                ->label('Start drilling')
+                ->label('Start Drilling')
                 ->icon('heroicon-o-play')
                 ->color(fn (?Project $r): string => $r !== null && self::drillingBlockers($r) === [] ? 'success' : 'gray')
                 ->disabled(fn (?Project $r): bool => $r === null || self::drillingBlockers($r) !== [])
@@ -816,11 +816,11 @@ class ProjectsTable
                         return;
                     }
 
-                    Notification::make()->success()->title('Execution started')->send();
+                    Notification::make()->success()->title('Execution Started')->send();
                 }),
 
             Action::make('toConstruction')
-                ->label('Move to construction')
+                ->label('Move to Construction')
                 ->icon('heroicon-o-arrow-right')
                 ->requiresConfirmation()
                 ->modalDescription('Construction waits for the post-drilling technical review to be approved.')
@@ -830,11 +830,11 @@ class ProjectsTable
                         return;
                     }
 
-                    Notification::make()->success()->title('Moved to construction')->send();
+                    Notification::make()->success()->title('Moved to Construction')->send();
                 }),
 
             Action::make('toInauguration')
-                ->label('Move to inauguration')
+                ->label('Move to Inauguration')
                 ->icon('heroicon-o-sparkles')
                 ->requiresConfirmation()
                 ->visible(fn (?Project $r): bool => $r !== null && (auth()->user()?->can('manageLifecycle', $r) ?? false) && $r->status instanceof Construction)
@@ -843,11 +843,11 @@ class ProjectsTable
                         return;
                     }
 
-                    Notification::make()->success()->title('Moved to inauguration')->send();
+                    Notification::make()->success()->title('Moved to Inauguration')->send();
                 }),
 
             Action::make('close')
-                ->label('Close project')
+                ->label('Close Project')
                 ->icon('heroicon-o-check-circle')
                 ->color('success')
                 ->visible(fn (?Project $r): bool => $r !== null && (auth()->user()?->can('manageLifecycle', $r) ?? false) && $r->status instanceof Inauguration)
@@ -858,11 +858,11 @@ class ProjectsTable
                         return;
                     }
 
-                    Notification::make()->success()->title('Project closed')->send();
+                    Notification::make()->success()->title('Project Closed')->send();
                 }),
 
             Action::make('cancel')
-                ->label('Cancel / reallocate')
+                ->label('Cancel / Reallocate')
                 ->icon('heroicon-o-x-circle')
                 ->color('danger')
                 ->visible(fn (?Project $r): bool => $r !== null && (auth()->user()?->can('manageLifecycle', $r) ?? false) && ! $r->status->isTerminal())
@@ -871,7 +871,7 @@ class ProjectsTable
                         ->required()->rows(3)
                         ->helperText('E.g. hydrogeological survey did not recommend drilling.'),
                     Select::make('reallocated_to_project_id')
-                        ->label('Reallocate funds to')
+                        ->label('Reallocate Funds To')
                         // A closed or cancelled well cannot spend the money, so
                         // it is never offered as the destination.
                         ->options(fn (?Project $record): array => Project::query()
@@ -894,7 +894,7 @@ class ProjectsTable
                         return;
                     }
 
-                    Notification::make()->warning()->title('Project cancelled')->send();
+                    Notification::make()->warning()->title('Project Cancelled')->send();
                 }),
         ];
     }

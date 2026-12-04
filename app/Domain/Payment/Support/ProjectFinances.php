@@ -24,15 +24,40 @@ use App\Domain\Project\Models\Project;
  *   variance    spent against budget, as an amount and a share
  *   balance     received less spent: a surplus, or a shortfall if negative
  *
+ *   net donation  the gift less the admin fee (not the budget: the two are
+ *                 set apart, client, 4 December 2026)
+ *   refunded      money returned to donors, already taken off received
+ *
  * Everything is in the well's own currency. Mixing currencies across
  * wells is still a question for the client.
  */
 final class ProjectFinances
 {
     /**
-     * @return array{gift: ?float, admin_fee: ?float, budget: ?float, received: float, committed: ?float,
-     *               paid: float, expenses: float, spent: float, gap: ?float, to_pay: ?float,
-     *               variance: ?float, variance_share: ?float, balance: float, currency: string}
+     * The figures' names on screen and in exports, in the client's words
+     * (Finance review, 4 December 2026).
+     */
+    public const LABELS = [
+        'gift' => 'Donation',
+        'admin_fee' => 'Administrative Fee',
+        'net_donation' => 'Net Donation',
+        'budget' => 'Approved Budget',
+        'received' => 'Funds Received',
+        'refunded' => 'Refunded to Donor',
+        'gap' => 'Funding Gap',
+        'committed' => 'Committed Amount',
+        'paid' => 'Paid to Partner',
+        'expenses' => 'Other Expenses',
+        'spent' => 'Actual Expenditure',
+        'to_pay' => 'Still to Pay Partner',
+        'variance' => 'Over Budget By',
+        'balance' => 'Available Balance',
+    ];
+
+    /**
+     * @return array{gift: ?float, admin_fee: ?float, net_donation: ?float, budget: ?float, received: float,
+     *               refunded: float, committed: ?float, paid: float, expenses: float, spent: float, gap: ?float,
+     *               to_pay: ?float, variance: ?float, variance_share: ?float, balance: float, currency: string}
      */
     public static function of(Project $project): array
     {
@@ -50,12 +75,19 @@ final class ProjectFinances
         $expenses = $sums[ProjectPayment::DIRECTION_EXPENSE] ?? 0.0;
         $spent = round($paid + $expenses, 2);
         $variance = $budget !== null ? round($spent - $budget, 2) : null;
+        $adminFee = $project->admin_fee !== null ? (float) $project->admin_fee : null;
+        $refunded = round(abs((float) $project->payments()
+            ->where('direction', ProjectPayment::DIRECTION_IN)
+            ->where('adjustment_type', ProjectPayment::ADJUSTMENT_REFUND)
+            ->sum('amount')), 2);
 
         return [
             'gift' => $gift !== null ? round($gift, 2) : null,
-            'admin_fee' => $project->admin_fee !== null ? (float) $project->admin_fee : null,
+            'admin_fee' => $adminFee,
+            'net_donation' => $gift !== null ? round($gift - ($adminFee ?? 0), 2) : null,
             'budget' => $budget,
             'received' => $received,
+            'refunded' => $refunded,
             'committed' => $committed,
             'paid' => $paid,
             'expenses' => $expenses,

@@ -17,6 +17,7 @@ use App\Domain\Lifecycle\Models\ProjectLifecycleEvent;
 use App\Domain\Lifecycle\Models\ProjectLifecycleStep;
 use App\Domain\Payment\Models\FinancialReconciliation;
 use App\Domain\Payment\Models\ProjectPayment;
+use App\Domain\Payment\Support\ReconciliationStatus;
 use App\Domain\Project\States\ProjectState;
 use App\Domain\Report\Models\ProjectReport;
 use App\Models\User;
@@ -108,6 +109,7 @@ class Project extends Model
             'approved_budget' => 'decimal:2',
             'closed_on_time' => 'boolean',
             'admin_fee' => 'decimal:2',
+            'admin_fee_rate' => 'decimal:2',
             'budget_approved_at' => 'datetime',
             'stage_target_date' => 'date',
             'country_assigned_at' => 'datetime',
@@ -205,6 +207,18 @@ class Project extends Model
     public function reconciliations(): HasMany
     {
         return $this->hasMany(FinancialReconciliation::class)->latest('id');
+    }
+
+    /** Where the final reconciliation stands: its newest row, or not started. */
+    public function reconciliationStatus(): ReconciliationStatus
+    {
+        return $this->reconciliations()->first(['id', 'status'])?->status ?? ReconciliationStatus::Pending;
+    }
+
+    /** Reconciled and closed: approved by a second person in Finance. */
+    public function isReconciled(): bool
+    {
+        return $this->reconciliations()->closed()->exists();
     }
 
     public function budgetApprovedBy(): BelongsTo

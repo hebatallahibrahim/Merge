@@ -91,7 +91,7 @@ final class ProjectKpis
         $onHold = $active->filter(fn (Project $p): bool => WorkStatus::of($p) === WorkStatus::OnHold);
 
         // Cost variance on reconciled wells in scope, latest reconciliation each.
-        $variances = FinancialReconciliation::whereIn('project_id', $all->pluck('id'))
+        $variances = FinancialReconciliation::closed()->whereIn('project_id', $all->pluck('id'))
             ->orderByDesc('id')->get()->unique('project_id')
             ->map(fn (FinancialReconciliation $r): ?float => $r->figures['variance_share'] ?? null)
             ->filter(fn ($v): bool => $v !== null);

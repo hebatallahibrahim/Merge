@@ -123,7 +123,7 @@ class ViewProject extends ViewRecord
             // Edit form is for the team that runs the well (28 November 2026).
             FinancialDetails::action(
                 'financialDetails',
-                'Financial details',
+                'Financial Details',
                 fn () => $this->getRecord(),
                 fn (): bool => (auth()->user()?->can('recordPayment', $this->getRecord()) ?? false),
                 fn () => $this->refreshProject(),
@@ -154,7 +154,7 @@ class ViewProject extends ViewRecord
 
         return [
             Action::make('acceptAgreement')
-                ->label('Accept agreement')
+                ->label('Accept Agreement')
                 ->icon('heroicon-o-document-check')
                 ->color('primary')
                 ->visible(fn (): bool => $contract() !== null && ! $contract()->isAccepted()
@@ -175,7 +175,7 @@ class ViewProject extends ViewRecord
                         ->accepted()
                         ->required(),
                     TextInput::make('name')
-                        ->label('Your full name')
+                        ->label('Your Full Name')
                         ->default(fn (): ?string => auth()->user()?->name)
                         ->required()
                         ->maxLength(255),
@@ -187,13 +187,13 @@ class ViewProject extends ViewRecord
                         return;
                     }
 
-                    Notification::make()->success()->title('Agreement accepted')->send();
+                    Notification::make()->success()->title('Agreement Accepted')->send();
                     $this->refreshProject();
                 }),
 
             ActionGroup::make([
                 Action::make('printAgreement')
-                    ->label('Print agreement')
+                    ->label('Print Agreement')
                     ->icon('heroicon-o-printer')
                     ->visible(fn (): bool => auth()->user()?->can('viewAgreement', $this->getRecord()) ?? false)
                     ->url(fn (): ?string => $contract() ? route('agreements.print', $contract()) : null)
@@ -210,7 +210,7 @@ class ViewProject extends ViewRecord
                     ->openUrlInNewTab(),
 
                 Action::make('editAgreement')
-                    ->label('Edit terms')
+                    ->label('Edit Terms')
                     ->icon('heroicon-o-pencil-square')
                     ->visible(fn (): bool => auth()->user()?->can('manageLifecycle', $this->getRecord()) ?? false)
                     ->modalDescription(fn (): string => $contract()?->isAccepted()
@@ -222,9 +222,9 @@ class ViewProject extends ViewRecord
                     ->schema([
                         TextInput::make('project_title')->maxLength(255),
                         Textarea::make('specifications')->rows(5)->required(),
-                        Textarea::make('plaque_details')->label('Plaque details')->rows(2),
-                        DatePicker::make('starts_on')->label('Work starts')->required(),
-                        DatePicker::make('ends_on')->label('Work ends')->required()->afterOrEqual('starts_on'),
+                        Textarea::make('plaque_details')->label('Plaque Details')->rows(2),
+                        DatePicker::make('starts_on')->label('Work Starts')->required(),
+                        DatePicker::make('ends_on')->label('Work Ends')->required()->afterOrEqual('starts_on'),
                         TextInput::make('contracted_price')
                             ->label('Price')
                             ->numeric()->minValue(1)->required()
@@ -236,7 +236,7 @@ class ViewProject extends ViewRecord
                             return;
                         }
 
-                        Notification::make()->success()->title('Agreement saved')->send();
+                        Notification::make()->success()->title('Agreement Saved')->send();
                         $this->refreshProject();
                     }),
             ])

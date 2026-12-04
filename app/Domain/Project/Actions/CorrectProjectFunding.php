@@ -12,15 +12,27 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Corrects the funds received on a well: a mistyped amount, or money
- * refunded to the donor. Written as its own row with the reason, rather
- * than by editing the original, so the trail shows both; the funds held
- * and the funding status follow it.
+ * Adjusts the funds received on a well, with an audit trail (client,
+ * 4 December 2026: "Adjust Funds Received (With Audit Trail)").
+ *
+ * Two kinds, told apart on the row:
+ * - a Correction fixes a recording error, adding or taking away;
+ * - a Refund is money returned to the donor, a financial movement of its
+ *   own, always taken off.
+ *
+ * Each is its own row with the reason, the date and who made it, rather
+ * than an edit of the original, so the first entry and every adjustment
+ * stay on record. The funds held and the funding status follow it.
  */
 final readonly class CorrectProjectFunding
 {
-    public function handle(Project $project, User $user, float $amount, ?string $reason): Project
-    {
+    public function handle(
+        Project $project,
+        User $user,
+        float $amount,
+        ?string $reason,
+        string $type = ProjectPayment::ADJUSTMENT_CORRECTION,
+    ): Project {
         if (! ($user->role?->managesPayments() ?? false)) {
             throw InvalidProjectTransition::notAuthorisedForFinance();
         }
@@ -29,8 +41,14 @@ final readonly class CorrectProjectFunding
             throw InvalidProjectTransition::projectArchived();
         }
 
-        if (! is_finite($amount) || abs($amount) < 0.01 || blank($reason)) {
-            throw InvalidProjectTransition::correctionIncomplete();
+        if (! array_key_exists($type, ProjectPayment::ADJUSTMENT_TYPES)
+            || ! is_finite($amount) || abs($amount) < 0.01 || blank($reason)) {
+            throw InvalidProjectTransition::adjustmentIncomplete();
+        }
+
+        // A refund always takes money off, whichever sign was typed.
+        if ($type === ProjectPayment::ADJUSTMENT_REFUND) {
+            $amount = -abs($amount);
         }
 
         $received = round((float) $project->amount_received + $amount, 2);
@@ -39,14 +57,15 @@ final readonly class CorrectProjectFunding
             throw InvalidProjectTransition::correctionBelowZero();
         }
 
-        DB::transaction(function () use ($project, $user, $amount, $reason, $received) {
+        DB::transaction(function () use ($project, $user, $amount, $reason, $received, $type) {
             ProjectPayment::create([
                 'project_id' => $project->getKey(),
                 'direction' => ProjectPayment::DIRECTION_IN,
+                'adjustment_type' => $type,
                 'amount' => round($amount, 2),
                 'currency' => $project->currency,
                 'occurred_at' => today(),
-                'note' => 'Correction: '.trim($reason),
+                'note' => ProjectPayment::ADJUSTMENT_TYPES[$type].': '.trim((string) $reason),
                 'recorded_by' => $user->getKey(),
             ]);
 

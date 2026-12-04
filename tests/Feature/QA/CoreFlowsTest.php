@@ -935,8 +935,8 @@ class CoreFlowsTest extends TestCase
         $project = $this->readyToDrill();
 
         $tab = Livewire::test(PaymentsRelationManager::class, ['ownerRecord' => $project, 'pageClass' => EditProject::class])
-            ->callAction(TestAction::make('record')->table(), data: [
-                'direction' => ProjectPayment::DIRECTION_IN, 'amount' => -500, 'occurred_at' => '2026-10-01',
+            ->callAction(TestAction::make('recordFunds')->table(), data: [
+                'amount' => -500,
             ]);
 
         $this->assertSame(0, ProjectPayment::count(), 'The Payments tab saved a payment of -500.');
@@ -999,7 +999,7 @@ class CoreFlowsTest extends TestCase
         $stage = $this->stage($project, EngineeringStage::PostDrillingReview);
         $tab = fn () => Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class]);
 
-        $tab()->callTableAction('reject', $stage, data: ['rejection_reason' => 'Yield too low'])->assertNotified('Stage rejected');
+        $tab()->callTableAction('reject', $stage, data: ['rejection_reason' => 'Yield too low'])->assertNotified('Stage Rejected');
         $this->assertSame(ProjectEngineeringStage::REJECTED, $stage->refresh()->status);
 
         // The review and, since 5 November 2026, a photograph.
@@ -1008,7 +1008,7 @@ class CoreFlowsTest extends TestCase
                 'definition_id' => $definition->id, 'source' => 'link', 'links' => "https://drive.example.com/review-v2/{$definition->id}",
             ])->assertHasNoTableActionErrors();
         }
-        $tab()->callTableAction('approve', $stage, data: ['note' => 'Fixed'])->assertNotified('Stage approved');
+        $tab()->callTableAction('approve', $stage, data: ['note' => 'Fixed'])->assertNotified('Stage Approved');
 
         $this->assertSame(ProjectEngineeringStage::APPROVED, $stage->refresh()->status);
     }
@@ -1307,13 +1307,13 @@ class CoreFlowsTest extends TestCase
         $tab = fn () => Livewire::test(PaymentsRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class]);
 
         $this->signInAs(UserRole::Finance);
-        $tab()->callAction(TestAction::make('record')->table(), data: [
-            'direction' => ProjectPayment::DIRECTION_IN, 'amount' => 250, 'occurred_at' => '2026-10-01',
+        $tab()->callAction(TestAction::make('recordFunds')->table(), data: [
+            'amount' => 250,
         ])->assertHasNoActionErrors();
         $this->assertSame(1, ProjectPayment::count(), 'Finance could not add a payment from the project page.');
 
         $this->signInAs(UserRole::Viewer);
-        $tab()->assertActionHidden(TestAction::make('record')->table());
+        $tab()->assertActionHidden(TestAction::make('recordFunds')->table());
     }
 
     public function test_the_other_tabs_take_new_rows_on_the_project_page_but_not_from_a_viewer(): void
