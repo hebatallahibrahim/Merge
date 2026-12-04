@@ -33,7 +33,7 @@ class DashboardPdf
         $charts = [];
 
         foreach ((new Dashboard)->getWidgets() as $widget) {
-            if (! $widget::canView()) {
+            if (! $widget::canView() || ! method_exists($widget, 'exportData')) {
                 continue;
             }
 

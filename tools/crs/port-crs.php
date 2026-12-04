@@ -167,6 +167,11 @@ $patches = [
     'Filament/Resources/ProjectResource/Infolists/ProjectInfolist.php' => [
         ["                Section::make('General Notes')\n", "                \\App\\Platform\\Wells\\CrsProgrammeWells::section(),\n\n                Section::make('General Notes')\n"],
     ],
+    // The dashboard PDF (CRS bf98594) asks every dashboard widget for its
+    // figures; the wells pipeline card has none to give, so it is left out.
+    'Exports/DashboardPdf.php' => [
+        ["            if (! \$widget::canView()) {\n", "            if (! \$widget::canView() || ! method_exists(\$widget, 'exportData')) {\n"],
+    ],
     // The wells pipeline card under the key figures (mockup screen 3): see App\Platform\Wells\WellsPipelineWidget.
     'Filament/Pages/Dashboard.php' => [
         ["            KeyFiguresWidget::class,\n", "            KeyFiguresWidget::class,\n\n            \\App\\Platform\\Wells\\WellsPipelineWidget::class,\n"],
