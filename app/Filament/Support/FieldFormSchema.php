@@ -40,7 +40,7 @@ final class FieldFormSchema
                     TextInput::make('asset_id')->label($form['asset_label'])->maxLength(255),
                     TextInput::make('district')->label('District')->maxLength(255),
                     TextInput::make('recorded_by_name')
-                        ->label('Recorded by')
+                        ->label('Recorded By')
                         ->helperText("Completed by: {$form['completed_by']}")
                         ->maxLength(255),
                 ]),

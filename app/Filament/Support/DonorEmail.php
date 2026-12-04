@@ -60,11 +60,11 @@ final class DonorEmail
     public static function followUpAction(string $name, Closure $donation, ?Closure $after = null): Action
     {
         return Action::make($name)
-            ->label('Set Follow-up')
+            ->label('Set Follow-Up')
             ->icon('heroicon-o-calendar-days')
             ->color('gray')
             ->visible(fn (): bool => SendDonorEmail::mayCommunicate(auth()->user()))
-            ->modalHeading('Next follow-up with the donor')
+            ->modalHeading('Next Follow-Up with the Donor')
             ->modalDescription('Donor Care is reminded on the day. Leave the date empty to clear it.')
             ->modalWidth('md')
             ->fillForm(fn (): array => [
@@ -85,7 +85,7 @@ final class DonorEmail
                 ));
 
                 if ($done) {
-                    Notification::make()->success()->title('Follow-up saved')->send();
+                    Notification::make()->success()->title('Follow-Up Saved')->send();
 
                     if ($after) {
                         $after();
@@ -105,11 +105,11 @@ final class DonorEmail
             ->icon('heroicon-o-chat-bubble-left-ellipsis')
             ->color('gray')
             ->visible(fn (): bool => SendDonorEmail::mayCommunicate(auth()->user()))
-            ->modalHeading('Add to the communication history')
+            ->modalHeading('Add to the Communication History')
             ->modalSubmitActionLabel('Save')
             ->schema(fn (): array => [
                 Select::make('kind')
-                    ->label('What happened')
+                    ->label('What Happened')
                     ->options(DonorCommunication::MANUAL_KINDS)
                     ->default(DonorCommunication::KIND_NOTE)
                     ->required(),
@@ -120,7 +120,7 @@ final class DonorEmail
                 TextInput::make('subject')->maxLength(255),
                 Textarea::make('body')->label('Note')->required()->rows(4),
                 Select::make('communication_status')
-                    ->label('Set communication status')
+                    ->label('Set Communication Status')
                     ->options(CommunicationStatus::options())
                     ->placeholder('Leave as it is'),
                 DateTimePicker::make('occurred_at')->label('When')->default(now())->maxDate(now()->endOfDay())->required(),
@@ -141,7 +141,7 @@ final class DonorEmail
                     $action->halt();
                 }
 
-                Notification::make()->success()->title('Added to the communication history')->send();
+                Notification::make()->success()->title('Added to the Communication History')->send();
 
                 if ($after) {
                     $after();
@@ -163,7 +163,7 @@ final class DonorEmail
             ->icon('heroicon-o-question-mark-circle')
             ->color('warning')
             ->visible(fn (): bool => AskDonorCare::mayAsk(auth()->user()))
-            ->modalHeading('Ask Donor Care to contact the donor')
+            ->modalHeading('Ask Donor Care to Contact the Donor')
             ->modalDescription('Donor Care is notified, and the gift shows as Follow-up Needed until they record the answer.')
             ->modalSubmitActionLabel('Send to Donor Care')
             ->schema(fn (): array => [

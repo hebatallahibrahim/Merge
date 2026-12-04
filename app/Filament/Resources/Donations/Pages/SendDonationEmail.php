@@ -116,7 +116,7 @@ class SendDonationEmail extends Page implements HasSchemas
                         ->helperText('The donor\'s address from the donation. Change it here for this email only.'),
 
                     Select::make('template')
-                        ->label('Email template')
+                        ->label('Email Template')
                         ->options(DonorEmailTemplates::options())
                         ->placeholder('No template: write your own')
                         ->helperText('Choosing a template replaces the subject and message below.')
@@ -145,7 +145,7 @@ class SendDonationEmail extends Page implements HasSchemas
                     ->extraInputAttributes(['style' => 'min-height: 16rem']),
 
                 CheckboxList::make('document_ids')
-                    ->label('Attach project documents')
+                    ->label('Attach Project Documents')
                     ->helperText('Photos and documents filed on the project. A document kept as a link goes as its link.')
                     ->options(fn (Get $get): array => filled($get('project_id'))
                         ? ProjectDocument::where('project_id', $get('project_id'))->orderByDesc('created_at')->pluck('title', 'id')->all()
@@ -205,7 +205,7 @@ class SendDonationEmail extends Page implements HasSchemas
             report($e);
 
             Notification::make()->danger()
-                ->title('The email could not be sent')
+                ->title('The Email Could Not Be Sent')
                 ->body('Nothing was recorded. Check the site\'s mail settings, or save it as a draft and try again later.')
                 ->persistent()
                 ->send();

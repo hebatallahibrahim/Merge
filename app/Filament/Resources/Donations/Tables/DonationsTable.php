@@ -102,7 +102,7 @@ class DonationsTable
                 // "Project Status" on the client's screen: the stage of the
                 // wells the gift pays for, and their status as on the projects list.
                 SelectFilter::make('project_stage')
-                    ->label('Project stage')
+                    ->label('Project Stage')
                     ->multiple()
                     ->options(fn (): array => WellReport::stages())
                     ->query(fn (Builder $query, array $data): Builder => filled($data['values'] ?? null)
@@ -140,21 +140,21 @@ class DonationsTable
 
                 // Donor Care's own reminders (Set Follow-up on the donation).
                 Filter::make('follow_up_due')
-                    ->label('Follow-up due')
+                    ->label('Follow-Up Due')
                     ->query(fn (Builder $query) => $query->whereNotNull('next_follow_up_on')->whereDate('next_follow_up_on', '<=', today())),
 
                 Filter::make('not_split')
-                    ->label('No projects created')
+                    ->label('No Projects Created')
                     ->query(fn (Builder $query) => $query->doesntHave('projects')
                         ->whereDoesntHave('sponsorshipItem', fn (Builder $item) => $item->where('creates_project', false))),
 
                 Filter::make('recurring')
-                    ->label('Recurring only')
+                    ->label('Recurring Only')
                     ->query(fn (Builder $query) => $query->where('is_recurring', true)),
             ])
             ->recordActions([
                 Action::make('createProjects')
-                    ->label('Create projects')
+                    ->label('Create Projects')
                     ->icon('heroicon-o-squares-plus')
                     ->requiresConfirmation()
                     ->modalDescription(fn (?Donation $record): string => 'This will create '.($record?->quantity ?? 1).' independent project(s), each with its own permanent identifier.')

@@ -91,7 +91,7 @@ class CommunicationsRelationManager extends RelationManager
             ->filters([
                 SelectFilter::make('kind')
                     ->label('Type')
-                    ->options([DonorCommunication::KIND_EMAIL_SENT => 'Email sent', ...DonorCommunication::MANUAL_KINDS]),
+                    ->options([DonorCommunication::KIND_EMAIL_SENT => 'Email Sent', ...DonorCommunication::MANUAL_KINDS]),
             ])
             ->recordActions([
                 Action::make('read')
@@ -116,10 +116,10 @@ class CommunicationsRelationManager extends RelationManager
                     ->visible(fn (DonorCommunication $record): bool => $record->isDraft() && SendDonorEmail::mayCommunicate(auth()->user())),
 
                 DeleteAction::make()
-                    ->label('Discard draft')
+                    ->label('Discard Draft')
                     ->visible(fn (DonorCommunication $record): bool => $record->isDraft() && SendDonorEmail::mayCommunicate(auth()->user())),
             ])
-            ->emptyStateHeading('No communication yet')
+            ->emptyStateHeading('No Communication Yet')
             ->emptyStateDescription('Emails sent with Send Email, and notes added, appear here.');
     }
 }

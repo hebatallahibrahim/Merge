@@ -23,7 +23,12 @@ use App\Policies\ProjectPolicy;
 use App\Policies\SponsorshipItemPolicy;
 use App\Policies\StageDeliverableDefinitionPolicy;
 use App\Policies\WaitingListEntryPolicy;
+use App\Support\TitleCase;
 use Filament\Actions\CreateAction;
+use Filament\Forms\Components\Field;
+use Filament\Infolists\Components\Entry;
+use Filament\Tables\Columns\Column;
+use Filament\Tables\Filters\BaseFilter;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -59,6 +64,38 @@ class AppServiceProvider extends ServiceProvider
 
         // Page actions show as a toolbar of icons over labels (the CRS
         // dashboard design), so the "New ..." buttons need an icon too.
-        CreateAction::configureUsing(fn (CreateAction $action) => $action->icon('heroicon-o-document-plus'));
+        CreateAction::configureUsing(fn (CreateAction $action) => $action->icon('heroicon-o-document-plus')
+            // "New Annual Agreement", not "New annual agreement" (Title Case below).
+            ->label(fn (): string => __('filament-actions::create.single.label', ['label' => $action->getTitleCaseModelLabel()])));
+
+        $this->titleCaseGeneratedLabels();
+    }
+
+    /**
+     * Labels, headings and buttons in Title Case (client, 4 December 2026).
+     * Filament makes a label from the field name when none is given
+     * ("occurred_at" → "Occurred at"); these give "Occurred At" instead.
+     * They run before the code's own ->label(), so a label written in the
+     * code still wins.
+     */
+    private function titleCaseGeneratedLabels(): void
+    {
+        $words = fn (string $name): string => str($name)->kebab()->replace(['-', '_'], ' ')->toString();
+
+        Field::configureUsing(fn (Field $field) => $field->label(
+            fn (): string => TitleCase::of($words(str($field->getName())->afterLast('.')->toString())),
+        ));
+
+        Column::configureUsing(fn (Column $column) => $column->label(
+            fn (): string => TitleCase::of($words(str($column->getName())->beforeLast('.')->afterLast('.')->toString())),
+        ));
+
+        Entry::configureUsing(fn (Entry $entry) => $entry->label(
+            fn (): string => TitleCase::of($words(str($entry->getName())->afterLast('.')->toString())),
+        ));
+
+        BaseFilter::configureUsing(fn (BaseFilter $filter) => $filter->label(
+            fn (): string => TitleCase::of($words(str($filter->getName())->before('.')->toString())),
+        ));
     }
 }

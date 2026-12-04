@@ -30,7 +30,7 @@ class ReportRunResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClock;
 
-    protected static ?string $navigationLabel = 'Reports history';
+    protected static ?string $navigationLabel = 'Reports History';
 
     protected static ?string $modelLabel = 'report run';
 
@@ -79,13 +79,13 @@ class ReportRunResource extends Resource
                         ->join(' · ') ?: 'All wells')
                     ->wrap(),
                 TextColumn::make('columns')->label('Columns')->state(fn (ReportRun $r): int => count($r->columns ?? [])),
-                TextColumn::make('results_count')->label('Wells found')->numeric(),
-                TextColumn::make('user.name')->label('Run by')->placeholder('—'),
-                TextColumn::make('created_at')->label('Run on')->dateTime('d M Y H:i')->sortable(),
+                TextColumn::make('results_count')->label('Wells Found')->numeric(),
+                TextColumn::make('user.name')->label('Run By')->placeholder('—'),
+                TextColumn::make('created_at')->label('Run On')->dateTime('d M Y H:i')->sortable(),
             ])
             ->recordActions([
                 Action::make('runAgain')
-                    ->label('Run again')
+                    ->label('Run Again')
                     ->icon('heroicon-o-arrow-path')
                     ->url(fn (ReportRun $r): string => NewReport::getUrl(['run' => $r->getKey()])),
             ])

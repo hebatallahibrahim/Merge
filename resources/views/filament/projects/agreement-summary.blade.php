@@ -12,7 +12,7 @@
     </dd>
 
     @php($annual = $contract->annualAgreement())
-    <dt style="font-weight:600">Annual agreement</dt>
+    <dt style="font-weight:600">Annual Agreement</dt>
     <dd style="margin:0">{{ $annual?->displayName() ?? 'None on record' }}</dd>
 
     <dt style="font-weight:600">Specifications</dt>

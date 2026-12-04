@@ -47,14 +47,14 @@ class EngineeringTemplateForm
                         ->placeholder('e.g. Small well (5 stages)'),
 
                     Toggle::make('is_active')
-                        ->label('In use')
+                        ->label('In Use')
                         ->default(true)
                         ->inline(false),
 
                     Textarea::make('description')->rows(2)->columnSpanFull(),
 
                     CheckboxList::make('well_type_ids')
-                        ->label('Default for these well types')
+                        ->label('Default for These Well Types')
                         ->helperText('New projects of these types start with this template. A type has one default, so ticking it here moves it from its old template.')
                         // Inactive types this template already serves stay listed,
                         // or saving would quietly drop them.
@@ -102,7 +102,7 @@ class EngineeringTemplateForm
                                 ->live(),
 
                             Repeater::make('deliverables')
-                                ->label('What this stage asks for')
+                                ->label('What This Stage Asks For')
                                 ->relationship()
                                 ->defaultItems(0)
                                 ->addActionLabel('Add item')
@@ -121,7 +121,7 @@ class EngineeringTemplateForm
                                         ->default('photo')
                                         ->required(),
                                     TextInput::make('minimum_count')
-                                        ->label('How many')
+                                        ->label('How Many')
                                         ->numeric()->minValue(1)->default(1)->required(),
                                     Toggle::make('is_required')
                                         ->label('Required')

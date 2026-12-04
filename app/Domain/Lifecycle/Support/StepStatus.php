@@ -33,8 +33,8 @@ enum StepStatus: string
             self::OnHold => 'On Hold',
             self::Returned => 'Returned',
             self::Completed => 'Completed',
-            self::NotApplicable => 'Not applicable',
-            self::NotRecorded => 'Not recorded',
+            self::NotApplicable => 'Not Applicable',
+            self::NotRecorded => 'Not Recorded',
         };
     }
 

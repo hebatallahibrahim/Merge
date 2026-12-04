@@ -229,7 +229,7 @@ class DonorCareTest extends TestCase
             ->fillForm(['to_email' => 'amina@example.test', 'template' => DonorEmailTemplates::CLARIFICATION])
             ->fillForm(['subject' => 'A question', 'body' => '<p>Hello</p>'])
             ->callAction('send')
-            ->assertNotified('The email could not be sent')
+            ->assertNotified('The Email Could Not Be Sent')
             ->assertNoRedirect();
 
         $this->assertSame(0, DonorCommunication::count());

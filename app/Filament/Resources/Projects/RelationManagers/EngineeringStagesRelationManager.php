@@ -237,9 +237,9 @@ class EngineeringStagesRelationManager extends RelationManager
             : null;
 
         return Action::make('chooseStages')
-            ->label('Choose stages')
+            ->label('Choose Stages')
             ->icon('heroicon-o-adjustments-horizontal')
-            ->modalHeading('Engineering stages for this well')
+            ->modalHeading('Engineering Stages for This Well')
             ->modalDescription('Pick a template, or Custom to tick the stages yourself. Under each stage is what it asks for. Greyed-out stages have work on them and stay as they are.')
             // Fits the screen: the stage list scrolls between a header and an
             // Apply button that stay in view.
@@ -280,7 +280,7 @@ class EngineeringStagesRelationManager extends RelationManager
                     }),
 
                 CheckboxList::make('stages')
-                    ->label('Stages this well goes through')
+                    ->label('Stages This Well Goes Through')
                     ->options(collect(EngineeringStage::cases())
                         ->mapWithKeys(fn (EngineeringStage $s): array => [$s->value => "{$s->sequence()}. {$s->label()}"])
                         ->all())
@@ -340,13 +340,13 @@ class EngineeringStagesRelationManager extends RelationManager
                 // A custom set can be kept under a name and picked again for
                 // the next well like it (SaveStagesAsTemplate).
                 Toggle::make('save_template')
-                    ->label('Save these stages as a template')
+                    ->label('Save These Stages as a Template')
                     ->helperText('It will appear next to Full well and Small well for every project.')
                     ->visible(fn (callable $get): bool => $get('template_id') === self::CUSTOM && (array) $get('stages') !== [])
                     ->live(),
 
                 TextInput::make('template_name')
-                    ->label('Template name')
+                    ->label('Template Name')
                     ->placeholder('e.g. Medium well (8 stages)')
                     ->maxLength(255)
                     ->unique(EngineeringTemplate::class, 'name')
@@ -420,14 +420,14 @@ class EngineeringStagesRelationManager extends RelationManager
         };
 
         return Action::make('editTemplate')
-            ->label('Edit a template')
+            ->label('Edit a Template')
             ->icon('heroicon-o-pencil-square')
-            ->modalHeading('Edit a template')
+            ->modalHeading('Edit a Template')
             ->modalDescription('Wells that pick this template from now on get the new stages. Wells already on it keep theirs.')
             ->modalWidth('5xl')
             ->stickyModalHeader()
             ->stickyModalFooter()
-            ->modalSubmitActionLabel('Save template')
+            ->modalSubmitActionLabel('Save Template')
             ->visible(fn (): bool => auth()->user()?->role?->approvesEngineering() ?? false)
             ->fillForm(function (): array {
                 $template = $this->getOwnerRecord()->engineeringTemplate;
@@ -452,7 +452,7 @@ class EngineeringStagesRelationManager extends RelationManager
                     ->visible(fn (callable $get): bool => filled($get('template_id'))),
 
                 CheckboxList::make('stages')
-                    ->label('Stages in this template')
+                    ->label('Stages in This Template')
                     ->options(self::stageOptions())
                     ->required()
                     ->columns(['default' => 1, 'md' => 2, 'xl' => 3])
@@ -490,10 +490,10 @@ class EngineeringStagesRelationManager extends RelationManager
     private function deleteTemplateAction(): Action
     {
         return Action::make('deleteTemplate')
-            ->label('Delete a template')
+            ->label('Delete a Template')
             ->icon('heroicon-o-trash')
             ->color('danger')
-            ->modalHeading('Delete a template')
+            ->modalHeading('Delete a Template')
             ->modalDescription('It will no longer be offered. Wells already on it keep their stages.')
             ->modalSubmitActionLabel('Delete')
             ->visible(fn (): bool => auth()->user()?->role?->approvesEngineering() ?? false)
@@ -522,7 +522,7 @@ class EngineeringStagesRelationManager extends RelationManager
 
                 $this->dispatch('project-updated');
 
-                Notification::make()->success()->title("Template \"{$name}\" deleted")->send();
+                Notification::make()->success()->title("Template \"{$name}\" Deleted")->send();
             });
     }
 
@@ -634,7 +634,7 @@ class EngineeringStagesRelationManager extends RelationManager
                     ->color(fn (ProjectEngineeringStage $record): string => $record->deliverablesComplete() ? 'success' : 'warning'),
 
                 TextColumn::make('approvedBy.name')
-                    ->label('Signed off')
+                    ->label('Signed Off')
                     ->placeholder('—')
                     ->description(fn (ProjectEngineeringStage $record): ?string => $record->approved_at?->format('d M Y')),
             ])
@@ -666,7 +666,7 @@ class EngineeringStagesRelationManager extends RelationManager
                     // Evidence the stage asks for: photographs, reports, test
                     // results. Each link or file counts once.
                     Action::make('addDeliverable')
-                        ->label('Add deliverable')
+                        ->label('Add Deliverable')
                         ->icon('heroicon-o-paper-clip')
                         ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && $this->canHandIn() && ! $r->isSettled()
                             && $r->applicableDefinitions()->isNotEmpty())
@@ -703,7 +703,7 @@ class EngineeringStagesRelationManager extends RelationManager
                                 ->visible(fn (callable $get): bool => self::takesFiles($get('definition_id')))
                                 ->required(fn (callable $get): bool => self::takesFiles($get('definition_id'))),
                             Textarea::make('links')
-                                ->label('Links, one per line')
+                                ->label('Links, One per Line')
                                 ->rows(4)
                                 ->visible(fn (callable $get): bool => self::wantsLinks($get))
                                 ->required(fn (callable $get): bool => self::wantsLinks($get)),
@@ -782,7 +782,7 @@ class EngineeringStagesRelationManager extends RelationManager
                             }
 
                             Notification::make()->success()
-                                ->title($added === 1 ? '1 item added' : "{$added} items added")
+                                ->title($added === 1 ? '1 Item Added' : "{$added} Items Added")
                                 ->body($definition->isText() ? null : 'Also filed under Documents.')
                                 ->send();
                         }),
@@ -790,7 +790,7 @@ class EngineeringStagesRelationManager extends RelationManager
                     // The partner's way of saying "done": the charity checks
                     // what was handed in and approves or rejects it.
                     Action::make('sendForReview')
-                        ->label('Send for review')
+                        ->label('Send for Review')
                         ->icon('heroicon-o-paper-airplane')
                         ->color('info')
                         ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && (auth()->user()?->can('sendForReview', $this->getOwnerRecord()) ?? false)
@@ -800,7 +800,7 @@ class EngineeringStagesRelationManager extends RelationManager
                         ->action(function (ProjectEngineeringStage $record): void {
                             if (($missing = $record->missingDeliverables()) !== []) {
                                 Notification::make()->danger()
-                                    ->title('Still needed before review')
+                                    ->title('Still Needed Before Review')
                                     ->body(implode("\n", $missing))
                                     ->persistent()
                                     ->send();
@@ -812,7 +812,7 @@ class EngineeringStagesRelationManager extends RelationManager
 
                             app(TeamNotifier::class)->submittedForReview($record);
 
-                            Notification::make()->success()->title('Sent for review')->send();
+                            Notification::make()->success()->title('Sent for Review')->send();
                         }),
 
                     // This well's own say on what the stage needs: the stage
@@ -837,13 +837,13 @@ class EngineeringStagesRelationManager extends RelationManager
                         ])
                         ->schema(fn (ProjectEngineeringStage $record): array => [
                             ToggleButtons::make('requirement')
-                                ->label('This stage is')
+                                ->label('This Stage Is')
                                 ->options([WellTypeStage::REQUIRED => 'Required', WellTypeStage::OPTIONAL => 'Optional'])
                                 ->colors([WellTypeStage::REQUIRED => 'info', WellTypeStage::OPTIONAL => 'gray'])
                                 ->helperText('An optional stage owes nothing, whatever its items say.')
                                 ->inline()
                                 ->required(),
-                            Fieldset::make('What it asks for')
+                            Fieldset::make('What It Asks For')
                                 ->columns(1)
                                 ->visible($record->applicableDefinitions()->isNotEmpty())
                                 ->schema($record->applicableDefinitions()
@@ -862,7 +862,7 @@ class EngineeringStagesRelationManager extends RelationManager
                                 return;
                             }
 
-                            Notification::make()->success()->title('Requirements saved')->send();
+                            Notification::make()->success()->title('Requirements Saved')->send();
                         }),
 
                     // Stages the system holds until signed off. Approving also
@@ -887,13 +887,13 @@ class EngineeringStagesRelationManager extends RelationManager
                                 return;
                             }
 
-                            Notification::make()->success()->title('Stage approved')->send();
+                            Notification::make()->success()->title('Stage Approved')->send();
                         }),
 
                     // Stages decided in the field. Nothing is checked; the
                     // date and who was involved are what matter.
                     Action::make('recordDone')
-                        ->label('Mark as done')
+                        ->label('Mark as Done')
                         ->icon('heroicon-o-pencil-square')
                         ->color('success')
                         ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canRecord($r) && ! $r->isSettled()
@@ -901,7 +901,7 @@ class EngineeringStagesRelationManager extends RelationManager
                         ->schema([
                             DatePicker::make('completed_at')->label('Date')->default(now())->required(),
                             Textarea::make('note')
-                                ->label('Who signed off, and any detail')
+                                ->label('Who Signed Off, and Any Detail')
                                 ->rows(2),
                         ])
                         ->action(function (ProjectEngineeringStage $record, array $data): void {
@@ -943,11 +943,11 @@ class EngineeringStagesRelationManager extends RelationManager
 
                             app(TeamNotifier::class)->stageRejected($record, $data['rejection_reason']);
 
-                            Notification::make()->warning()->title('Stage rejected')->send();
+                            Notification::make()->warning()->title('Stage Rejected')->send();
                         }),
 
                     Action::make('notApplicable')
-                        ->label('Not applicable')
+                        ->label('Not Applicable')
                         ->icon('heroicon-o-minus-circle')
                         ->color('gray')
                         ->visible(fn (?ProjectEngineeringStage $r): bool => $r !== null && self::canWaive($r) && ! $r->isSettled())

@@ -12,12 +12,12 @@ class ListWaitingListEntries extends ListRecords
 {
     protected static string $resource = WaitingListEntryResource::class;
 
-    protected static ?string $title = 'Waiting list';
+    protected static ?string $title = 'Waiting List';
 
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('New waiting-list entry'),
+            CreateAction::make()->label('New Waiting-List Entry'),
         ];
     }
 }

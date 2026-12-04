@@ -118,7 +118,7 @@ class DonorCareScreensTest extends TestCase
         $this->get(DonationResource::getUrl('view', ['record' => $donation]))
             ->assertOk()
             ->assertSeeInOrder(['Donation Details', $donation->reference, 'Project Status', 'Communication Status', 'No Action'])
-            ->assertSee(['Donation Information', 'Donor Information', 'Communication &amp; Follow-up', 'Next Follow-up', 'No upcoming follow-up'], false)
+            ->assertSee(['Donation Information', 'Donor Information', 'Communication &amp; Follow-Up', 'Next Follow-Up', 'No upcoming follow-up'], false)
             ->assertSee('Asked for the location and the expected timeline.')
             ->assertSee(['Linked Project (1)', $project->project_id])
             // The tabs, with their counts.

@@ -13,13 +13,13 @@ class ManageReportRuns extends ManageRecords
 {
     protected static string $resource = ReportRunResource::class;
 
-    protected static ?string $title = 'Reports history';
+    protected static ?string $title = 'Reports History';
 
     protected function getHeaderActions(): array
     {
         return [
             Action::make('newReport')
-                ->label('New report')
+                ->label('New Report')
                 ->icon('heroicon-o-document-plus')
                 ->url(NewReport::getUrl()),
         ];

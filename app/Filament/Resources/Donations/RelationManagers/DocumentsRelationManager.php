@@ -57,7 +57,7 @@ class DocumentsRelationManager extends RelationManager
                     ->url(fn (?ProjectDocument $record): ?string => $record?->openUrl())
                     ->openUrlInNewTab(),
             ])
-            ->emptyStateHeading('No documents yet')
+            ->emptyStateHeading('No Documents Yet')
             ->emptyStateDescription('Photos and documents filed on the wells appear here.');
     }
 }

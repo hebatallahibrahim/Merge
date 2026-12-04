@@ -49,7 +49,7 @@ class StageDeliverableDefinitionsTable
             ])
             ->recordActions([EditAction::make()])
             ->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make()])])
-            ->emptyStateHeading('No deliverables defined yet')
+            ->emptyStateHeading('No Deliverables Defined Yet')
             ->emptyStateDescription('Run the StageDeliverableSeeder for a provisional set, or add the confirmed list from Engineering.')
             ->defaultSort('stage');
     }

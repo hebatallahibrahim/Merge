@@ -15,7 +15,7 @@ class ListStageDeliverableDefinitions extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('New deliverable'),
+            CreateAction::make()->label('New Deliverable'),
         ];
     }
 }

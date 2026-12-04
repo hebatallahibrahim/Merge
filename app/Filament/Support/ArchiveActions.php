@@ -32,7 +32,7 @@ final class ArchiveActions
             ->icon('heroicon-o-archive-box')
             ->color('gray')
             ->visible(fn (Project $record): bool => auth()->user()?->can('archive', $record) ?? false)
-            ->modalHeading('Archive this well')
+            ->modalHeading('Archive This Well')
             ->modalDescription('The record is kept and locked: nothing on it can be changed until an Administrator reopens it. The stage stays as it is.')
             ->modalSubmitActionLabel('Archive')
             ->schema(fn (Project $record): array => [
@@ -43,7 +43,7 @@ final class ArchiveActions
                     ArchiveChecklist::checks($record),
                 ),
                 CheckboxList::make('confirmed')
-                    ->label('Confirm by hand')
+                    ->label('Confirm by Hand')
                     ->visible(ArchiveChecklist::confirmations($record) !== [])
                     ->options(ArchiveChecklist::confirmations($record))
                     ->helperText('The system does not produce these yet, so it cannot check them for you.'),
@@ -60,7 +60,7 @@ final class ArchiveActions
                 ));
 
                 if ($done) {
-                    Notification::make()->success()->title('Project archived')->send();
+                    Notification::make()->success()->title('Project Archived')->send();
                     $then?->__invoke();
                 }
             });
@@ -70,11 +70,11 @@ final class ArchiveActions
     public static function reopen(?Closure $then = null): Action
     {
         return Action::make('reopenArchive')
-            ->label('Reopen archived record')
+            ->label('Reopen Archived Record')
             ->icon('heroicon-o-lock-open')
             ->color('warning')
             ->visible(fn (Project $record): bool => auth()->user()?->can('reopenArchive', $record) ?? false)
-            ->modalHeading('Reopen this archived well')
+            ->modalHeading('Reopen This Archived Well')
             ->modalDescription('The record can be changed again until it is archived once more. Your name and the reason go on the archive log.')
             ->modalSubmitActionLabel('Reopen')
             ->schema([
@@ -91,7 +91,7 @@ final class ArchiveActions
                 ));
 
                 if ($done) {
-                    Notification::make()->success()->title('Project reopened')->send();
+                    Notification::make()->success()->title('Project Reopened')->send();
                     $then?->__invoke();
                 }
             });

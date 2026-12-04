@@ -42,7 +42,7 @@ final class DomainStep
     {
         Notification::make()
             ->danger()
-            ->title('Not possible yet')
+            ->title('Not Possible Yet')
             ->body($reason)
             ->persistent()
             ->send();

@@ -189,7 +189,7 @@ final readonly class NextStep
             ->map(fn (ProjectEngineeringStage $s): array => [
                 'label' => $s->stage->label().' recorded',
                 'done' => ! $s->blocksClosure(),
-                'detail' => $s->blocksClosure() ? 'Engineering tab: "Mark as done" on stage '.$s->sequence.'.' : null,
+                'detail' => $s->blocksClosure() ? 'Engineering tab: "Mark as Done" on stage '.$s->sequence.'.' : null,
             ])
             ->values()
             ->all();
@@ -232,7 +232,7 @@ final readonly class NextStep
                     'detail' => match (true) {
                         $gate->isSettled() => null,
                         $exempt => 'Not needed: this well was brought in from earlier records.',
-                        $missing !== [] => 'Engineering tab, stage '.$gate->sequence.': still needs '.implode('; ', $missing).'. Use "Add deliverable".',
+                        $missing !== [] => 'Engineering tab, stage '.$gate->sequence.': still needs '.implode('; ', $missing).'. Use "Add Deliverable".',
                         default => 'Engineering tab, stage '.$gate->sequence.': ready for "Approve".',
                     },
                 ];

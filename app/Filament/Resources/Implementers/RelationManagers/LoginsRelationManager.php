@@ -63,7 +63,7 @@ class LoginsRelationManager extends RelationManager
             // Only on this partner's own wells. Seeing the wells and their
             // stages comes with every login.
             CheckboxList::make('partner_permissions')
-                ->label('This login may')
+                ->label('This Login May')
                 ->options(PartnerPermission::options())
                 ->default(PartnerPermission::all())
                 // Logins made before the boxes existed may do everything.
@@ -92,7 +92,7 @@ class LoginsRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
-                    ->label('Add login')
+                    ->label('Add Login')
                     // Always a partner login, whatever the form sends.
                     ->mutateDataUsing(fn (array $data): array => [...$data, 'role' => UserRole::Partner->value]),
             ])

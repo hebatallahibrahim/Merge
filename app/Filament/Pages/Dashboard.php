@@ -46,7 +46,7 @@ class Dashboard extends BaseDashboard
                     ->options(fn (): array => Country::orderBy('name')->pluck('name', 'id')->all()),
                 Select::make('implementer_id')->label('Partner')->placeholder('All partners')->searchable()
                     ->options(fn (): array => Implementer::orderBy('name')->pluck('name', 'id')->all()),
-                Select::make('well_type_id')->label('Well type')->placeholder('All types')
+                Select::make('well_type_id')->label('Well Type')->placeholder('All types')
                     ->options(fn (): array => WellType::orderBy('name')->pluck('name', 'id')->all()),
             ]);
     }

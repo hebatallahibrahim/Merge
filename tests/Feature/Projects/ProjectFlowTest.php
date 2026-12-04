@@ -381,10 +381,10 @@ class ProjectFlowTest extends TestCase
                 'links' => "https://drive.example.com/decision\nhttps://drive.example.com/decision-annex",
             ])
             ->assertHasNoTableActionErrors()
-            ->assertNotified('2 items added');
+            ->assertNotified('2 Items Added');
 
         $tab->callTableAction('approve', $feasibility, data: ['note' => 'Feasible'])
-            ->assertNotified('Stage approved');
+            ->assertNotified('Stage Approved');
 
         $this->assertSame(ProjectEngineeringStage::APPROVED, $feasibility->refresh()->status);
     }
@@ -399,7 +399,7 @@ class ProjectFlowTest extends TestCase
             'pageClass' => ViewProject::class,
         ])
             ->callTableAction('approve', $drilling)
-            ->assertNotified('Not possible yet');
+            ->assertNotified('Not Possible Yet');
 
         $this->assertNotSame(ProjectEngineeringStage::APPROVED, $drilling->refresh()->status);
     }
@@ -492,7 +492,7 @@ class ProjectFlowTest extends TestCase
                 'override_price' => 1000,
             ])
             ->assertHasNoTableActionErrors()
-            ->assertNotified('Contract signed');
+            ->assertNotified('Contract Signed');
 
         $this->assertSame('contracted', $project->refresh()->status->getValue());
     }

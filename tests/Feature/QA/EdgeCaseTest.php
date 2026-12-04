@@ -711,7 +711,7 @@ class EdgeCaseTest extends TestCase
         $this->assertSame(VirtuousWebhookEvent::IGNORED, $event->processing_status);
         $this->assertSame(0, Donation::count());
         foreach ([$this->admin, $this->operations] as $manager) {
-            $this->assertSame('Gift not recognised', $manager->notifications()->sole()->data['title']);
+            $this->assertSame('Gift Not Recognised', $manager->notifications()->sole()->data['title']);
         }
         foreach ([$finance, $viewer, $donorCare] as $other) {
             $this->assertSame(0, $other->notifications()->count());

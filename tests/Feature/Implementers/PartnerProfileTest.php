@@ -68,7 +68,7 @@ class PartnerProfileTest extends TestCase
         $this->get(ImplementerResource::getUrl('view', ['record' => $this->partner]))
             ->assertOk()
             ->assertSee('Hope Water Partners')
-            ->assertSee('Assigned projects');
+            ->assertSee('Assigned Projects');
     }
 
     public function test_the_partner_page_lists_only_its_wells_with_search_and_stage_filter(): void

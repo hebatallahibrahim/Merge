@@ -119,7 +119,7 @@ class AnnualAgreementsTest extends TestCase
         Storage::fake('local');
 
         Livewire::test(AgreementsRelationManager::class, ['ownerRecord' => $this->hin, 'pageClass' => EditImplementer::class])
-            ->assertSee('Annual agreements')
+            ->assertSee('Annual Agreements')
             ->callTableAction('edit', $this->mou, data: [
                 'signed_file_path' => UploadedFile::fake()->create('mou-signed.pdf', 120, 'application/pdf'),
             ])

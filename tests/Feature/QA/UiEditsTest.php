@@ -66,7 +66,7 @@ class UiEditsTest extends TestCase
 
         $top = collect(Filament::getNavigation())->first(fn ($g) => $g->getLabel() === null)
             ->getItems()->map(fn ($i) => $i->getLabel())->values()->all();
-        $this->assertSame(['Welcome', 'Projects', 'Donations', 'Partners', 'Waiting list', 'Performance'], $top);
+        $this->assertSame(['Welcome', 'Projects', 'Donations', 'Partners', 'Waiting List', 'Performance'], $top);
     }
 
     public function test_the_project_tabs_are_in_the_clients_order(): void
@@ -126,8 +126,8 @@ class UiEditsTest extends TestCase
         $make('P-IH-WSH-2026-05003', 'closed', ['closed_at' => now()->subYear()->toDateString()]);
 
         Livewire::withoutLazyLoading()->test(ProjectOverview::class)
-            ->assertSeeInOrder(['Awaiting country', '1', 'Under a week', '1'])
-            ->assertSeeInOrder(['Active projects', '2', 'Donation Received', '1', 'Drilling', '1'])
+            ->assertSeeInOrder(['Awaiting Country', '1', 'Under a week', '1'])
+            ->assertSeeInOrder(['Active Projects', '2', 'Donation Received', '1', 'Drilling', '1'])
             ->assertSeeInOrder(['Completed', '1', (string) (now()->year - 1)])
             ->assertSee('0 completed this year');
     }

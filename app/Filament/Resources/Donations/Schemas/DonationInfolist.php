@@ -51,8 +51,8 @@ class DonationInfolist
                     TextEntry::make('amount')->money(fn (Donation $record): string => $record->currency ?: 'USD'),
                     IconEntry::make('is_recurring')->label('Recurring')->boolean()
                         ->falseIcon('heroicon-o-minus')->falseColor('gray'),
-                    TextEntry::make('received_at')->label('Received at')->date('d M Y'),
-                    TextEntry::make('preferredCountry.name')->label('Preferred country')->placeholder('Not specified'),
+                    TextEntry::make('received_at')->label('Received At')->date('d M Y'),
+                    TextEntry::make('preferredCountry.name')->label('Preferred Country')->placeholder('Not specified'),
                     TextEntry::make('dedication')->label('Notes')->placeholder('—'),
                 ]),
 
@@ -61,24 +61,24 @@ class DonationInfolist
                 ->columnSpan(['default' => 3, 'xl' => 1])
                 ->inlineLabel()
                 ->schema([
-                    TextEntry::make('donor_name')->label('Donor name')->placeholder('—'),
+                    TextEntry::make('donor_name')->label('Donor Name')->placeholder('—'),
                     TextEntry::make('donor_type')
-                        ->label('Donor type')
+                        ->label('Donor Type')
                         ->badge()
                         ->color('info')
                         ->formatStateUsing(fn (?string $state): string => DonationForm::DONOR_TYPES[$state] ?? (string) $state)
                         ->placeholder('Not set'),
-                    TextEntry::make('donor_email')->label('Contact email')->icon('heroicon-o-envelope')->placeholder('—')->copyable(),
-                    TextEntry::make('donor_phone')->label('Contact phone')->icon('heroicon-o-phone')->placeholder('—'),
+                    TextEntry::make('donor_email')->label('Contact Email')->icon('heroicon-o-envelope')->placeholder('—')->copyable(),
+                    TextEntry::make('donor_phone')->label('Contact Phone')->icon('heroicon-o-phone')->placeholder('—'),
                     TextEntry::make('related_donations')
-                        ->label('Related donations')
+                        ->label('Related Donations')
                         ->state(fn (Donation $record): ?string => $record->relatedDonations()
                             ->map(fn (Donation $gift): string => $gift->reference.' ('.$gift->received_at?->format('d M Y').')')
                             ->implode(', ') ?: null)
                         ->placeholder('None on record'),
                 ]),
 
-            Section::make('Communication & Follow-up')
+            Section::make('Communication & Follow-Up')
                 ->icon('heroicon-o-chat-bubble-left-right')
                 ->columnSpan(['default' => 3, 'xl' => 1])
                 ->afterHeader([
@@ -93,7 +93,7 @@ class DonationInfolist
                         ->hiddenLabel()
                         ->view('filament.donations.communication-timeline'),
 
-                    Section::make('Next Follow-up')
+                    Section::make('Next Follow-Up')
                         ->icon('heroicon-o-calendar-days')
                         ->compact()
                         ->afterHeader([

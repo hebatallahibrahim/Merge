@@ -15,16 +15,16 @@ class ManageReportPresets extends ManageRecords
 {
     protected static string $resource = ReportPresetResource::class;
 
-    protected static ?string $title = 'Ready reports';
+    protected static ?string $title = 'Ready Reports';
 
     protected function getHeaderActions(): array
     {
         return [
             CreateAction::make()
-                ->label('New ready report')
+                ->label('New Ready Report')
                 ->mutateDataUsing(fn (array $data): array => [...$data, 'kind' => ReportPreset::READY]),
             Action::make('newReport')
-                ->label('New report')
+                ->label('New Report')
                 ->icon('heroicon-o-document-chart-bar')
                 ->url(NewReport::getUrl()),
         ];

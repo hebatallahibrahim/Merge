@@ -76,7 +76,7 @@ final readonly class TeamNotifier
     {
         $this->send(
             Notification::make()
-                ->title('Gift not recognised')
+                ->title('Gift Not Recognised')
                 ->body('"'.($designation ?? 'no item name').'"'
                     .($donor ? " from {$donor}" : '')
                     .($amount ? ', $'.number_format($amount, 2) : '')

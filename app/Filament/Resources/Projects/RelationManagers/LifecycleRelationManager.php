@@ -88,7 +88,7 @@ class LifecycleRelationManager extends RelationManager
                     ->icon(fn (StepStatus $state): string => $state->icon())
                     ->description(fn (ProjectLifecycleStep $r): ?string => $r->note),
                 TextColumn::make('trigger')
-                    ->label('Completes when')
+                    ->label('Completes When')
                     ->state(fn (ProjectLifecycleStep $r): ?string => $r->definition()?->trigger)
                     ->wrap()
                     ->color('gray')
@@ -112,7 +112,7 @@ class LifecycleRelationManager extends RelationManager
                     ->label('History')
                     ->icon('heroicon-o-clock')
                     ->color('gray')
-                    ->modalHeading('Lifecycle history')
+                    ->modalHeading('Lifecycle History')
                     ->modalDescription('Every change of a step\'s status and of the well\'s position, newest first.')
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Close')
@@ -122,7 +122,7 @@ class LifecycleRelationManager extends RelationManager
             ])
             ->recordActions([
                 Action::make('tick')
-                    ->label('Mark completed')
+                    ->label('Mark Completed')
                     ->icon('heroicon-o-check')
                     ->color('success')
                     ->visible(fn (ProjectLifecycleStep $r): bool => $r->definition()?->mayTick(auth()->user()?->role) === true
@@ -141,7 +141,7 @@ class LifecycleRelationManager extends RelationManager
                     ->modalDescription('The step goes back to not done; the history keeps both changes.')
                     ->action(fn (ProjectLifecycleStep $r) => $this->tick($r, false)),
             ])
-            ->emptyStateHeading('Not tracked yet')
+            ->emptyStateHeading('Not Tracked Yet')
             ->emptyStateDescription('The lifecycle appears as soon as anything is recorded on the well.');
     }
 

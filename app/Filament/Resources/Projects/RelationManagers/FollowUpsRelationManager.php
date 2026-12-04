@@ -27,7 +27,7 @@ class FollowUpsRelationManager extends RelationManager
 {
     protected static string $relationship = 'followUps';
 
-    protected static ?string $title = 'Follow-up';
+    protected static ?string $title = 'Follow-Up';
 
     /** Once a well is closed, for the charity's own staff. */
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
@@ -52,16 +52,16 @@ class FollowUpsRelationManager extends RelationManager
     private static function fields(): array
     {
         return [
-            Select::make('operational_status')->label('The well was found')->options(ProjectFollowUp::STATUSES)->required(),
-            DatePicker::make('visited_on')->label('Visited on')->default(today()),
-            TextInput::make('maintenance_contact')->label('Maintenance contact')->maxLength(255),
-            DatePicker::make('warranty_until')->label('Warranty until'),
+            Select::make('operational_status')->label('The Well Was Found')->options(ProjectFollowUp::STATUSES)->required(),
+            DatePicker::make('visited_on')->label('Visited On')->default(today()),
+            TextInput::make('maintenance_contact')->label('Maintenance Contact')->maxLength(255),
+            DatePicker::make('warranty_until')->label('Warranty Until'),
             Textarea::make('findings')->rows(2),
             Textarea::make('repair_action')
-                ->label('Repair action')
+                ->label('Repair Action')
                 ->helperText('Needed when the well is not fully operational.')
                 ->rows(2),
-            TextInput::make('report_link')->label('Visit report (link)')->url()->maxLength(2048),
+            TextInput::make('report_link')->label('Visit Report (Link)')->url()->maxLength(2048),
         ];
     }
 
@@ -69,7 +69,7 @@ class FollowUpsRelationManager extends RelationManager
     {
         return $table
             ->description('Visits after handover, booked when the well closed. They feed the Operational Wells Rate.')
-            ->emptyStateHeading('No visits booked')
+            ->emptyStateHeading('No Visits Booked')
             ->columns([
                 TextColumn::make('due_date')
                     ->label('Due')
@@ -93,13 +93,13 @@ class FollowUpsRelationManager extends RelationManager
             ])
             ->headerActions([
                 Action::make('book')
-                    ->label('Book a visit')
+                    ->label('Book a Visit')
                     ->icon('heroicon-m-plus')
                     ->visible(fn (): bool => self::canRecord())
-                    ->schema([DatePicker::make('due_date')->label('Due on')->required()])
+                    ->schema([DatePicker::make('due_date')->label('Due On')->required()])
                     ->action(function (array $data): void {
                         $this->getOwnerRecord()->followUps()->create(['due_date' => $data['due_date']]);
-                        Notification::make()->success()->title('Visit booked')->send();
+                        Notification::make()->success()->title('Visit Booked')->send();
                     }),
             ])
             ->recordActions([
@@ -113,7 +113,7 @@ class FollowUpsRelationManager extends RelationManager
                     ->schema(self::fields())
                     ->action(function (ProjectFollowUp $record, array $data): void {
                         if (DomainStep::attempt(fn () => app(RecordFollowUp::class)->handle($record, $data))) {
-                            Notification::make()->success()->title('Visit recorded')->send();
+                            Notification::make()->success()->title('Visit Recorded')->send();
                         }
                     }),
             ])

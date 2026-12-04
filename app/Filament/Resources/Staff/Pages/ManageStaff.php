@@ -14,6 +14,6 @@ class ManageStaff extends ManageRecords
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('New staff member')];
+        return [CreateAction::make()->label('New Staff Member')];
     }
 }

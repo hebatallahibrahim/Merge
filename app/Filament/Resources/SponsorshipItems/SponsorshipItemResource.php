@@ -24,7 +24,7 @@ class SponsorshipItemResource extends Resource
 
     // One name in the menu, page title and buttons; it was "Form items"
     // in the menu and "Sponsorship Items" on the page.
-    protected static ?string $navigationLabel = 'Donation form items';
+    protected static ?string $navigationLabel = 'Donation Form Items';
 
     protected static ?string $modelLabel = 'donation form item';
 

@@ -31,14 +31,14 @@ class EngineeringTemplatesTable
                     ->badge(),
 
                 TextColumn::make('wellTypes.name')
-                    ->label('Default for')
+                    ->label('Default For')
                     ->badge()
                     ->color('gray')
                     ->placeholder('—')
                     ->wrap(),
 
                 TextColumn::make('projects_count')->label('Projects'),
-                IconColumn::make('is_active')->label('In use')->boolean(),
+                IconColumn::make('is_active')->label('In Use')->boolean(),
             ])
             ->recordActions([
                 EditAction::make(),

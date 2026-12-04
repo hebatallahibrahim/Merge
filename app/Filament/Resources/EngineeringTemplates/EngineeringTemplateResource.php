@@ -27,7 +27,7 @@ class EngineeringTemplateResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
-    protected static ?string $navigationLabel = 'Stage templates';
+    protected static ?string $navigationLabel = 'Stage Templates';
 
     protected static ?string $modelLabel = 'stage template';
 

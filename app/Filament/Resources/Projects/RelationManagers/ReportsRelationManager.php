@@ -50,7 +50,7 @@ class ReportsRelationManager extends RelationManager
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('type', array_keys(ProjectReport::TYPES))->with('sentBy'))
-            ->emptyStateHeading('No reports booked')
+            ->emptyStateHeading('No Reports Booked')
             ->emptyStateDescription('The final and donor reports are booked when the well closes.')
             ->columns([
                 TextColumn::make('type')->formatStateUsing(fn (ProjectReport $record): string => $record->typeLabel()),
@@ -73,12 +73,12 @@ class ReportsRelationManager extends RelationManager
             ])
             ->headerActions([
                 Action::make('book')
-                    ->label('Book a report')
+                    ->label('Book a Report')
                     ->icon('heroicon-m-plus')
                     ->visible(fn (): bool => MarkReportSent::maySend(auth()->user()))
                     ->schema([
                         Select::make('type')->options(ProjectReport::TYPES)->default(ProjectReport::PROGRESS)->required(),
-                        DatePicker::make('due_date')->label('Due on')->required(),
+                        DatePicker::make('due_date')->label('Due On')->required(),
                     ])
                     ->action(function (array $data): void {
                         $this->getOwnerRecord()->reports()->create([
@@ -87,28 +87,28 @@ class ReportsRelationManager extends RelationManager
                             'status' => ProjectReport::DUE,
                         ]);
 
-                        Notification::make()->success()->title('Report booked')->send();
+                        Notification::make()->success()->title('Report Booked')->send();
                     }),
             ])
             ->recordActions([
                 Action::make('print')
-                    ->label('Open report')
+                    ->label('Open Report')
                     ->icon('heroicon-o-printer')
                     ->url(fn (ProjectReport $record): string => route('reports.print', [$this->getOwnerRecord(), $record]))
                     ->openUrlInNewTab(),
 
                 Action::make('send')
-                    ->label('Mark sent')
+                    ->label('Mark Sent')
                     ->icon('heroicon-o-paper-airplane')
                     ->color('success')
                     ->visible(fn (ProjectReport $record): bool => ! $record->isSent() && MarkReportSent::maySend(auth()->user()))
                     ->schema([
-                        TextInput::make('sent_to')->label('Sent to')->maxLength(255),
+                        TextInput::make('sent_to')->label('Sent To')->maxLength(255),
                         Textarea::make('note')->rows(2),
                     ])
                     ->action(function (ProjectReport $record, array $data): void {
                         if (DomainStep::attempt(fn () => app(MarkReportSent::class)->handle($record, auth()->user(), $data['sent_to'] ?? null, $data['note'] ?? null))) {
-                            Notification::make()->success()->title('Marked sent')->send();
+                            Notification::make()->success()->title('Marked Sent')->send();
                         }
                     }),
             ])

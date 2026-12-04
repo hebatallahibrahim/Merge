@@ -75,7 +75,7 @@
                     <span class="wms-perf__variance-dot {{ abs($point) > $chart['limit'] ? 'is-out' : '' }}" style="left: {{ $at($point) }}%" title="{{ sprintf('%+.1f%%', $point * 100) }}"></span>
                 @endforeach
             </div>
-            <div class="wms-perf__variance-scale"><span>Under budget</span><span>Budget</span><span>Over budget</span></div>
+            <div class="wms-perf__variance-scale"><span>Under Budget</span><span>Budget</span><span>Over Budget</span></div>
             <p class="wms-kpi__note">Shaded: within ±{{ round($chart['limit'] * 100) }}%. Red dots need an explanation.</p>
         @endif
         @break

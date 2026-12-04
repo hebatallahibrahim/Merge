@@ -35,8 +35,8 @@ class DonationForm
                 ->columns(2)
                 ->schema([
                     TextInput::make('donor_name')->maxLength(255),
-                    TextInput::make('donor_email')->label('Email address')->email()->maxLength(255),
-                    TextInput::make('donor_phone')->label('Phone number')->tel()->maxLength(50),
+                    TextInput::make('donor_email')->label('Email Address')->email()->maxLength(255),
+                    TextInput::make('donor_phone')->label('Phone Number')->tel()->maxLength(50),
                     Select::make('donor_type')
                         ->options(self::DONOR_TYPES)
                         ->placeholder('Not set'),
@@ -45,7 +45,7 @@ class DonationForm
                         ->placeholder('None yet')
                         ->helperText('Sending a template email sets this.'),
                     TextEntry::make('related_donations')
-                        ->label('Related donations')
+                        ->label('Related Donations')
                         ->state(fn (?Donation $record): ?string => $record?->relatedDonations()
                             ->map(fn (Donation $gift): string => $gift->reference.' ('.$gift->received_at?->format('d M Y').')')
                             ->implode(', ') ?: null)
@@ -62,7 +62,7 @@ class DonationForm
                         ->unique(table: Donation::class, column: 'reference', ignoreRecord: true),
 
                     Select::make('sponsorship_item_id')
-                        ->label('Donation form item')
+                        ->label('Donation Form Item')
                         ->options(fn (): array => SponsorshipItem::where('is_active', true)
                             ->orderBy('external_name')->pluck('external_name', 'id')->all())
                         ->searchable()
@@ -76,27 +76,27 @@ class DonationForm
                     TextInput::make('currency')->default('USD')->maxLength(3)->required(),
 
                     DateTimePicker::make('received_at')->default(now())->required(),
-                    Toggle::make('is_recurring')->label('Recurring gift'),
+                    Toggle::make('is_recurring')->label('Recurring Gift'),
                 ]),
 
-            Section::make('Destination preference')
+            Section::make('Destination Preference')
                 ->columnSpanFull()
                 ->columns(2)
                 ->description('What the donor asked for. The country actually used is held on each project.')
                 ->schema([
                     Select::make('preferred_country_id')
-                        ->label('Preferred country')
+                        ->label('Preferred Country')
                         ->options(fn (): array => Country::orderBy('name')->pluck('name', 'id')->all())
                         ->searchable()
                         ->placeholder('Not specified'),
-                    TextInput::make('preferred_region_note')->label('Region note')->maxLength(255),
+                    TextInput::make('preferred_region_note')->label('Region Note')->maxLength(255),
                 ]),
 
             Section::make('Dedication')
                 ->columnSpanFull()
                 ->schema([Textarea::make('dedication')->rows(2)]),
 
-            Section::make('CRM references')
+            Section::make('CRM References')
                 ->columnSpanFull()
                 ->columns(2)
                 ->collapsed()

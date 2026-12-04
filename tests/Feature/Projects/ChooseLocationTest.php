@@ -48,7 +48,7 @@ class ChooseLocationTest extends TestCase
                 'longitude' => '68.3578',
             ])
             ->assertHasNoActionErrors()
-            ->assertNotified('Location saved');
+            ->assertNotified('Location Saved');
 
         $project->refresh();
         $this->assertSame('Location Assigned', $project->status->label());

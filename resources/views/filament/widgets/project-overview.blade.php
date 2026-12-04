@@ -12,7 +12,7 @@
                 <span class="wms-kpi__icon wms-kpi__icon--amber">
                     <x-filament::icon icon="heroicon-o-globe-europe-africa" />
                 </span>
-                <span class="wms-kpi__label">Awaiting country</span>
+                <span class="wms-kpi__label">Awaiting Country</span>
             </div>
             <div class="wms-kpi__value">{{ number_format($awaiting['count']) }}</div>
             <p class="wms-kpi__desc">Gifts received, destination not yet decided</p>
@@ -71,7 +71,7 @@
                 <span class="wms-kpi__icon wms-kpi__icon--gold">
                     <x-filament::icon icon="heroicon-o-wrench-screwdriver" />
                 </span>
-                <span class="wms-kpi__label">Active projects</span>
+                <span class="wms-kpi__label">Active Projects</span>
             </div>
             <div class="wms-kpi__value">{{ number_format($active['count']) }}</div>
             <p class="wms-kpi__desc">Not yet closed or cancelled</p>

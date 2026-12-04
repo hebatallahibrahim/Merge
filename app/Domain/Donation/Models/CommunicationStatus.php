@@ -18,7 +18,7 @@ enum CommunicationStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::FollowUpNeeded => 'Follow-up Needed',
+            self::FollowUpNeeded => 'Follow-Up Needed',
             self::LocationUpdateSent => 'Location Update Sent',
             self::CompletionSent => 'Completion Sent',
         };

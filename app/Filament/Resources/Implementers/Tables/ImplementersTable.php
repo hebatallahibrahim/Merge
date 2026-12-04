@@ -30,7 +30,7 @@ class ImplementersTable
                     ->label('Countries')->badge()->color('gray')->separator(',')->wrap(),
 
                 TextColumn::make('rates')
-                    ->label('Rates set')
+                    ->label('Rates Set')
                     ->state(fn (?Implementer $record): int => $record?->prices()->count() ?? 0)
                     ->badge()
                     ->color(fn (?int $state): string => ($state ?? 0) > 0 ? 'success' : 'warning')
@@ -43,7 +43,7 @@ class ImplementersTable
                 // The client's Operations workflow, Screen 01: how many
                 // wells each partner has; the partner's page lists them.
                 TextColumn::make('projects_count')
-                    ->label('Assigned projects')
+                    ->label('Assigned Projects')
                     ->counts('projects')
                     ->badge()
                     ->color(fn (?int $state): string => ($state ?? 0) > 0 ? 'info' : 'gray')

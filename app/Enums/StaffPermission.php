@@ -50,9 +50,9 @@ enum StaffPermission: string
     public function label(): string
     {
         return match ($this) {
-            self::ViewReports => 'Run reports and save drafts',
+            self::ViewReports => 'Run Reports and Save Drafts',
             self::ManageReports => 'Make ready reports for everyone and see all history',
-            self::ReopenArchived => 'Reopen an archived project',
+            self::ReopenArchived => 'Reopen an Archived Project',
             default => match ($this->group()) {
                 'gates' => 'Sign: '.EngineeringStage::from($this->subject())->label(),
                 'changes' => 'Decide: '.(TechnicalChange::TYPES[$this->subject()] ?? $this->subject()),

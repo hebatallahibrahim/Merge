@@ -16,7 +16,7 @@
                     <label class="flex items-center gap-2 cursor-pointer select-none text-gray-600">
                         <input type="checkbox" wire:model="data.remember"
                             class="h-4 w-4 rounded border-gray-300 text-amber-500 focus:ring-amber-400">
-                        <span class="text-xs font-medium">Remember me</span>
+                        <span class="text-xs font-medium">Remember Me</span>
                     </label>
 
                     @if (filament()->hasPasswordReset())

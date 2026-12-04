@@ -31,7 +31,7 @@ class AgreementsRelationManager extends RelationManager
 {
     protected static string $relationship = 'agreements';
 
-    protected static ?string $title = 'Annual agreements';
+    protected static ?string $title = 'Annual Agreements';
 
     protected static ?string $modelLabel = 'annual agreement';
 
@@ -60,7 +60,7 @@ class AgreementsRelationManager extends RelationManager
             DatePicker::make('valid_to')->label('Ends')->required()->after('valid_from'),
 
             FileUpload::make('signed_file_path')
-                ->label('Signed copy')
+                ->label('Signed Copy')
                 ->helperText('The signed agreement, as a PDF or a scan.')
                 // Private: opened only through the signed-in route.
                 ->disk('local')
@@ -100,7 +100,7 @@ class AgreementsRelationManager extends RelationManager
                 TextColumn::make('prices_count')->counts('prices')->label('Rates'),
 
                 IconColumn::make('signed_copy')
-                    ->label('Signed copy')
+                    ->label('Signed Copy')
                     ->state(fn (ImplementerAgreement $record): bool => $record->hasSignedCopy())
                     ->boolean(),
             ])
@@ -113,7 +113,7 @@ class AgreementsRelationManager extends RelationManager
                     ->icon('heroicon-o-printer')
                     ->url(fn (ImplementerAgreement $record): string => route('partner-agreements.print', $record), shouldOpenInNewTab: true),
                 Action::make('signedCopy')
-                    ->label('Signed copy')
+                    ->label('Signed Copy')
                     ->icon('heroicon-o-paper-clip')
                     ->visible(fn (ImplementerAgreement $record): bool => $record->hasSignedCopy())
                     ->url(fn (ImplementerAgreement $record): string => route('partner-agreements.file', $record), shouldOpenInNewTab: true),

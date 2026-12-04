@@ -25,7 +25,7 @@ class ProjectsRelationManager extends RelationManager
 {
     protected static string $relationship = 'projects';
 
-    protected static ?string $title = 'Assigned projects';
+    protected static ?string $title = 'Assigned Projects';
 
     protected static ?string $modelLabel = 'project';
 
@@ -79,6 +79,6 @@ class ProjectsRelationManager extends RelationManager
                     ->url(fn (Project $record): string => ProjectResource::getUrl('view', ['record' => $record])),
             ])
             ->defaultSort('project_id', 'desc')
-            ->emptyStateHeading('No projects assigned yet');
+            ->emptyStateHeading('No Projects Assigned Yet');
     }
 }

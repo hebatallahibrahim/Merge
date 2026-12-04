@@ -24,7 +24,7 @@ class EngineeringGates extends TableWidget
 {
     use InteractsWithPageFilters;
 
-    protected static ?string $heading = 'Engineering approvals outstanding';
+    protected static ?string $heading = 'Engineering Approvals Outstanding';
 
     // Lower left of Welcome (client, 28 Nov 2026).
     protected int|string|array $columnSpan = 1;
@@ -65,13 +65,13 @@ class EngineeringGates extends TableWidget
             ])
             ->recordActions([
                 Action::make('open')
-                    ->label('Open project')
+                    ->label('Open Project')
                     ->icon('heroicon-o-arrow-top-right-on-square')
                     ->url(fn (?ProjectEngineeringStage $record): string => ProjectResource::getUrl('view', [
                         'record' => $record?->project_id,
                     ])),
             ])
-            ->emptyStateHeading('Nothing awaiting approval')
+            ->emptyStateHeading('Nothing Awaiting Approval')
             ->paginated([5, 10]);
     }
 }

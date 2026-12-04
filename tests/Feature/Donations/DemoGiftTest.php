@@ -140,7 +140,7 @@ class DemoGiftTest extends TestCase
                 'dedication' => 'For our mother',
             ])
             ->assertHasNoActionErrors()
-            ->assertNotified('Test donation received')
+            ->assertNotified('Test Donation Received')
             // The bell refreshes at once instead of waiting for its next poll.
             ->assertDispatched('databaseNotificationsSent');
 

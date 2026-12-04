@@ -29,7 +29,7 @@ class StageDeliverableDefinitionResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
 
-    protected static ?string $navigationLabel = 'Stage deliverables';
+    protected static ?string $navigationLabel = 'Stage Deliverables';
 
     protected static string|\UnitEnum|null $navigationGroup = 'System Settings';
 
