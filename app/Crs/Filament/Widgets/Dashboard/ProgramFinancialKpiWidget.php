@@ -40,7 +40,7 @@ class ProgramFinancialKpiWidget extends StatsOverviewWidget
 
             return [
                 Stat::make('Award Amount', '$' . number_format($f['award']))
-                    ->description("Active programs ({$f['programs']})")
+                    ->description("Active projects ({$f['programs']})")
                     ->descriptionIcon('heroicon-m-banknotes')
                     ->color('primary'),
 

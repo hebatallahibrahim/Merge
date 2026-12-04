@@ -2,7 +2,7 @@
     <x-filament::section>
         <x-slot name="heading">Needs attention</x-slot>
         <x-slot name="description">
-            {{ $total }} {{ \Illuminate\Support\Str::plural('program', $total) }} with an objection, a hold, or
+            {{ $total }} {{ \Illuminate\Support\Str::plural('project', $total) }} with an objection, a hold, or
             an overdue report
         </x-slot>
 

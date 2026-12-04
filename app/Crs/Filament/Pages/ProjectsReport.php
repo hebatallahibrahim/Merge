@@ -6,7 +6,7 @@ use App\Crs\Enums\ProjectStatus;
 use App\Crs\Filament\Support\ActionBars\Presets\PageLinkAction;
 use App\Crs\Filament\Support\Pages\Concerns\HasPageChrome;
 use App\Crs\Filament\Support\Pages\Concerns\RendersWindowCards;
-use App\Crs\Exports\ProjectExportColumns;
+use App\Crs\Exports\ProgramReportWorkbook;
 use App\Crs\Filament\Resources\ProjectResource;
 use App\Crs\Filament\Resources\ReportHistories\ReportHistoryResource;
 use App\Crs\Filament\Resources\SavedReportTypes\SavedReportTypeResource;
@@ -45,9 +45,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
-use Maatwebsite\Excel\Excel as MaatwebsiteExcel;
-use pxlrbt\FilamentExcel\Actions\Pages\ExportAction;
-use pxlrbt\FilamentExcel\Exports\ExcelExport;
 use UnitEnum;
 
 class ProjectsReport extends Page implements HasTable
@@ -57,7 +54,7 @@ class ProjectsReport extends Page implements HasTable
     use InteractsWithTable;
     use RendersWindowCards;
 
-    public function getBreadcrumb()
+    public function getBreadcrumb(): ?string
     {
         return 'New Report';
     }
@@ -187,6 +184,9 @@ class ProjectsReport extends Page implements HasTable
                 $this->sub_category_id = $filters['sub_category_id'] ?? null;
                 $this->office = $filters['office'] ?? null;
                 $this->status = $filters['status'] ?? null;
+                if ($this->status === 'hold_blocked') {
+                    $this->status = ProjectStatus::PostHandoverFollowUp->value;
+                }
                 $this->project_type = $filters['project_type'] ?? null;
                 $this->donation_for = $filters['donation_for'] ?? null;
                 $this->donation_category_id = $filters['donation_category_id'] ?? null;
@@ -460,7 +460,7 @@ class ProjectsReport extends Page implements HasTable
             ->collapsible()
             ->schema([
                 TextInput::make('project_code')
-                    ->label('Program Code')
+                    ->label('Project Code')
                     ->placeholder('Ex. P-IH-HCR-2014-00032')
                     ->visible(fn() => $this->isFilterVisible('project_code', $typeCode))
                     ->required(fn() => $this->activeReportType !== 'general')
@@ -523,6 +523,7 @@ class ProjectsReport extends Page implements HasTable
                     ->markOptional(fn() => $this->activeReportType === 'general'),
 
                 Select::make('status')
+                    ->label('Phase')
                     ->options(ProjectStatus::selectableOptions())
                     ->enum(ProjectStatus::class)
                     ->visible(fn() => $this->isFilterVisible('status', $typeCode))
@@ -531,7 +532,7 @@ class ProjectsReport extends Page implements HasTable
                     ->markOptional(fn() => $this->activeReportType === 'general'),
 
                 Select::make('project_type')
-                    ->label('Program Type')
+                    ->label('Project Type')
                     ->options([
                         'planned' => 'Planned',
                         'Emergency' => 'Emergency',
@@ -622,7 +623,7 @@ class ProjectsReport extends Page implements HasTable
 
                 $this->getCoreDataSection($this->activeReportType),
 
-                Section::make('Program Data')
+                Section::make('Project Data')
                     ->description('Columns To Display in Report')
                     ->collapsible()
                     ->schema([
@@ -729,7 +730,7 @@ class ProjectsReport extends Page implements HasTable
                     ->extraAttributes([
                         'class' => 'hidden',
                     ])
-                    ->modalHeading('Program Data')
+                    ->modalHeading('Project Data')
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Close')
                     ->modalWidth('6xl')
@@ -857,9 +858,9 @@ class ProjectsReport extends Page implements HasTable
     protected function getBasicColumnsOptions(): array
     {
         return [
-            'project_code' => 'Program Code',
+            'project_code' => 'Project Code',
             'sub_code' => 'Submittable code',
-            'title' => 'Program Name',
+            'title' => 'Project Name',
             'start_date' => 'Start Date',
             'end_date' => 'End Date',
             'country' => 'Country',
@@ -886,7 +887,8 @@ class ProjectsReport extends Page implements HasTable
             'objection_reason' => 'Objection Reason',
             'interim_report_due_date' => 'Interim Report Due Date',
             'completion_report_due_date' => 'Completion Report Due Date',
-            'status' => 'Status',
+            'status' => 'Phase',
+            'sub_phase' => 'Sub-phase',
             'why_pendding' => 'Reason',
         ];
     }
@@ -926,8 +928,8 @@ class ProjectsReport extends Page implements HasTable
             'sub_category_id' => 'Sub Category',
             'child_category_id' => 'Child Category',
             'project_type' => 'Project Type',
-            'program_duration' => 'Program Duration',
-            'program_for' => 'Program For',
+            'program_duration' => 'Project Duration',
+            'program_for' => 'Project For',
             'donation_category_id' => 'Donation Category',
             'donation_sub_category_id' => 'Donation Sub Category',
             'donation_child_category_id' => 'Donation Child Category',
@@ -1015,7 +1017,7 @@ class ProjectsReport extends Page implements HasTable
 
         $allPossibleColumns = [
             'project_code' => TextColumn::make('project_code')
-                ->label('Program Code')
+                ->label('Project Code')
                 ->placeholder('—')
                 ->searchable()
                 ->size('xs')
@@ -1034,7 +1036,7 @@ class ProjectsReport extends Page implements HasTable
                 ->alignCenter(),
 
             'title' => TextColumn::make('title')
-                ->label('Program Name')
+                ->label('Project Name')
                 ->limit(18)
                 ->size('xs')
                 ->placeholder('—')
@@ -1169,9 +1171,15 @@ class ProjectsReport extends Page implements HasTable
                 ->alignCenter(),
 
             'status' => TextColumn::make('status')
+                ->label('Phase')
                 ->size('xs')
                 ->placeholder('—')
                 ->alignCenter(),
+
+            'sub_phase' => TextColumn::make('sub_phase')
+                ->label('Sub-phase')
+                ->size('xs')
+                ->placeholder('—'),
 
             'why_pendding' => TextColumn::make('why_pendding')
                 ->label('Reason')
@@ -1275,7 +1283,7 @@ class ProjectsReport extends Page implements HasTable
 
             'project_type' => TextColumn::make('project_type')
                 ->size('xs')
-                ->label('Program Type')
+                ->label('Project Type')
                 ->formatStateUsing(fn($state) => str($state)->headline())
                 ->placeholder('—')
                 ->alignCenter(),
@@ -1304,7 +1312,8 @@ class ProjectsReport extends Page implements HasTable
                 ->placeholder('—')
                 ->alignCenter(),
 
-            'donation_child_category_id' => TextColumn::make('donationChildCategory.name')
+            'donation_child_category_id' => TextColumn::make('donation_child_category_id')
+                ->state(fn ($record) => $record->donationChildCategoryNames())
                 ->size('xs')
                 ->label('Donation Child Category')
                 ->placeholder('—')
@@ -1416,9 +1425,10 @@ class ProjectsReport extends Page implements HasTable
                 ->submit('show')
                 ->formId('project-report-form')
                 ->extraAttributes(['class' => 'fi-action-bar-divider-after']),
-            ExportAction::make('export')
+            Action::make('export')
                 ->label('Export Data')
                 ->icon('heroicon-o-arrow-down-tray')
+                ->tooltip('Download the matching report rows and selected columns as Excel')
                 ->extraAttributes(['class' => 'fi-action-bar-divider-after'], merge: true)
                 ->before(function (Action $action) {
                     if (empty($this->getSelectedColumns())) {
@@ -1452,14 +1462,12 @@ class ProjectsReport extends Page implements HasTable
                         $action->halt();
                     }
                 })
-                ->exports([
-                    ExcelExport::make('excel')
-                        ->label('Excel (.xlsx)')
-                        ->fromTable()
-                        ->withColumns(fn (): array => ProjectExportColumns::make($this->getSelectedColumns()))
-                        ->withFilename(fn() => ($this->report_title ? str()->slug($this->report_title, '_') : 'programs-report' . '-' . now()->format('Y-m-d-H-i')))
-                        ->withWriterType(MaatwebsiteExcel::XLSX),
-                ]),
+                ->action(fn () => app(ProgramReportWorkbook::class)->download(
+                    $this->getFilteredSortedTableQuery(),
+                    $this->report_title ? (string) str()->slug($this->report_title, '_') : 'projects-report-' . now()->format('Y-m-d-H-i'),
+                    $this->getSelectedColumns(),
+                )),
+            ProjectResource::exportForEditingAction(fn () => $this->getFilteredTableQuery()),
             PageLinkAction::make('readyReports', SavedReportTypeResource::class, 'Ready Reports', 'heroicon-o-document-duplicate'),
             PageLinkAction::make('reportsHistory', ReportHistoryResource::class, 'Reports History', 'heroicon-o-clock'),
         ];

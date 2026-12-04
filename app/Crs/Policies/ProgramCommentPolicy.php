@@ -65,6 +65,13 @@ class ProgramCommentPolicy
         return $this->view($user, $attachment->comment);
     }
 
+    public function deleteThread(User $user, ProgramComment $comment): bool
+    {
+        return $comment->parent_id === null
+            && $user->can(ProgramComment::DELETE_THREAD_PERMISSION)
+            && $this->view($user, $comment);
+    }
+
     public function mention(User $user, Project $project, User $target): bool
     {
         return $user->can('view', $project) && $target->can('view', $project);

@@ -3,14 +3,18 @@
 namespace App\Crs\Filament\Resources\ProjectResource\Pages;
 
 use App\Crs\Enums\ProjectStatus;
+use App\Crs\Enums\ProjectSubPhase;
 use App\Crs\Filament\Resources\ProjectResource;
 use App\Crs\Filament\Support\ActionBars\ResourceActionBar;
 use App\Crs\Filament\Support\Pages\Concerns\HasActionBarFormActions;
 use App\Crs\Filament\Traits\HasCustomBreadcrumbs;
 use App\Crs\Filament\Traits\HasSuccessModal;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Repeater;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 
 class CreateProject extends CreateRecord
 {
@@ -19,18 +23,49 @@ class CreateProject extends CreateRecord
     use HasSuccessModal;
     use Concerns\BuildsProjectDraft;
 
-    protected static ?string $breadcrumb = 'Add New Program';
+    protected static ?string $breadcrumb = 'Add New Project';
 
     public static bool $formActionsAreSticky = true;
 
-    public ?string $heading = 'Add New Program';
+    public ?string $heading = 'Add New Project';
 
     protected static string $resource = ProjectResource::class;
+
+    #[Locked]
+    public bool $projectImpactReady = false;
+
+    public function loadProjectImpactFields(): void
+    {
+        if ($this->projectImpactReady) {
+            $this->skipRender();
+
+            return;
+        }
+
+        $this->projectImpactReady = true;
+        $this->form->getComponent(
+            fn ($component): bool => $component instanceof Repeater && $component->getName() === 'Projects nationalities',
+            withActions: false,
+        )?->partiallyRender();
+    }
+
+    protected function onValidationError(ValidationException $exception): void
+    {
+        foreach (array_keys($exception->errors()) as $field) {
+            if (str_starts_with($field, 'data.Projects nationalities.')) {
+                $this->projectImpactReady = true;
+
+                break;
+            }
+        }
+
+        parent::onValidationError($exception);
+    }
 
 
     public function getSuccessModalSubtitle(): string
     {
-        return 'You can view it from programs tab';
+        return 'You can view it from projects tab';
     }
 
     protected function getFormActions(): array
@@ -111,8 +146,9 @@ class CreateProject extends CreateRecord
      */
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        if (!auth()->user()?->hasAnyRole(['super_admin', 'admin']) || blank($data['status'] ?? null)) {
+        if (!ProjectResource::canEditProgress() || blank($data['status'] ?? null)) {
             $data['status'] = ProjectStatus::PreApproval;
+            $data['sub_phase'] = ProjectSubPhase::RegistrationIntake;
         }
 
         return $data;

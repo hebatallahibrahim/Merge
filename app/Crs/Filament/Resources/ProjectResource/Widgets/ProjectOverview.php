@@ -49,9 +49,9 @@ class ProjectOverview extends StatsOverviewWidget
         //     ->sum('nationality_project.individuals');
 
         return [
-            Stat::make("Total programs {$currentYear}", number_format($totalProjects2026))
+            Stat::make("Total projects {$currentYear}", number_format($totalProjects2026))
                 ->icon('heroicon-o-square-2-stack')
-                ->description("Programs created in {$currentYear}")
+                ->description("Projects created in {$currentYear}")
                 ->color('primary'),
 
             Stat::make("Total individuals {$currentYear}", number_format((int) $totalIndividuals2026))
@@ -59,9 +59,9 @@ class ProjectOverview extends StatsOverviewWidget
                 ->description("Total beneficiaries across nationalities in {$currentYear}")
                 ->color('success'),
 
-            Stat::make("Ongoing programs {$currentYear}", number_format($ongoingProjects2026))
+            Stat::make("Ongoing projects {$currentYear}", number_format($ongoingProjects2026))
                 ->icon('heroicon-o-play-circle')
-                ->description("All ongoing programs in {$currentYear}")
+                ->description("All ongoing projects in {$currentYear}")
                 ->color('warning'),
         ];
         // $now = Carbon::now();
@@ -77,7 +77,7 @@ class ProjectOverview extends StatsOverviewWidget
         //     ProjectStatus::Completed,
         //     ProjectStatus::Closed,
         //     ProjectStatus::Archived,
-        //     ProjectStatus::HoldBlocked,
+        //     ProjectStatus::PostHandoverFollowUp,
         // ];
 
         // // 1. Current counts in one query (drafts excluded, soft deletes respected).

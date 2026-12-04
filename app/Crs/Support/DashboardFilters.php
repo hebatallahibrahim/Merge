@@ -20,7 +20,10 @@ final class DashboardFilters
         $year = $data['year'] ?? null;
         $category = $data['category'] ?? null;
         $country = is_string($data['country'] ?? null) ? strtoupper(trim($data['country'])) : '';
-        $status = is_string($data['status'] ?? null) ? ProjectStatus::tryFrom(strtolower(trim($data['status']))) : null;
+        $statusKey = is_string($data['status'] ?? null) ? strtolower(trim($data['status'])) : '';
+        $status = $statusKey === 'hold_blocked'
+            ? ProjectStatus::PostHandoverFollowUp
+            : ProjectStatus::tryFrom($statusKey);
 
         return new self(
             year: is_numeric($year) && (int) $year >= 2000 && (int) $year <= 2100 ? (int) $year : null,

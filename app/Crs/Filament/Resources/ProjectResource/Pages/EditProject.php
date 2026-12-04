@@ -3,6 +3,7 @@
 namespace App\Crs\Filament\Resources\ProjectResource\Pages;
 
 use App\Crs\Enums\ProjectStatus;
+use App\Crs\Enums\ProjectSubPhase;
 use App\Crs\Filament\Support\Pages\Concerns\HasActionBarFormActions;
 use App\Crs\Filament\Resources\ProjectResource;
 use App\Crs\Filament\Traits\HasCustomBreadcrumbs;
@@ -40,16 +41,15 @@ class EditProject extends EditRecord
      */
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        // ---- status (your existing logic, unchanged) ----
-        $canChangeStatus = auth()->user()?->hasAnyRole(['super_admin', 'admin']) ?? false;
-
-        if (!$canChangeStatus) {
+        if (!ProjectResource::canEditProgress()) {
             $data['status'] = $this->record->status;
+            $data['sub_phase'] = $this->record->sub_phase;
         }
 
-        $status = $data['status'] ?? null;
-        if ($status === ProjectStatus::Draft || $status === ProjectStatus::Draft->value || blank($status)) {
+        $status = $data['status'] ?? $this->record->status;
+        if ($status === ProjectStatus::Draft || $status === ProjectStatus::Draft->value) {
             $data['status'] = ProjectStatus::PreApproval;
+            $data['sub_phase'] = ProjectSubPhase::RegistrationIntake;
         }
 
         // ---- objection (new) ----
@@ -90,14 +90,14 @@ class EditProject extends EditRecord
             ->get();
 
         Notification::make()
-            ->title($project->objection ? 'Objection raised on a program' : 'Objection removed from a program')
-            ->body($actor->name . ' updated the objection on "' . ($project->title ?: 'Program') . '".'
+            ->title($project->objection ? 'Objection raised on a project' : 'Objection removed from a project')
+            ->body($actor->name . ' updated the objection on "' . ($project->title ?: 'Project') . '".'
                 . ($project->objection_reason ? ' Reason: ' . Str::limit($project->objection_reason, 150) : ''))
             ->icon('heroicon-o-exclamation-triangle')
             ->warning()
             ->actions([
                 Action::make('view')
-                    ->label('View program')
+                    ->label('View project')
                     ->url(ProjectResource::getUrl('edit', ['record' => $project]))
                     ->markAsRead(),
             ])
@@ -154,7 +154,7 @@ class EditProject extends EditRecord
 
             $this->getSaveFormAction()
                 ->label('Save Changes')
-                ->extraAttributes(['class' => 'fi-ac-primary']),
+                ->extraAttributes(['class' => 'fi-ac-primary program-edit-action']),
 
         ];
     }

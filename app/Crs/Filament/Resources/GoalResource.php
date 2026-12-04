@@ -24,7 +24,7 @@ class GoalResource extends BaseResource
 
     protected static ?string $model = Goal::class;
 
-    protected static ?string $navigationParentItem = 'Program Settings';
+    protected static ?string $navigationParentItem = 'Project Settings';
 
     // protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-squares-2x2';
 

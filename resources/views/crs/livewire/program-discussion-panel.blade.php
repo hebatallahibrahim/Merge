@@ -122,10 +122,78 @@
         toggle() {
             this.open = !this.open;
             if (this.open) {
-                this.$nextTick(() => this.$root.querySelector('textarea')?.focus({ preventScroll: true }));
+                this.$nextTick(() => this.$root.querySelector('.pd-composer-toggle + div textarea')?.focus({ preventScroll: true }));
             }
         },
     }">
+
+        @foreach ($rejectedReplies as $draftId => $draft)
+            <div wire:key="rejected-reply-{{ $draftId }}" x-data="{
+                copied: false,
+                copyError: '',
+                copyTimeout: null,
+                destroy() {
+                    clearTimeout(this.copyTimeout);
+                },
+                showCopied() {
+                    this.copied = true;
+                    this.copyTimeout = setTimeout(() => { this.copied = false }, 2000);
+                },
+                async copyReply() {
+                    const draft = this.$refs.replyDraft;
+                    clearTimeout(this.copyTimeout);
+                    this.copied = false;
+                    this.copyError = '';
+
+                    try {
+                        await navigator.clipboard.writeText(draft.value);
+                        this.showCopied();
+                        return;
+                    } catch {
+                        draft.focus();
+                        draft.select();
+                        draft.setSelectionRange(0, draft.value.length);
+                    }
+
+                    try {
+                        if (document.execCommand('copy')) {
+                            this.showCopied();
+                            return;
+                        }
+                    } catch {}
+
+                    this.copyError = 'Text selected. Use your device’s copy command.';
+                },
+            }"
+                class="mb-2 space-y-2 rounded-lg border border-gray-200 p-3 dark:border-white/10">
+                <p role="alert" class="text-sm font-medium text-danger-600 dark:text-danger-400">
+                    {{ $draft['message'] }}
+                </p>
+                @if (filled($draft['body']))
+                    <label class="block text-xs">
+                        Reply draft
+                        <textarea readonly rows="2" x-ref="replyDraft" x-on:focus="$el.select()"
+                            class="mt-1 w-full rounded-lg border border-gray-200 bg-transparent p-2 text-sm dark:border-white/10">{{ $draft['body'] }}</textarea>
+                    </label>
+                @endif
+                @if ($draft['filenames'] !== [])
+                    <p class="break-words text-xs">Files to reattach if you reuse this draft: {{ implode(', ', $draft['filenames']) }}</p>
+                @endif
+                <div class="flex flex-wrap justify-end gap-2">
+                    @if (filled($draft['body']))
+                        <button type="button" x-on:click="copyReply()"
+                            class="fi-btn fi-size-sm fi-btn-color-gray fi-btn-outline rounded-lg px-2 py-1 text-xs font-medium">
+                            <span x-text="copied ? 'Copied' : 'Copy reply'" aria-live="polite">Copy reply</span>
+                        </button>
+                    @endif
+                    <button type="button" wire:click="discardRejectedReply({{ $draftId }})"
+                        class="fi-btn fi-size-sm fi-btn-color-gray fi-btn-outline rounded-lg px-2 py-1 text-xs font-medium">
+                        Discard reply
+                    </button>
+                </div>
+                <p x-show="copyError" x-text="copyError" role="status" class="text-xs"></p>
+            </div>
+        @endforeach
 
         @if ($replyingToId === null && $editingId === null)
             <div wire:key="composer-main">

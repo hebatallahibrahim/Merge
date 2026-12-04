@@ -29,7 +29,7 @@ class ManageReportHistories extends ManageRecords
 
 
 
-    public function getBreadcrumb(): string
+    public function getBreadcrumb(): ?string
     {
         return 'List';
     }

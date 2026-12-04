@@ -1,7 +1,7 @@
 <x-filament-widgets::widget>
     <x-filament::section>
         <x-slot name="heading">Cash vs In-kind</x-slot>
-        <x-slot name="description">All non-draft programs</x-slot>
+        <x-slot name="description">All non-draft projects</x-slot>
 
         @forelse ($rows as $row)
             <div
@@ -10,7 +10,7 @@
                     <div class="text-sm font-semibold text-gray-950 dark:text-white">{{ $row['type'] }}</div>
                     <div class="text-xs text-gray-500 dark:text-gray-400">
                         {{ number_format($row['programs']) }}
-                        {{ \Illuminate\Support\Str::plural('program', $row['programs']) }}
+                        {{ \Illuminate\Support\Str::plural('project', $row['programs']) }}
                     </div>
                 </div>
                 <div class="text-right">

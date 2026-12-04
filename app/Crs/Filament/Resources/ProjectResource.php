@@ -2,7 +2,7 @@
 
 namespace App\Crs\Filament\Resources;
 
-use App\Crs\Exports\ProjectExportColumns;
+use App\Crs\Exports\ProgramReportWorkbook;
 use App\Crs\Filament\Resources\ProjectResource\Pages\CreateProject;
 use App\Crs\Filament\Resources\ProjectResource\Pages\DeletedProjects;
 use App\Crs\Filament\Resources\ProjectResource\Pages\DraftProjects;
@@ -11,21 +11,30 @@ use App\Crs\Filament\Resources\ProjectResource\Pages\ListProjects;
 use App\Crs\Filament\Resources\ProjectResource\Schemas\ProjectForm;
 use App\Crs\Filament\Resources\ProjectResource\Tables\ProjectTable;
 use App\Crs\Filament\Support\ActionBars\ResourceActionBar;
-use Maatwebsite\Excel\Excel as MaatwebsiteExcel;
-use App\Crs\Imports\ProjectsImport;
+use App\Crs\Imports\ProgramBulkEdit;
+use App\Crs\Imports\ProgramImportReviewStore;
+use App\Crs\Livewire\ProgramImportReview;
 use App\Crs\Models\Project;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Hidden;
 use Filament\Navigation\NavigationItem;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Components\Livewire;
+use Filament\Schemas\Components\Wizard\Step;
+use Filament\Support\Exceptions\Halt;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Storage;
-use Maatwebsite\Excel\Facades\Excel;
-use pxlrbt\FilamentExcel\Exports\ExcelExport;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
+use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 
 class ProjectResource extends Resource
@@ -35,21 +44,29 @@ class ProjectResource extends Resource
 
     protected static string|\UnitEnum|null $navigationGroup = 'MAIN';
     protected static ?int $navigationSort = 2;
-    protected static ?string $pluralModelLabel = 'Programs';
+    protected static ?string $pluralModelLabel = 'Projects';
 
     // Global search (top bar): find a program by its code, name, submittable code or serial.
     protected static ?string $recordTitleAttribute = 'title';
 
+    public static function canEditProgress(): bool
+    {
+        $user = auth()->user();
+
+        return $user?->hasAnyRole(['super_admin', 'admin'])
+            && $user->can('Edit:GeneralProgramInformation');
+    }
+
     // 3. Defines the singular label (e.g., "New Program", "Edit Program")
     public static function getModelLabel(): string
     {
-        return 'Program';
+        return 'Project';
     }
 
     // 4. Defines the plural label (e.g., "Programs" table header, breadcrumbs)
     public static function getPluralModelLabel(): string
     {
-        return 'Programs';
+        return 'Projects';
     }
     public static function getGloballySearchableAttributes(): array
     {
@@ -111,7 +128,7 @@ class ProjectResource extends Resource
     public static function getNavigationItems(): array
     {
         return [
-            NavigationItem::make('Programs')
+            NavigationItem::make('Projects')
                 ->group(static::getNavigationGroup())
                 ->icon('heroicon-o-rectangle-stack')
                 ->activeIcon('heroicon-s-rectangle-stack')
@@ -119,17 +136,17 @@ class ProjectResource extends Resource
                 ->visible(fn(): bool => auth()->user()?->can('viewAny', static::getModel()) ?? false)
                 ->url(static::getUrl('index')),
 
-            NavigationItem::make('Explore Programs')
+            NavigationItem::make('Explore Projects')
                 ->group(static::getNavigationGroup())
-                ->parentItem('Programs')
+                ->parentItem('Projects')
                 // ->icon('heroicon-o-plus-circle')
                 ->isActiveWhen(fn(): bool => request()->routeIs(static::getRouteBaseName() . '.index'))
                 ->visible(fn(): bool => auth()->user()?->can('viewAny', static::getModel()) ?? false)
                 ->url(static::getUrl('index')),
 
-            NavigationItem::make('Add New Program')
+            NavigationItem::make('Add New Project')
                 ->group(static::getNavigationGroup())
-                ->parentItem('Programs')
+                ->parentItem('Projects')
                 // ->icon('heroicon-o-plus-circle')
                 ->isActiveWhen(fn(): bool => request()->routeIs(static::getRouteBaseName() . '.create'))
                 ->url(static::getUrl('create'))
@@ -138,16 +155,16 @@ class ProjectResource extends Resource
 
             NavigationItem::make('Drafts')
                 ->group(static::getNavigationGroup())
-                ->parentItem('Programs')
+                ->parentItem('Projects')
                 // ->icon('heroicon-o-document-text')
                 ->isActiveWhen(fn(): bool => request()->routeIs(static::getRouteBaseName() . '.drafts'))
                 ->url(static::getUrl('drafts'))
                 ->visible(fn(): bool => auth()->user()?->can('create', static::getModel()) ?? false)
             ,
 
-            NavigationItem::make('Deleted Programs')
+            NavigationItem::make('Deleted Projects')
                 ->group(static::getNavigationGroup())
-                ->parentItem('Programs')
+                ->parentItem('Projects')
                 // ->icon('heroicon-o-trash')
                 ->isActiveWhen(fn(): bool => request()->routeIs(static::getRouteBaseName() . '.deleted'))
                 ->url(static::getUrl('deleted'))
@@ -160,15 +177,17 @@ class ProjectResource extends Resource
 
     public static function actionBar(Page $page): ?ResourceActionBar
     {
-        if (! $page instanceof ListProjects) {
+        if (!$page instanceof ListProjects) {
             return null;
         }
 
         return static::newProgramActionBar()
             ->add(static::importAction())
+            ->add(static::downloadTemplateAction()->extraAttributes(['class' => 'fi-action-bar-divider-after'], merge: true))
+            ->add(static::exportForEditingAction(fn($livewire) => $livewire->getFilteredTableQuery()))
             // // any native Filament Action or ActionGroup
             ->add(
-                \pxlrbt\FilamentExcel\Actions\ExportAction::make('export')
+                Action::make('export')
                     ->label('Export Data')
                     ->icon('heroicon-o-document-arrow-down')
                     ->extraAttributes(
@@ -180,6 +199,7 @@ class ProjectResource extends Resource
                     //     'class' => 'custom-csv-header-btn'
                     // ])
                     ->visible(fn(): bool => auth()->user()?->can('View:ProjectsReport') ?? false)
+                    ->authorize(fn(): bool => auth()->user()?->can('View:ProjectsReport') ?? false)
                     ->disabled(function ($livewire): bool {
                         $hasSearchOrFilters = method_exists($livewire, 'hasActiveSearchOrFilters') && $livewire->hasActiveSearchOrFilters();
                         $hasActiveTab = property_exists($livewire, 'activeTab') && $livewire->activeTab !== 'all';
@@ -187,7 +207,7 @@ class ProjectResource extends Resource
                         // Disable if neither search/filters nor a specific tab is active
                         return !$hasSearchOrFilters && !$hasActiveTab;
                     })
-                    ->tooltip(function ($livewire): ?string {
+                    ->tooltip(function ($livewire): string {
                         $hasSearchOrFilters = method_exists($livewire, 'hasActiveSearchOrFilters') && $livewire->hasActiveSearchOrFilters();
                         $hasActiveTab = property_exists($livewire, 'activeTab') && $livewire->activeTab !== 'all';
 
@@ -195,14 +215,14 @@ class ProjectResource extends Resource
                             return 'Search, apply a filter, or select a tab first';
                         }
 
-                        return null;
+                        return 'Download matching projects as an Excel report';
                     })
                     ->before(function ($livewire, Action $action) {
                         // Check if filtered dataset has 0 matching records
-                        if (! $livewire->getFilteredTableQuery()?->exists()) {
+                        if (!$livewire->getFilteredTableQuery()?->exists()) {
                             Notification::make()
                                 ->title('No Data to Export')
-                                ->body('There are no programs matching your filter criteria to export.')
+                                ->body('There are no projects matching your filter criteria to export.')
                                 ->danger()
                                 ->send();
 
@@ -210,138 +230,213 @@ class ProjectResource extends Resource
                             $action->halt();
                         }
                     })
-                    ->exports([
-                        ExcelExport::make('excel')
-                            ->label('Excel (.xlsx)')
-                            ->modifyQueryUsing(
-                                fn($query, $livewire) =>
-                                    $livewire->getFilteredTableQuery()
-                                        // ->with('nationalities')
-                                        ->reorder()
-                                        ->orderByRaw('start_date IS NULL ASC, start_date ASC')
-                            )
-                            ->withColumns(ProjectExportColumns::make())
-                            ->withFilename('programs-data' . '-' . now()->format('Y-m-d-H-i'))
-                            ->withWriterType(MaatwebsiteExcel::XLSX),
-                    ]),
+                    ->action(fn($livewire) => app(ProgramReportWorkbook::class)->download(
+                        $livewire->getFilteredTableQuery()->reorder()->orderByRaw('start_date IS NULL ASC, start_date ASC'),
+                        'projects-data-' . now()->format('Y-m-d-H-i'),
+                    )),
             )
             ->add(
                 Action::make('resetSearchAndFilters')
                     ->label('Reset Search & Filters')
                     ->icon('heroicon-o-arrow-path')
-                    ->visible(fn (ListProjects $livewire): bool => $livewire->canResetSearchAndFilters())
-                    ->action(fn (ListProjects $livewire) => $livewire->resetSearchAndFilters()),
+                    ->visible(fn(ListProjects $livewire): bool => $livewire->canResetSearchAndFilters())
+                    ->action(fn(ListProjects $livewire) => $livewire->resetSearchAndFilters()),
             );
     }
 
     public static function newProgramActionBar(bool $openInNewTab = false): ResourceActionBar
     {
-        return ResourceActionBar::make()->createMenu(static::class, [
+        return ResourceActionBar::make()->createMenu(static::class, $openInNewTab ? [
             ResourceActionBar::describe(
-                static::importAction('importProjectsFromMenu')->modalHeading('Import Excel'),
-                'Import program data from an Excel file',
+                static::importAction(),
+                'Review new projects and updates from one workbook',
             ),
-        ], openInNewTab: $openInNewTab);
+        ] : [], openInNewTab: $openInNewTab);
     }
 
-    private static function importAction(string $name = 'importProjects'): Action
+    public static function exportForEditingAction(\Closure $query): Action
     {
-        return Action::make($name)
+        return Action::make('exportForEditing')
+            ->label('Export for editing')
+            ->icon('heroicon-o-pencil-square')
+            ->tooltip('Includes matching projects with a serial number')
+            ->visible(fn(): bool => static::canBulkEdit())
+            ->authorize(fn(): bool => static::canBulkEdit())
+            ->action(function ($livewire) use ($query) {
+                $programs = $query($livewire)?->whereNotNull('crs_projects.serial_no')->notDraft();
+                if (! $programs || ! (clone $programs)->reorder()->exists()) {
+                    Notification::make()->warning()->title('No matching projects have a serial number')->send();
+
+                    return null;
+                }
+
+                return response()->streamDownload(
+                    fn() => app(ProgramBulkEdit::class)->write($programs, 'php://output'),
+                    'projects-for-editing.xlsx',
+                    ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+                );
+            });
+    }
+
+    private static function canBulkEdit(): bool
+    {
+        return auth()->user()?->hasAnyRole(['super_admin', 'admin']) ?? false;
+    }
+
+    private static function importAction(): Action
+    {
+        $reviews = app(ProgramImportReviewStore::class);
+        $notifyNoChanges = static function (): void {
+            Notification::make()->info()->title('No changes to import')
+                ->body('No errors were found in the workbook. There are no new projects or updates to apply.')
+                ->send();
+        };
+
+        return Action::make('importProjects')
             ->label('Import Excel')
             ->icon('heroicon-o-arrow-up-tray')
-            // ->extraAttributes(
-            //     ['class' => 'fi-action-bar-divider-after'],
-            //     merge: true,
-            // )
-            // ->color('success')
-            ->modalWidth('3xl')
-            // The import can create projects and overwrite ANY project (incl. status and
-            // financials), so it is limited to Admin / Super Admin (BUG-046).
-            ->visible(fn(): bool => auth()->user()?->hasAnyRole(['super_admin', 'admin']) ?? false)
-            ->authorize(fn(): bool => auth()->user()?->hasAnyRole(['super_admin', 'admin']) ?? false)
-            ->form([
-                FileUpload::make('attachment')
-                    ->label('Upload Excel File (.xlsx / .csv)')
-                    ->acceptedFileTypes([
-                        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                        'application/vnd.ms-excel',
-                        'text/csv',
-                    ])
-                    ->required(),
-                Action::make('downloadTemplate')
-                    ->label('Download Excel Template')
-                    ->icon('heroicon-o-arrow-down-tray')
-                    ->visible(fn(): bool => auth()->user()?->can('Download:ProgramImportTemplate') ?? false)
-                    ->action(function () {
-                        $path = storage_path('app/templates/programs_import_template.xlsx');
-
-                        if (!file_exists($path)) {
-                            Notification::make()
-                                ->title('Template file not found')
-                                ->body('The template file is missing. Please contact support.')
-                                ->danger()
-                                ->send();
-                            return;
-                        }
-
-                        return response()->download($path, 'Programs_Import_Template.xlsx');
-                    })
-                // ->openUrlInNewTab()
-                ,
+            ->extraAttributes([
+                'x-tooltip' => "{ content: 'Upload a workbook to review new projects and updates', theme: \$store.theme, trigger: 'mouseenter', touch: false }",
+                'x-on:click.capture' => '$el._tippy?.hide()',
             ])
-            ->action(function (array $data) {
-                $filePath = Storage::disk('public')->path($data['attachment']);
-                $import = new ProjectsImport();
+            ->modalHeading('Import projects')
+            ->modalDescription('Add new projects and update existing ones in a single Excel workbook.')
+            ->modalIcon('heroicon-o-document-arrow-up')
+            ->modalIconColor('primary')
+            ->modalWidth('5xl')
+            ->stickyModalHeader()
+            ->extraModalWindowAttributes(['class' => 'program-import-window'])
+            ->modalContent(fn () => view('crs.filament.components.program-import-modal-transition'))
+            ->modalSubmitActionLabel('Apply changes')
+            ->modalSubmitAction(fn(Action $action): Action => $action
+                ->icon('heroicon-m-check')
+                ->extraAttributes(['class' => 'program-import-apply']))
+            ->visible(fn(): bool => static::canBulkEdit())
+            ->authorize(fn(): bool => static::canBulkEdit())
+            ->steps([
+                Step::make('Upload workbook')
+                    ->schema([
+                        FileUpload::make('attachment')
+                            ->label('Projects workbook')
+                            ->helperText('Upload the import template or an editing export. You can add and update projects in the same file.')
+                            ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
+                            ->maxSize(10240)
+                            ->storeFiles(false)
+                            ->required(),
+                        Hidden::make('review_token'),
+                    ])
+                    ->afterValidation(function (Get $get, Set $set) use ($reviews, $notifyNoChanges): void {
+                        if ($token = $get('review_token')) {
+                            $reviews->forget($reviews->key($token));
+                        }
+                        $set('review_token', null);
+                        $file = $get('attachment');
+                        $file = is_array($file) ? reset($file) : $file;
+                        try {
+                            if (!$file instanceof TemporaryUploadedFile) {
+                                throw new \RuntimeException('Upload the workbook again.');
+                            }
+                            // The ZIP reader needs a local path and can fail on long Livewire upload paths on Windows.
+                            $workbook = tmpfile();
+                            if ($workbook === false) {
+                                throw new \RuntimeException('The workbook could not be opened. Try uploading it again.');
+                            }
+                            try {
+                                $upload = $file->readStream();
+                                if (!is_resource($upload) || !stream_copy_to_stream($upload, $workbook) || !fflush($workbook)) {
+                                    throw new \RuntimeException('The workbook could not be read. Try uploading it again.');
+                                }
+                                $preview = app(ProgramBulkEdit::class)->preview(stream_get_meta_data($workbook)['uri']);
+                            } finally {
+                                if (is_resource($upload ?? null)) {
+                                    fclose($upload);
+                                }
+                                fclose($workbook);
+                            }
+                        } catch (\Illuminate\Database\QueryException $error) {
+                            report($error);
+                            $preview = ['changes' => [], 'errors' => ['The workbook could not be checked. Try uploading it again.']];
+                        } catch (\PhpOffice\PhpSpreadsheet\Reader\Exception | \RuntimeException $error) {
+                            $preview = ['changes' => [], 'errors' => [$error->getMessage()]];
+                        }
+                        if (!$preview['changes'] && !$preview['errors']) {
+                            $notifyNoChanges();
 
-                @set_time_limit(600);
-
+                            throw new Halt();
+                        }
+                        $token = (string) Str::uuid();
+                        $reviews->put($reviews->key($token), $preview);
+                        $set('review_token', $token);
+                    }),
+                Step::make('Review changes')
+                    ->extraAttributes(['class' => 'program-import-review-step'])
+                    ->schema([
+                        Livewire::make(ProgramImportReview::class, fn(Get $get): array => ['token' => $get('review_token')])
+                            ->columnSpanFull()
+                            ->visible(fn(Get $get): bool => filled($get('review_token')))
+                            ->key(fn(Get $get): string => 'program-import-review-' . $get('review_token')),
+                    ]),
+            ])
+            ->action(function (array $data, Action $action) use ($reviews, $notifyNoChanges): void {
+                $token = $data['review_token'] ?? null;
+                if (!is_string($token)) {
+                    Notification::make()->warning()->title('Review a workbook with valid changes before applying')->send();
+                    $action->halt();
+                }
                 try {
-                    Excel::import($import, $filePath);
-                } catch (\Throwable $e) {
-                    report($e);
-                    Notification::make()
-                        ->title('Could not read the file')
-                        ->body(\Illuminate\Support\Str::limit($e->getMessage(), 200))
-                        ->danger()
-                        ->persistent()
-                        ->send();
+                    $key = $reviews->key($token);
+                    $result = Cache::lock($key . ':apply', 600)->get(function () use ($reviews, $key): array {
+                        $counts = $reviews->counts($key);
+                        if (!$counts || $counts['errors']) {
+                            throw new \RuntimeException('Review a workbook with valid changes before applying.');
+                        }
+                        if ($counts['new'] || $counts['updates']) {
+                            app(ProgramBulkEdit::class)->apply($reviews->changes($key, $counts));
+                        }
+                        $reviews->forget($key);
+
+                        return ['created' => $counts['new'], 'updated' => $counts['updates']];
+                    });
+                    if ($result === false) {
+                        throw new \RuntimeException('This workbook is already being applied.');
+                    }
+                } catch (\Illuminate\Database\QueryException $error) {
+                    report($error);
+                    Notification::make()->danger()->title('Workbook changes could not be applied')->send();
+                    $action->halt();
+                } catch (\RuntimeException $error) {
+                    Notification::make()->danger()->title('Workbook changes were not applied')->body($error->getMessage())->send();
+                    $action->halt();
+                }
+                if (!$result['created'] && !$result['updated']) {
+                    $notifyNoChanges();
 
                     return;
-                } finally {
-                    Storage::disk('public')->delete($data['attachment']);
                 }
+                Notification::make()->success()->title('Import completed successfully.')
+                    ->body($result['created'] . ' created · ' . $result['updated'] . ' updated')->send();
+            });
+    }
 
-                if ($import->errors || $import->warnings) {
-                    logger()->warning('Projects import finished with notes', [
-                        'user' => auth()->id(),
-                        'errors' => $import->errors,
-                        'warnings' => $import->warnings,
-                    ]);
-                }
+    private static function downloadTemplateAction(): Action
+    {
+        $canDownload = fn(): bool => static::canBulkEdit()
+            && (auth()->user()?->can('Download:ProgramImportTemplate') ?? false);
 
-                $lines = array_map('e', array_slice($import->errors, 0, 10));
-                if (count($import->errors) > 10) {
-                    $lines[] = '… and ' . (count($import->errors) - 10) . ' more (see storage/logs/laravel.log).';
-                }
-                if ($import->warnings) {
-                    // Show the first notes in the notification (new partners, fuzzy matches,
-                    // contradicting totals...) so the user can check them (BUG-051).
-                    $lines[] = '<b>Please check:</b>';
-                    foreach (array_slice($import->warnings, 0, 5) as $warning) {
-                        $lines[] = e($warning);
-                    }
-                    if (count($import->warnings) > 5) {
-                        $lines[] = '… and ' . (count($import->warnings) - 5) . ' more notes (see storage/logs/laravel.log).';
-                    }
-                }
+        return Action::make('downloadTemplate')
+            ->label('Download Import Template')
+            ->icon('heroicon-o-arrow-down-tray')
+            ->tooltip('Download a blank Excel template for adding new projects')
+            ->visible($canDownload)
+            ->authorize($canDownload)
+            ->action(function (Component $livewire, ProgramBulkEdit $workbook): StreamedResponse {
+                $livewire->skipRender();
 
-                Notification::make()
-                    ->title($import->errors ? 'Import finished with errors' : 'Projects imported successfully')
-                    ->body(new \Illuminate\Support\HtmlString(e($import->summary()) . ($lines ? '<br><br>' . implode('<br>', $lines) : '')))
-                    ->color($import->errors ? 'warning' : 'success')
-                    ->icon($import->errors ? 'heroicon-o-exclamation-triangle' : 'heroicon-o-check-circle')
-                    ->persistent((bool) ($import->errors || $import->warnings))
-                    ->send();
+                return response()->streamDownload(
+                    fn () => $workbook->writeTemplate('php://output'),
+                    'Projects_Import_Template.xlsx',
+                    ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+                );
             });
     }
 

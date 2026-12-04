@@ -3,14 +3,10 @@
 namespace App\Crs\Filament\Widgets\Dashboard;
 
 use App\Crs\Services\DashboardMetricsService;
-use App\Crs\Support\ReadsDashboardFilters;
 use Carbon\Carbon;
-use Filament\Widgets\Widget;
 
-abstract class GrowthChartWidget extends Widget
+abstract class GrowthChartWidget extends FilteredDashboardWidget
 {
-    use ReadsDashboardFilters;
-
     protected static bool $isDiscovered = false;
 
     protected string $view = 'crs.filament.widgets.dashboard.growth-chart-widget';

@@ -4,6 +4,7 @@ namespace App\Crs\Filament\Support\Navigation;
 
 use BackedEnum;
 use Closure;
+use Illuminate\Support\Str;
 
 /**
  * One entry inside a module dropdown (e.g. "Explore Projects").
@@ -146,18 +147,18 @@ final class ModuleItem
         return $this->activeWhen !== null;
     }
 
-    public function isActive(): bool
+    public function isActive(?string $routeName): bool
     {
         if ($this->activeWhen) {
             return (bool) ($this->activeWhen)();
         }
 
-        return $this->itemPatterns !== [] && request()->routeIs(...$this->itemPatterns);
+        return $routeName !== null && Str::is($this->itemPatterns, $routeName);
     }
 
-    public function belongsToCurrentRoute(): bool
+    public function belongsToRoute(?string $routeName): bool
     {
-        return $this->modulePatterns !== [] && request()->routeIs(...$this->modulePatterns);
+        return $routeName !== null && Str::is($this->modulePatterns, $routeName);
     }
 
     /**

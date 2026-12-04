@@ -24,7 +24,7 @@ class DonationCategoryResource extends BaseResource
 
     protected static ?string $model = DonationCategory::class;
 
-    protected static ?string $navigationParentItem = 'Program Settings';
+    protected static ?string $navigationParentItem = 'Project Settings';
 
     // protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-heart';
 

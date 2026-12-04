@@ -103,7 +103,7 @@ class NotifyProgramDiscussionRecipients implements ShouldQueue
             ->filter(fn(User $user): bool => $user->can('view', $comment->program));
 
         $url = ProgramDiscussionUrl::forComment($comment);
-        $programTitle = $comment->program->title ?: 'Program';
+        $programTitle = $comment->program->title ?: 'Project';
         $actorName = $comment->author->name;
 
         foreach ($users as $user) {
@@ -122,7 +122,7 @@ class NotifyProgramDiscussionRecipients implements ShouldQueue
                     'There is a new reply in ' . $programTitle . '.',
                 ],
                 default => [
-                    $actorName . ' commented on a program you follow',
+                    $actorName . ' commented on a project you follow',
                     'New comment on ' . $programTitle . '.',
                 ],
             };

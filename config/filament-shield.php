@@ -280,12 +280,13 @@ return [
     'custom_permissions' => [
         // 'viewAny:Reports' => 'View Any Reports',
         // 'view:Reports' => 'View Report',
-        'Download:ProgramImportTemplate' => 'Download Program Import Template',
+        'Download:ProgramImportTemplate' => 'Download Project Import Template',
         'Hide:Report' => 'Hide Report',
         'Edit:Compliance' => 'Edit Compliance',
-        'Edit:GeneralProgramInformation' => 'Edit General Program Information',
-        'Edit:ProjectCode' => 'Edit Program Code',
+        'Edit:GeneralProgramInformation' => 'Edit General Project Information',
+        'Edit:ProjectCode' => 'Edit Project Code',
         'Mention:All' => 'Mention @all in discussions',
+        \App\Crs\Models\ProgramComment::DELETE_THREAD_PERMISSION => 'Delete Project Discussion Threads',
     ],
 
 

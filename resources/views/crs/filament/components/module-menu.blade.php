@@ -2,14 +2,15 @@
     use App\Crs\Filament\Support\Navigation\ModuleRegistry;
 
     $modules = ModuleRegistry::visible();
+    $routeName = ModuleRegistry::currentRouteName();
 @endphp
 
 @if (count($modules))
     <nav class="fi-module-menu" aria-label="Modules">
         @foreach ($modules as $module)
             @php
-                $isActive = $module->isActive();
-                $activeItem = $module->getActiveItem();
+                $isActive = $module->isActive($routeName);
+                $activeItem = $module->getActiveItem($routeName);
                 $sections = collect($module->getVisibleItems())->groupBy(fn ($item) => $item->getSection());
             @endphp
 

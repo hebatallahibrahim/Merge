@@ -3,6 +3,7 @@
 namespace App\Crs\Filament\Pages;
 
 use App\Crs\Enums\ProjectStatus;
+use App\Crs\Exports\DashboardPdf;
 use App\Crs\Filament\Traits\HasCustomBreadcrumbs;
 use App\Crs\Filament\Widgets\Dashboard\BeneficiariesGrowthWidget;
 use App\Crs\Filament\Widgets\Dashboard\CashByCategoryWidget;
@@ -64,9 +65,23 @@ class Dashboard extends BaseDashboard
     //     return 'Under construction...';
     // }
 
-    public function getBreadcrumb(): string|Htmlable
+    public function getBreadcrumb(): ?string
     {
         return 'Dashboard';
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('downloadDashboardPdf')
+                ->label('Download PDF')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->view('crs.filament.components.dashboard-pdf-button')
+                ->action(fn (array $arguments, DashboardPdf $pdf) => $pdf->download(
+                    $this->filters ?? [],
+                    is_string($arguments['fund'] ?? null) ? $arguments['fund'] : 'all',
+                )),
+        ];
     }
 
     public function getWidgets(): array
@@ -122,7 +137,7 @@ class Dashboard extends BaseDashboard
         return [
             Select::make('year')
                 ->label('Year')
-                ->hintIcon('heroicon-m-information-circle', tooltip: 'Uses the program start date')
+                ->hintIcon('heroicon-m-information-circle', tooltip: 'Uses the project start date')
                 ->options(fn (): array => $metrics->yearOptions())
                 ->placeholder('All years')
                 ->prefixIcon('heroicon-m-calendar-days')
@@ -147,9 +162,9 @@ class Dashboard extends BaseDashboard
                 ->native(false),
 
             Select::make('status')
-                ->label('Status')
+                ->label('Phase')
                 ->options(ProjectStatus::selectableOptions())
-                ->placeholder('All statuses')
+                ->placeholder('All phases')
                 ->prefixIcon('heroicon-m-flag')
                 ->native(false),
         ];
@@ -170,7 +185,7 @@ class Dashboard extends BaseDashboard
         $f = $this->activeFilters();
 
         if (!$f->isActive()) {
-            return 'All programs · all years';
+            return 'All projects · all years';
         }
 
         $metrics = app(DashboardMetricsService::class);

@@ -26,7 +26,7 @@ class BeneficiaryTypeResource extends BaseResource
 
     protected static ?string $model = BeneficiaryType::class;
 
-    protected static ?string $navigationParentItem = 'Program Settings';
+    protected static ?string $navigationParentItem = 'Project Settings';
 
     // protected static BackedEnum|string|null $navigationIcon = 'heroicon-o-identification';
 

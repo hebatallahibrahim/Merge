@@ -4,6 +4,7 @@ namespace App\Crs\Imports;
 
 use App\Crs\Actions\Projects\GenerateNextProjectSerialNo;
 use App\Crs\Enums\ProjectStatus;
+use App\Crs\Enums\ProjectSubPhase;
 use App\Crs\Helpers\CountryHelper;
 use App\Crs\Models\BeneficiaryType;
 use App\Crs\Models\Category;
@@ -77,8 +78,14 @@ class ProjectsImport implements ToCollection, WithHeadingRow, WithCalculatedForm
     {
         $first = $rows->first();
 
-        if (!$first || !$first->has('program_project_title')) {
-            $this->errors[] = 'Could not find the "Program/ Project Title" column on row ' . self::HEADING_ROW . '. Is this the right sheet?';
+        if ($first?->has('bulk_edit_workbook')) {
+            $this->errors[] = 'Use Import Excel to review and apply changes from an Export for editing workbook.';
+
+            return;
+        }
+
+        if (!$first || (!$first->has('project_title') && !$first->has('program_project_title'))) {
+            $this->errors[] = 'Could not find the "Project Title" column on row ' . self::HEADING_ROW . '. Is this the right sheet?';
 
             return;
         }
@@ -87,7 +94,12 @@ class ProjectsImport implements ToCollection, WithHeadingRow, WithCalculatedForm
             $excelRow = self::HEADING_ROW + 1 + $index;
 
             try {
-                DB::transaction(fn() => $this->importRow($row->toArray(), $excelRow));
+                $result = DB::transaction(fn () => $this->importRow($row->toArray(), $excelRow));
+                match ($result) {
+                    'created' => $this->created++,
+                    'updated' => $this->updated++,
+                    default => null,
+                };
             } catch (Throwable $e) {
                 $this->errors[] = "Row {$excelRow}: " . $this->friendlyError($e);
             }
@@ -96,15 +108,20 @@ class ProjectsImport implements ToCollection, WithHeadingRow, WithCalculatedForm
         $this->notifyObjectionChanges();
     }
 
-    protected function importRow(array $row, int $excelRow): void
+    protected function importRow(array $row, int $excelRow): ?string
     {
+        $row['program_project_title'] ??= $row['project_title'] ?? null;
+        foreach (['current_status', 'classification', 'sub_sector', 'child_sector', 'for'] as $field) {
+            $row['program_' . $field] ??= $row['project_' . $field] ?? null;
+        }
+
         $title = trim((string) ($row['program_project_title'] ?? ''));
         $rawSerial = $row['serial_no'] ?? null;
         $rawId = $row['id'] ?? null;
 
         // Completely empty line
         if ($title === '' && blank($rawSerial) && blank($rawId)) {
-            return;
+            return null;
         }
 
         $serialNo = ProjectSerialNo::normalize($rawSerial);
@@ -119,6 +136,7 @@ class ProjectsImport implements ToCollection, WithHeadingRow, WithCalculatedForm
         // Only an explicit ID or serial links a row to an existing project — no guessing
         // by sub code / title (sub codes repeat across many projects).
         $project = $this->findProject($rawId, $serialNo, $excelRow);
+        $projectAlreadyExists = $project !== null;
 
         if ($project && isset($this->seenIds[$project->id]) && $this->seenIds[$project->id] !== $excelRow) {
             throw new RuntimeException("This is the same project as row {$this->seenIds[$project->id]} (ID {$project->id}).");
@@ -128,22 +146,25 @@ class ProjectsImport implements ToCollection, WithHeadingRow, WithCalculatedForm
         }
 
         if (!$project && $title === '') {
-            throw new RuntimeException('Program/ Project Title is empty.');
+            throw new RuntimeException('Project Title is empty.');
         }
 
         $data = $this->mapRow($row, $excelRow);
+        $this->applyProgress($data, $project);
 
         $objection = $this->extractObjection($data, $excelRow);
 
         if ($project) {
             // Updating: an empty cell keeps the value already in the system.
             $data = array_filter($data, fn($value) => $value !== null && $value !== []);
+            if (($data['status'] ?? null) === ProjectStatus::Draft) {
+                $data['sub_phase'] = null;
+            }
             $this->applyObjection($data, $objection, $project);   // new
             if ($serialNo !== null) {
                 $data['serial_no'] = $serialNo; // gives an old project its serial
             }
             $project->fill($data)->save();
-            $this->updated++;
         } else {
             $data = array_filter($data, fn($value) => $value !== null);
             $this->applyObjection($data, $objection, $project);   // new
@@ -158,12 +179,13 @@ class ProjectsImport implements ToCollection, WithHeadingRow, WithCalculatedForm
             $data['serial_no'] = $serialNo ?? app(GenerateNextProjectSerialNo::class)->handle($year);
             $project = Project::create($data);
             $this->trackObjection($project, $objection);
-            $this->created++;
         }
 
         $this->syncGoals($project, $row['17_goals'] ?? $row['goals'] ?? null, $excelRow);
         $this->syncBeneficiaryTypes($project, $row['by_benefeciaries'] ?? $row['beneficiary_types'] ?? $row['beneficiaries'] ?? null, $excelRow);
         $this->saveNationalityImpact($project, $row);
+
+        return $projectAlreadyExists ? 'updated' : 'created';
     }
 
     protected function findProject(mixed $rawId, ?string $serialNo, int $excelRow): ?Project
@@ -222,6 +244,8 @@ class ProjectsImport implements ToCollection, WithHeadingRow, WithCalculatedForm
     protected function mapRow(array $row, int $excelRow): array
     {
         $text = fn(string $key) => $this->text($row[$key] ?? null);
+        $phase = $text('phase') ?? $text('program_current_status') ?? $text('status');
+        $subPhase = $text('sub_phase');
 
         $categoryId = $this->categoryId(Category::class, $text('main_sector'), null);
         $subCategoryId = $this->categoryId(Category::class, $text('sub_sector'), $categoryId);
@@ -240,9 +264,9 @@ class ProjectsImport implements ToCollection, WithHeadingRow, WithCalculatedForm
             'Main Sector' => [$text('main_sector'), $categoryId],
             'Sub Sector' => [$text('sub_sector'), $subCategoryId],
             'Child_Sector' => [$text('child_sector'), $childCategoryId],
-            'Program Classification' => [$text('program_classification'), $donationCategoryId],
-            'Program Sub_Sector' => [$text('program_sub_sector'), $donationSubCategoryId],
-            'Program Child_Sector' => [$text('program_child_sector'), $donationChildCategoryId],
+            'Project Classification' => [$text('program_classification'), $donationCategoryId],
+            'Project Sub_Sector' => [$text('program_sub_sector'), $donationSubCategoryId],
+            'Project Child_Sector' => [$text('program_child_sector'), $donationChildCategoryId],
         ] as $label => [$name, $id]) {
             if ($name !== null && !$id) {
                 $this->warnings[] = "Row {$excelRow}: {$label} \"{$name}\" not found in the system — left empty.";
@@ -289,9 +313,10 @@ class ProjectsImport implements ToCollection, WithHeadingRow, WithCalculatedForm
             'report' => $this->transformBoolean($row['completion_report_status'] ?? null),
             'completion_report_due_date' => $this->transformDate($row['completion_report_due_date_if_any'] ?? null),
 
-            'status' => $this->status($text('program_current_status'), $excelRow),
-            'why_pendding' => $text('remarks_notes_clarification'),
-            'notes' => $text('remarks_notes_clarification'),
+            'status' => $this->status($phase, $excelRow, $subPhase !== null),
+            'sub_phase' => $subPhase,
+            'why_pendding' => $text('progress_notes') ?? $text('remarks_notes_clarification'),
+            'notes' => $text('notes') ?? $text('remarks_notes_clarification'),
 
             'award_amount' => $this->transformNumeric($row['total_grant'] ?? null),
             'donor_cost' => $this->transformNumeric($row['donor_cost'] ?? null),
@@ -318,13 +343,14 @@ class ProjectsImport implements ToCollection, WithHeadingRow, WithCalculatedForm
 
             'donner_name' => $text('donor'),
             'destination' => $text('destination'),
-            'donation_description' => $text('description_2'),
+            'donation_description' => $text('in_kind_description') ?? $text('description_2'),
             'container_order_num' => $this->transformNumeric($row['container_order'] ?? null),
             'valuation' => $this->transformNumeric($row['valuation'] ?? null),
             'bill_of_lading' => $text('bill_of_lading'),
             'handling' => $text('handling'),
             'shipping' => $text('shipping'),
             'tracking_link' => $text('tracking_link'),
+            'valuation_link' => $text('valuation_link'),
             'tracking_number' => $text('tracking_number'),
             'delivery_confirmation' => $text('delivery_confirmation'),
             'distribution_cost' => $this->transformNumeric($row['distribution_cost'] ?? null),
@@ -467,7 +493,7 @@ class ProjectsImport implements ToCollection, WithHeadingRow, WithCalculatedForm
         return $value === '' ? null : $value;
     }
 
-    protected function status(?string $raw, int $excelRow): ?ProjectStatus
+    protected function status(?string $raw, int $excelRow, bool $hasSubPhase = false): ?ProjectStatus
     {
         if ($raw === null) {
             return null;
@@ -475,23 +501,64 @@ class ProjectsImport implements ToCollection, WithHeadingRow, WithCalculatedForm
 
         $key = trim(preg_replace('/[^a-z]+/', ' ', Str::lower($raw)));
 
+        if (in_array($key, ['hold blocked', 'hold', 'blocked', 'on hold', 'hold and blocked'], true)
+            && $raw !== 'hold_blocked') {
+            throw new RuntimeException("Phase \"{$raw}\" is ambiguous. Enter the current project phase.");
+        }
+
         $status = match ($key) {
             'draft' => ProjectStatus::Draft,
             'pre approval', 'preapproval', 'pending' => ProjectStatus::PreApproval,
-            'planned' => ProjectStatus::Planned,
+            'planned', 'planning' => ProjectStatus::Planned,
             'ongoing', 'on going', 'active', 'in progress' => ProjectStatus::Ongoing,
             'closed' => ProjectStatus::Closed,
             'completed', 'complete', 'done' => ProjectStatus::Completed,
             'archived', 'archive' => ProjectStatus::Archived,
-            'hold blocked', 'hold', 'blocked', 'on hold', 'hold and blocked' => ProjectStatus::HoldBlocked,
+            'post handover follow up', 'hold blocked' => ProjectStatus::PostHandoverFollowUp,
             default => null,
         };
 
         if (!$status) {
+            if ($hasSubPhase) {
+                throw new RuntimeException("Phase \"{$raw}\" is not recognised. Enter a valid phase for the supplied sub-phase.");
+            }
+
             $this->warnings[] = "Row {$excelRow}: status \"{$raw}\" not recognised — left empty.";
         }
 
         return $status;
+    }
+
+    protected function applyProgress(array &$data, ?Project $project): void
+    {
+        $phase = $data['status'] ?? ($project ? $project->status : ProjectStatus::PreApproval);
+        $subPhase = $data['sub_phase'];
+        unset($data['sub_phase']);
+
+        if ($subPhase !== null) {
+            $key = fn (string $value): string => trim(preg_replace('/[^a-z]+/', ' ', Str::lower($value)));
+            foreach (ProjectSubPhase::optionsFor($phase) as $value => $label) {
+                if (in_array($key($subPhase), [$key($value), $key($label)], true)) {
+                    $data['sub_phase'] = $value;
+
+                    return;
+                }
+            }
+
+            throw new RuntimeException("Sub-phase \"{$subPhase}\" does not belong to the selected phase.");
+        }
+
+        if (($project && $phase === $project->status) || $phase === ProjectStatus::Draft) {
+            return;
+        }
+
+        $data['sub_phase'] = !$project && $phase === ProjectStatus::PreApproval
+            ? ProjectSubPhase::RegistrationIntake->value
+            : ProjectSubPhase::onlyOption($phase);
+
+        if ($data['sub_phase'] === null) {
+            throw new RuntimeException('Enter a sub-phase for the selected phase.');
+        }
     }
 
     protected function countryCode(?string $name, int $excelRow): ?string
@@ -897,7 +964,7 @@ class ProjectsImport implements ToCollection, WithHeadingRow, WithCalculatedForm
         }
 
         if ($project->wasRecentlyCreated || $project->wasChanged(['objection', 'objection_reason'])) {
-            $this->objectionChanges[] = $project->title ?: ('Program #' . $project->id);
+            $this->objectionChanges[] = $project->title ?: ('Project #' . $project->id);
         }
     }
 
@@ -921,7 +988,7 @@ class ProjectsImport implements ToCollection, WithHeadingRow, WithCalculatedForm
 
         Notification::make()
             ->title('Objections updated by import')
-            ->body(($actor?->name ?? 'A user') . " updated the objection on {$count} program(s): "
+            ->body(($actor?->name ?? 'A user') . " updated the objection on {$count} project(s): "
                 . Str::limit(implode(', ', array_slice($this->objectionChanges, 0, 5)), 150))
             ->icon('heroicon-o-exclamation-triangle')
             ->warning()

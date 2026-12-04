@@ -4,13 +4,9 @@ namespace App\Crs\Filament\Widgets\Dashboard;
 
 use App\Crs\Enums\ProjectStatus;
 use App\Crs\Services\DashboardMetricsService;
-use App\Crs\Support\ReadsDashboardFilters;
-use Filament\Widgets\Widget;
 
-class ProgramStatusChartWidget extends Widget
+class ProgramStatusChartWidget extends FilteredDashboardWidget
 {
-    use ReadsDashboardFilters;
-
     protected static bool $isDiscovered = false;
 
     protected string $view = 'crs.filament.widgets.dashboard.program-status-chart-widget';
@@ -23,8 +19,7 @@ class ProgramStatusChartWidget extends Widget
     }
 
     /**
-     * Lifecycle order. Yellow ramp = the active pipeline, greys = finished / closed,
-     * red = the one status that needs attention.
+     * Lifecycle order, with blue for post-handover follow-up.
      *
      * @return array<string, array{0: string, 1: string}> status value => [label, colour]
      */
@@ -32,12 +27,12 @@ class ProgramStatusChartWidget extends Widget
     {
         return [
             ProjectStatus::PreApproval->value => ['Pre-approval', '#FFE29A'],
-            ProjectStatus::Planned->value => ['Planned', '#FFCF5C'],
+            ProjectStatus::Planned->value => [ProjectStatus::Planned->getLabel(), '#FFCF5C'],
             ProjectStatus::Ongoing->value => ['Ongoing', '#FFB81C'],
             ProjectStatus::Completed->value => ['Completed', '#4B5563'],
-            ProjectStatus::HoldBlocked->value => ['Hold & blocked', '#DC2626'],
             ProjectStatus::Closed->value => ['Closed', '#9CA3AF'],
             ProjectStatus::Archived->value => ['Archived', '#D1D5DB'],
+            ProjectStatus::PostHandoverFollowUp->value => [ProjectStatus::PostHandoverFollowUp->getLabel(), '#2563EB'],
         ];
     }
 
@@ -46,8 +41,8 @@ class ProgramStatusChartWidget extends Widget
         $f = $this->dashboardFilters();
 
         $base = [
-            'title' => ($f->year ? "{$f->year} " : '') . 'Programs by Status',
-            'subtitle' => $f->status ? 'Filtered to ' . $f->status->getLabel() : 'Lifecycle of all non-draft programs',
+            'title' => ($f->year ? "{$f->year} " : '') . 'Projects by Phase',
+            'subtitle' => $f->status ? 'Filtered to ' . $f->status->getLabel() : 'Lifecycle of all non-draft projects',
         ];
 
         try {
@@ -70,7 +65,7 @@ class ProgramStatusChartWidget extends Widget
         $unclassified = array_sum($counts) - array_sum(array_column($rows, 'n'));
 
         if ($unclassified > 0) {
-            $rows[] = ['label' => 'Status not set or unrecognized', 'color' => '#6B7280', 'n' => $unclassified];
+            $rows[] = ['label' => 'Phase not set', 'color' => '#6B7280', 'n' => $unclassified];
         }
 
         $total = array_sum(array_column($rows, 'n'));
@@ -105,25 +100,25 @@ class ProgramStatusChartWidget extends Widget
             'empty' => false,
             'slices' => $slices,
             'total' => number_format($total),
-            'totalWord' => $total === 1 ? 'program' : 'programs',
+            'totalWord' => $total === 1 ? 'project' : 'crs_projects',
             'tiles' => [
                 [
                     'icon' => 'heroicon-o-play-circle',
                     'label' => 'Active',
                     'value' => number_format($count(...app(DashboardMetricsService::class)->activeStatuses())),
-                    'hint' => 'Pre-approval, planned and ongoing',
+                    'hint' => 'Pre-Approval, Planning and Ongoing',
                 ],
                 [
                     'icon' => 'heroicon-o-check-badge',
                     'label' => 'Completed',
                     'value' => number_format($count(ProjectStatus::Completed->value)),
-                    'hint' => 'Programs completed',
+                    'hint' => 'Projects completed',
                 ],
                 [
-                    'icon' => 'heroicon-o-pause-circle',
-                    'label' => 'On hold',
-                    'value' => number_format($count(ProjectStatus::HoldBlocked->value)),
-                    'hint' => 'On hold or blocked',
+                    'icon' => 'heroicon-o-arrow-path',
+                    'label' => 'Follow-up',
+                    'value' => number_format($count(ProjectStatus::PostHandoverFollowUp->value)),
+                    'hint' => 'Post-handover follow-up',
                 ],
             ],
         ];

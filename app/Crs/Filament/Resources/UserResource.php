@@ -168,7 +168,7 @@ class UserResource extends BaseResource
                 fn(Action $action) => $action
                     ->label('Cancel')
                     ->icon('heroicon-m-x-circle')
-                    ->extraAttributes(['class' => 'flex-1 justify-center bg-[#FFFCED] text-[#856800] order-first'])
+                    ->extraAttributes(['class' => 'fi-modal-cancel-button flex-1 justify-center order-first'])
             )
             ->modalSubmitAction(
                 fn(Action $action) => $action
@@ -321,7 +321,7 @@ class UserResource extends BaseResource
                         fn(Action $action) => $action
                             ->label('Cancel')
                             ->icon('heroicon-m-x-circle')
-                            ->extraAttributes(['class' => 'flex-1 justify-center bg-[#FFFCED] text-[#856800] order-first'])
+                            ->extraAttributes(['class' => 'fi-modal-cancel-button flex-1 justify-center order-first'])
                     )
                     ->modalSubmitAction(
                         fn(Action $action) => $action

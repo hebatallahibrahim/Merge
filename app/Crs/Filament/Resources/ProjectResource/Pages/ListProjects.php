@@ -19,11 +19,15 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Schema;
+use Filament\Support\Livewire\Partials\PartialsComponentHook;
+use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -37,6 +41,28 @@ class ListProjects extends ListRecords
     public ?string $fromDate = null;
     public ?string $toDate = null;
 
+    #[Locked]
+    public bool $exploreFiltersReady = false;
+
+    public function getTableFiltersForm(): Schema
+    {
+        return parent::getTableFiltersForm()->view('crs.filament.components.explore-project-filters');
+    }
+
+    public function loadExploreFilters(): void
+    {
+        if ($this->exploreFiltersReady) {
+            $this->skipRender();
+
+            return;
+        }
+
+        $this->exploreFiltersReady = true;
+        app(PartialsComponentHook::class)->renderPartial($this, fn (): array => [
+            'explore-project-filters' => $this->getTableFiltersForm()->render(),
+        ]);
+    }
+
     protected function hasActionBarBulkActions(): bool
     {
         return true;
@@ -44,22 +70,27 @@ class ListProjects extends ListRecords
 
     public function getHeading(): string
     {
-        return 'Explore Programs';
+        return 'Explore Projects';
     }
 
     public function getSubheading(): ?string
     {
-        return 'Track ongoing operations and program workflows';
+        return 'Track ongoing operations and project workflows';
     }
 
-    public function getBreadcrumb(): string|null
+    public function getBreadcrumb(): ?string
     {
-        return 'Explore Programs';
+        return 'Explore Projects';
     }
 
     protected function getListTabsLayout(): string
     {
         return 'program-list-tabs';
+    }
+
+    public function table(Table $table): Table
+    {
+        return parent::table($table)->extraAttributes(['wire:key' => 'explore-programs-table'], merge: true);
     }
 
     protected function getTableQuery(): Builder
@@ -102,7 +133,7 @@ class ListProjects extends ListRecords
             'all' => Tab::make('Default View')
                 ->icon('heroicon-m-list-bullet'),
 
-            'recent' => Tab::make('Recent Programs')
+            'recent' => Tab::make('Recent Projects')
                 ->icon('heroicon-m-clock')
                 ->badge(fn (): int => $counts()['recent'])
                 ->badgeColor('success')
@@ -113,13 +144,13 @@ class ListProjects extends ListRecords
                             ->orderBy('created_at', 'desc')
                 ),
 
-            'ongoing' => Tab::make('Ongoing Programs')
+            'ongoing' => Tab::make('Ongoing Projects')
                 ->icon('heroicon-m-play-circle')
                 ->badge(fn (): int => $counts()['ongoing'])
                 ->badgeColor('warning')
                 ->modifyQueryUsing(fn(Builder $query) => $query->where('status', ProjectStatus::Ongoing)),
 
-            'pre_approval' => Tab::make('Pre-approval Programs')
+            'pre_approval' => Tab::make('Pre-approval Projects')
                 ->icon('heroicon-m-document-check')
                 ->badge(fn (): int => $counts()['pre_approval'])
                 ->badgeColor('info')
@@ -127,7 +158,7 @@ class ListProjects extends ListRecords
         ];
 
         if ($this->focusProgramId !== null) {
-            $title = Project::query()->whereKey($this->focusProgramId)->value('title') ?: 'Program';
+            $title = Project::query()->whereKey($this->focusProgramId)->value('title') ?: 'Project';
 
             $tabs = [
                 'focused' => Tab::make(Str::limit($title, 28))
@@ -301,6 +332,8 @@ class ListProjects extends ListRecords
 
     public function mount(): void
     {
+        parent::mount();
+
         if (
             request()->has('openProgram')
             && !request()->has('window_tab')
@@ -327,7 +360,7 @@ class ListProjects extends ListRecords
                 $this->openProgramWindows[$windowId] = [
                     'id' => $windowId,
                     'programId' => $openProgram,
-                    'title' => $project->title ?? 'Program View',
+                    'title' => $project->title ?? 'Project View',
                     'index' => 0,
                     'initialTab' => $tab === 'discussion' ? 'discussion' : 'overview',
                     'focusCommentId' => $comment,
@@ -341,7 +374,7 @@ class ListProjects extends ListRecords
         if (count($this->openProgramWindows) >= 4) {
             Notification::make()
                 ->title('Maximum View Windows Reached')
-                ->body('You can open a maximum of 4 program windows at the same time.')
+                ->body('You can open a maximum of 4 project windows at the same time.')
                 ->warning()
                 ->send();
             return;
@@ -353,7 +386,7 @@ class ListProjects extends ListRecords
         $this->openProgramWindows[$windowId] = [
             'id' => $windowId,
             'programId' => $programId,
-            'title' => $project?->title ?? 'Program View',
+            'title' => $project?->title ?? 'Project View',
             'index' => count($this->openProgramWindows),
             'initialTab' => 'overview',
             'focusCommentId' => null,
@@ -399,7 +432,7 @@ class ListProjects extends ListRecords
             $this->openProgramWindows[$windowId] = [
                 'id' => $windowId,
                 'programId' => $programId,
-                'title' => $titles[$programId] ?? 'Program View',
+                'title' => $titles[$programId] ?? 'Project View',
                 'index' => $index,
                 'initialTab' => 'overview',
                 'focusCommentId' => null,
@@ -437,7 +470,7 @@ class ListProjects extends ListRecords
 
         if ($count > 0) {
             Notification::make()
-                ->title('All program windows closed')
+                ->title('All project windows closed')
                 ->body($count === 1 ? '1 window was closed.' : "{$count} windows were closed.")
                 ->when($count > 1, fn (Notification $notification): Notification => $notification->seconds(2))
                 ->info()

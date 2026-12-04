@@ -3,13 +3,9 @@
 namespace App\Crs\Filament\Widgets\Dashboard;
 
 use App\Crs\Services\DashboardMetricsService;
-use App\Crs\Support\ReadsDashboardFilters;
-use Filament\Widgets\Widget;
 
-class SectorOverviewWidget extends Widget
+class SectorOverviewWidget extends FilteredDashboardWidget
 {
-    use ReadsDashboardFilters;
-
     protected static bool $isDiscovered = false;
 
     protected string $view = 'crs.filament.widgets.dashboard.sector-overview-widget';
@@ -40,35 +36,43 @@ class SectorOverviewWidget extends Widget
 
     public function setFund(string $fund): void
     {
-        $this->fund = in_array($fund, ['all', 'cash', 'inkind'], true) ? $fund : 'all';
+        $this->fund = self::normalizeFund($fund);
+    }
+
+    public static function exportData(array $filters, string $fund = 'all'): array
+    {
+        $widget = static::forExport($filters);
+        $widget->setFund($fund);
+
+        return $widget->getViewData();
     }
 
     protected function getViewData(): array
     {
         $f = $this->dashboardFilters();
-        $fund = in_array($this->fund, ['all', 'cash', 'inkind'], true) ? $this->fund : 'all';
+        $fund = self::normalizeFund($this->fund);
 
         $copy = match ($fund) {
             'cash' => [
-                'subtitle' => 'Cash programs · award amount',
+                'subtitle' => 'Cash projects · award amount',
                 'total' => 'Total cash funds',
                 'tile' => 'Cash funds',
                 'of' => 'of cash funds',
                 'empty' => 'No cash funds for this selection.',
             ],
             'inkind' => [
-                'subtitle' => 'In-kind programs · valuation',
+                'subtitle' => 'In-kind projects · valuation',
                 'total' => 'Total in-kind value',
                 'tile' => 'In-kind value',
                 'of' => 'of in-kind value',
                 'empty' => 'No in-kind donations for this selection.',
             ],
             default => [
-                'subtitle' => ($f->status?->getLabel() ?? 'All') . ' programs · cash + in-kind',
+                'subtitle' => ($f->status?->getLabel() ?? 'All') . ' projects · cash + in-kind',
                 'total' => 'Total aid',
                 'tile' => 'Total aid',
                 'of' => 'of total aid',
-                'empty' => 'No funded programs for this selection.',
+                'empty' => 'No funded projects for this selection.',
             ],
         };
 
@@ -98,7 +102,7 @@ class SectorOverviewWidget extends Widget
         $base += [
             'total' => $this->compact($data['total']),
             'totalPrograms' => number_format($data['programs']),
-            'totalProgramsWord' => $data['programs'] === 1 ? 'program' : 'programs',
+            'totalProgramsWord' => $data['programs'] === 1 ? 'project' : 'crs_projects',
             'totalBeneficiaries' => $this->number($data['beneficiaries']),
         ];
 
@@ -126,7 +130,7 @@ class SectorOverviewWidget extends Widget
                 'pct' => $this->pct($s['pct']),
                 'share' => round($s['pct'], 2),
                 'programs' => number_format($s['programs']),
-                'programsWord' => $s['programs'] === 1 ? 'program' : 'programs',
+                'programsWord' => $s['programs'] === 1 ? 'project' : 'crs_projects',
                 'beneficiaries' => $this->number($s['beneficiaries']),
                 'color' => $s['id'] === null ? '#9CA3AF' : self::PALETTE[($order[$s['id']] ?? $s['id']) % count(self::PALETTE)],
                 'start' => round($cursor, 3),
@@ -151,6 +155,11 @@ class SectorOverviewWidget extends Widget
             'slices' => $slices,
             'otherIndex' => $otherIndex,
         ];
+    }
+
+    private static function normalizeFund(string $fund): string
+    {
+        return in_array($fund, ['all', 'cash', 'inkind'], true) ? $fund : 'all';
     }
 
     private function pct(float $value): string

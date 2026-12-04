@@ -8,16 +8,24 @@ use Illuminate\Support\Facades\DB;
 
 class DeleteProgramComment
 {
-    public function handle(ProgramComment $comment): void
+    public function handle(ProgramComment $comment, bool $includeReplies = false): void
     {
-        $id = $comment->id;
+        DB::transaction(function () use ($comment, $includeReplies): void {
+            $comment = ProgramComment::withTrashed()->lockForUpdate()->findOrFail($comment->id);
+            $ids = [$comment->id];
+            if ($includeReplies) {
+                $replies = $comment->replies()->where('program_id', $comment->program_id);
+                $ids = array_merge($ids, (clone $replies)->pluck('id')->all());
+                $replies->reorder()->delete();
+            }
 
-        DB::transaction(function () use ($comment, $id): void {
-            $comment->delete();
+            if (! $comment->trashed()) {
+                $comment->delete();
+            }
 
             // the content is gone, so its notifications (read or not) would be dead ends
             DatabaseNotification::query()
-                ->where('data->viewData->comment_id', $id)
+                ->whereIn('data->viewData->comment_id', $ids)
                 ->delete();
         });
     }

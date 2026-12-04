@@ -74,6 +74,10 @@ function transform(string $s, array $viewMap, array $componentMap): string {
     // The panel becomes 'crs' at /crs.
     $s = str_replace(["'filament.admin.", '"filament.admin.', "getPanel('admin')", "Filament::getPanel(\"admin\")"], ["'filament.crs.", '"filament.crs.', "getPanel('crs')", "Filament::getPanel(\"crs\")"], $s);
     $s = preg_replace("#(['\"])/admin(/|['\"])#", '$1/crs$2', $s);
+    // Filament 5.12 (here since 4 December 2026) types Page::getBreadcrumb()
+    // as ?string, which "string|Htmlable" and an untyped override break. Every
+    // CRS override returns a plain string.
+    $s = preg_replace('/function getBreadcrumb\(\)(\s*:\s*[^\{\n]+?)?(\s*)\{/', 'function getBreadcrumb(): ?string$2{', $s);
     // View names, only where quoted exactly.
     foreach ($viewMap as $old => $new) {
         $q = preg_quote($old, '/');
@@ -154,7 +158,7 @@ $patches = [
     ],
     // A programme's wells, live from the wells module and read-only here: see App\Platform\Wells\CrsProgrammeWells.
     'Filament/Resources/ProjectResource/Tables/ProjectTable.php' => [
-        ["                    ->alignCenter(),\n\n            ])\n            ->filtersTriggerAction(", "                    ->alignCenter(),\n\n                \\App\\Platform\\Wells\\CrsProgrammeWells::column(),\n\n            ])\n            ->filtersTriggerAction("],
+        ["                    ->alignCenter(),\n\n            ])\n            // ->defaultSort(", "                    ->alignCenter(),\n\n                \\App\\Platform\\Wells\\CrsProgrammeWells::column(),\n\n            ])\n            // ->defaultSort("],
         ["            ->filters([\n                SelectFilter::make('country')\n", "            ->filters([\n                \\App\\Platform\\Wells\\CrsProgrammeWells::filter(),\n\n                SelectFilter::make('country')\n"],
     ],
     'Filament/Resources/ProjectResource/Schemas/ProjectForm.php' => [

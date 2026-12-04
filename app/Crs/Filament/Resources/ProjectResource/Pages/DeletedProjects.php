@@ -3,6 +3,7 @@
 namespace App\Crs\Filament\Resources\ProjectResource\Pages;
 
 use App\Crs\Filament\Resources\ProjectResource;
+use App\Crs\Filament\Resources\ProjectResource\Tables\ProjectTable;
 use App\Crs\Filament\Support\ActionBars\ResourceActionBar;
 use App\Crs\Filament\Support\ActionBars\StickyBulkActionGroup;
 use App\Crs\Filament\Support\Pages\Concerns\HasPageChrome;
@@ -27,18 +28,18 @@ class DeletedProjects extends ManageRecords
     protected static string $resource = ProjectResource::class;
     protected static BackedEnum|string|null $navigationIcon = 'heroicon-o-trash';
 
-    protected static ?string $navigationLabel = 'Deleted Programs';
+    protected static ?string $navigationLabel = 'Deleted Projects';
     public function getHeading(): string
     {
-        return 'Deleted Programs';
+        return 'Deleted Projects';
     }
 
     public function getSubheading(): ?string
     {
-        return 'Restore deleted programs or permanently delete selected records.';
+        return 'Restore deleted projects or permanently delete selected records.';
     }
 
-    protected static ?string $breadcrumb = 'Deleted Programs';
+    protected static ?string $breadcrumb = 'Deleted Projects';
 
     public ?string $fromDate = null;
     public ?string $toDate = null;
@@ -59,10 +60,10 @@ class DeletedProjects extends ManageRecords
             ->create(ProjectResource::class)
             ->add(
                 Action::make('backToPrograms')
-                    ->label('Back to Programs')
+                    ->label('Back to Projects')
                     ->icon('heroicon-o-arrow-left')
-                    ->url(fn (): string => ProjectResource::getUrl('index'))
-                    ->visible(fn (): bool => ProjectResource::canViewAny()),
+                    ->url(fn(): string => ProjectResource::getUrl('index'))
+                    ->visible(fn(): bool => ProjectResource::canViewAny()),
             );
     }
 
@@ -75,9 +76,14 @@ class DeletedProjects extends ManageRecords
     {
         return Table::make($this)
             ->query($this->getTableQuery())
-            ->heading('Deleted Programs')
-            ->description('Deleted programs are eligible for permanent removal after ' . Project::DELETED_RETENTION_MONTHS . ' months.')
+            ->extraAttributes(['class' => 'deleted-projects-table'], merge: true)
+            ->heading('Deleted Projects')
+            ->description('Deleted projects are eligible for permanent removal after ' . Project::DELETED_RETENTION_MONTHS . ' months.')
             ->columns([
+                ProjectTable::projectCodeColumn()
+                    ->fontFamily(null)
+                    ->size(null),
+
                 TextColumn::make('sub_code')
                     ->label('Sub Code')
                     ->searchable(),
@@ -93,7 +99,7 @@ class DeletedProjects extends ManageRecords
                     ->sortable(),
 
                 TextColumn::make('days_until_pruned')
-                    ->label('Days Left (Est.)')
+                    ->label('Days Left')
                     ->state(function (Project $record): string {
                         if (!$record->deleted_at) {
                             return '—';
@@ -113,7 +119,7 @@ class DeletedProjects extends ManageRecords
                 ForceDeleteAction::make(),
             ])
             ->emptyStateHeading('No deleted projects found')
-            ->emptyStateDescription('Soft-deleted programs appear here until they are restored or permanently removed.')
+            ->emptyStateDescription('Soft-deleted projects appear here until they are restored or permanently removed.')
             ->emptyStateIcon('heroicon-o-trash')
             ->toolbarActions([
                 StickyBulkActionGroup::make([

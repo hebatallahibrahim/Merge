@@ -49,7 +49,7 @@ class Welcome extends Page
         return 'Quick overview of the system';
     }
 
-    public function getBreadcrumb(): string|Htmlable
+    public function getBreadcrumb(): ?string
     {
         return 'Welcome';
     }

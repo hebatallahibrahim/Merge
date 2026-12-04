@@ -131,11 +131,7 @@ class CountryHelper
     /** @return array<string, string> Recorded location codes and labels. */
     public static function programCountryOptions(): array
     {
-        return once(fn (): array => Project::query()->notDraft()
-            ->toBase()
-            ->distinct()
-            ->selectRaw(static::programCountryCode() . ' as country_code')
-            ->pluck('country_code')
+        return once(fn (): array => collect(static::recordedProgramCountryCodes())
             ->filter()
             ->mapWithKeys(fn (string $code): array => [$code => match ($code) {
                 'TS' => 'Turkey–Syria',
@@ -143,6 +139,30 @@ class CountryHelper
                 default => static::counterName($code) ?: $code,
             }])
             ->sort()
+            ->all());
+    }
+
+    public static function hasUnpinnedPrograms(): bool
+    {
+        $centroids = static::programMapCentroids();
+
+        foreach (static::recordedProgramCountryCodes() as $code) {
+            if (! isset($centroids[$code ?? 'GL'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return list<string|null> */
+    private static function recordedProgramCountryCodes(): array
+    {
+        return once(fn (): array => Project::query()->notDraft()
+            ->toBase()
+            ->distinct()
+            ->selectRaw(static::programCountryCode() . ' as country_code')
+            ->pluck('country_code')
             ->all());
     }
 
@@ -346,5 +366,6 @@ class CountryHelper
             Cache::forget("country_states:{$cc}");
             Cache::forget("country_cities:{$cc}");
         }
+        Cache::forever('program_workbook_geo_revision', (string) \Illuminate\Support\Str::uuid());
     }
 }

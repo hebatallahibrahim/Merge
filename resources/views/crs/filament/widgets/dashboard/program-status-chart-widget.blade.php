@@ -265,13 +265,13 @@
         </div>
 
         @if ($empty)
-            <div class="sp-empty">No programs for this selection.</div>
+            <div class="sp-empty">No projects for this selection.</div>
         @else
             <div class="sp-body">
 
                 {{-- donut --}}
                 <div class="sp-donut">
-                    <svg viewBox="0 0 42 42" role="img" aria-label="Programs by status">
+                    <svg viewBox="0 0 42 42" role="img" aria-label="Projects by phase">
                         <circle class="sp-ring" cx="21" cy="21" r="15.9155" fill="none"
                             stroke-width="5"></circle>
 
@@ -307,7 +307,7 @@
                 <ul class="sp-list">
                     @foreach ($slices as $i => $slice)
                         <li class="sp-row" tabindex="0"
-                            title="{{ $slice['label'] }} · {{ $slice['count'] }} programs · {{ $slice['pct'] }} of programs in this view"
+                            title="{{ $slice['label'] }} · {{ $slice['count'] }} projects · {{ $slice['pct'] }} of projects in this view"
                             :class="{ 'is-active': active === {{ $i }} }"
                             style="--c: {{ $slice['color'] }};" @mouseenter="active = {{ $i }}"
                             @mouseleave="active = null" @focus="active = {{ $i }}" @blur="active = null">

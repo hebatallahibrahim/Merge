@@ -3,13 +3,9 @@
 namespace App\Crs\Filament\Widgets\Dashboard;
 
 use App\Crs\Services\DashboardMetricsService;
-use App\Crs\Support\ReadsDashboardFilters;
-use Filament\Widgets\Widget;
 
-class KeyFiguresWidget extends Widget
+class KeyFiguresWidget extends FilteredDashboardWidget
 {
-    use ReadsDashboardFilters;
-
     protected static bool $isDiscovered = false;
 
     protected string $view = 'crs.filament.widgets.dashboard.key-figures-widget';
@@ -46,23 +42,23 @@ class KeyFiguresWidget extends Widget
 
         $impact = [
             [
-                'label' => 'Total programs',
+                'label' => 'Total projects',
                 // 'hero' => true,
                 'icon' => 'heroicon-o-rectangle-stack',
                 'value' => $this->count($cur['programs']),
                 'exact' => number_format($cur['programs']),
                 'sub' => number_format($cur['active']) . ' active · ' . number_format($cur['completed']) . ' completed',
                 'trend' => $trend('programs'),
-                'hint' => 'All non-draft programs',
+                'hint' => 'All non-draft projects',
             ],
             [
-                'label' => 'Ongoing programs',
+                'label' => 'Ongoing projects',
                 'icon' => 'heroicon-o-play-circle',
                 'value' => $this->count($cur['ongoing']),
                 'exact' => number_format($cur['ongoing']),
-                'sub' => $share($cur['ongoing'], $cur['programs']) . '% of all programs',
+                'sub' => $share($cur['ongoing'], $cur['programs']) . '% of all projects',
                 'trend' => $trend('ongoing'),
-                'hint' => 'Programs currently being executed',
+                'hint' => 'Projects currently being executed',
             ],
             [
                 'label' => 'Beneficiaries',
@@ -72,7 +68,7 @@ class KeyFiguresWidget extends Widget
                 'exact' => number_format($cur['individuals']),
                 'sub' => $cur['countries'] . ' mapped ' . ($cur['countries'] === 1 ? 'location' : 'locations'),
                 'trend' => $trend('individuals'),
-                'hint' => 'Individuals in the selected programs',
+                'hint' => 'Individuals in the selected projects',
             ],
             [
                 'label' => 'Families',
@@ -81,7 +77,7 @@ class KeyFiguresWidget extends Widget
                 'exact' => number_format($cur['families']),
                 'sub' => 'Households supported',
                 'trend' => $trend('families'),
-                'hint' => 'Families / households in the selected programs',
+                'hint' => 'Families / households in the selected projects',
             ],
         ];
 
@@ -89,7 +85,9 @@ class KeyFiguresWidget extends Widget
 
         if (self::canSeeMoney()) {
             $cashPct = $share($cur['cash'], $cur['budget']);
-            $eff = $cur['efficiency'];
+            $efficiency = $cur['efficiency'];
+            $costPerPerson = $cur['cost_per_person'];
+            $peoplePerThousand = $efficiency === null ? null : $efficiency * 1000;
 
             $groups[] = [
                 'title' => 'Funding',
@@ -110,28 +108,47 @@ class KeyFiguresWidget extends Widget
                         'icon' => 'heroicon-o-currency-dollar',
                         'value' => $this->money($cur['cash']),
                         'exact' => '$' . number_format($cur['cash']),
-                        'sub' => $share($cur['cash'], $cur['budget']) . '% of budget · ' . number_format($cur['cash_programs']) . ' ' . ($cur['cash_programs'] === 1 ? 'program' : 'programs'),
+                        'sub' => $share($cur['cash'], $cur['budget']) . '% of budget · ' . number_format($cur['cash_programs']) . ' ' . ($cur['cash_programs'] === 1 ? 'project' : 'crs_projects'),
                         'trend' => $trend('cash'),
-                        'hint' => 'Award amount of Cash programs',
+                        'hint' => 'Award amount of Cash projects',
                     ],
                     [
                         'label' => 'In-kind (valuation)',
                         'icon' => 'heroicon-o-gift',
                         'value' => $this->money($cur['inkind']),
                         'exact' => '$' . number_format($cur['inkind']),
-                        'sub' => $share($cur['inkind'], $cur['budget']) . '% of budget · ' . number_format($cur['inkind_programs']) . ' ' . ($cur['inkind_programs'] === 1 ? 'program' : 'programs'),
+                        'sub' => $share($cur['inkind'], $cur['budget']) . '% of budget · ' . number_format($cur['inkind_programs']) . ' ' . ($cur['inkind_programs'] === 1 ? 'project' : 'crs_projects'),
                         'trend' => $trend('inkind'),
-                        'hint' => 'Valuation of In-kind programs',
+                        'hint' => 'Valuation of In-kind projects',
                     ],
                     [
                         'label' => 'Efficiency',
                         'icon' => 'heroicon-o-bolt',
-                        'value' => $eff === null ? '—' : ($eff < 0.001 ? '<0.001' : number_format($eff, $eff >= 1 ? 2 : 3)),
-                        'unit' => $eff === null ? null : 'per $1',
-                        'exact' => $eff === null ? 'Not available' : number_format($eff, 4) . ' beneficiaries per $1',
-                        'sub' => $cur['cost_per_person'] === null ? 'Beneficiaries per USD' : '$' . number_format($cur['cost_per_person'], 2) . ' per person',
-                        'trend' => $trend('efficiency'),
-                        'hint' => 'Beneficiaries ÷ total budget (cash + in-kind)',
+                        'hint' => 'Based on total aid (cash + in-kind) and people reached',
+                        'metrics' => [
+                            [
+                                'label' => 'Cost per person',
+                                'value' => $costPerPerson === null ? '—' : '$' . number_format($costPerPerson, 2),
+                                'description' => $costPerPerson === null ? 'No people recorded' : 'Cash and in-kind aid',
+                                'trend' => $trend('cost_per_person'),
+                            ],
+                            [
+                                'label' => 'People reached per dollar',
+                                'value' => match (true) {
+                                    $efficiency === null => '—',
+                                    $efficiency === 0.0 => '0',
+                                    $efficiency < 0.001 => '<0.001',
+                                    default => number_format($efficiency, $efficiency >= 1 ? 2 : 3),
+                                },
+                                'description' => match (true) {
+                                    $peoplePerThousand === null => 'No funding recorded',
+                                    $peoplePerThousand === 0.0 => '0 people per $1,000',
+                                    $peoplePerThousand < 1 => 'Fewer than 1 per $1,000',
+                                    default => 'About ' . number_format($peoplePerThousand) . ' per $1,000',
+                                },
+                                'trend' => $trend('efficiency'),
+                            ],
+                        ],
                     ],
                 ],
             ];

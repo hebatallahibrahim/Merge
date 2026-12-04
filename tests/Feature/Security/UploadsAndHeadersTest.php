@@ -100,7 +100,7 @@ class UploadsAndHeadersTest extends TestCase
     {
         auth()->logout();
 
-        $this->get('https://localhost/admin/login')
+        $this->get('https://localhost/wells/login')
             ->assertOk()
             ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
             ->assertHeader('X-Content-Type-Options', 'nosniff')

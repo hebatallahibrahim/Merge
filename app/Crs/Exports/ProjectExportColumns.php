@@ -3,22 +3,26 @@
 namespace App\Crs\Exports;
 
 use App\Crs\Helpers\CountryHelper;
-use App\Crs\Models\DonationCategory;
 use pxlrbt\FilamentExcel\Columns\Column;
 
 class ProjectExportColumns
 {
+    public const REPORT_DUE_DATE_WIDTHS = [
+        'interim_report_due_date' => 30,
+        'completion_report_due_date' => 34,
+    ];
+
     /**
-     * Map of all key identifiers to Filament Excel Column definitions (86 unique fields).
+     * Map of field keys to Filament Excel columns.
      * Ordered exactly as defined in ProjectForm.php.
      */
     public static function all(): array
     {
         return [
             // --- Programs Basic Info (14) ---
-            'project_code' => Column::make('project_code')->heading('Program Code'),
+            'project_code' => Column::make('project_code')->heading('Project Code'),
             'sub_code' => Column::make('sub_code')->heading('Submittable Code'),
-            'title' => Column::make('title')->heading('Program Name'),
+            'title' => Column::make('title')->heading('Project Name'),
 
             'start_date' => Column::make('start_date')
                 ->heading('Start Date')
@@ -26,12 +30,11 @@ class ProjectExportColumns
             'end_date' => Column::make('end_date')
                 ->heading('End Date')
                 ->getStateUsing(fn($record) => $record->end_date ? \Carbon\Carbon::parse($record->end_date)->format('d/m/Y') : '-'),
-
             'country' => Column::make('country')
                 ->heading('Country')
                 ->getStateUsing(fn($record) => $record->country ? CountryHelper::counterName($record->country) : '-'),
             'donate_type' => Column::make('donate_type')
-                ->heading('Program Type')
+                ->heading('Donation Type')
                 ->getStateUsing(fn($record) => static::formatValue($record->donate_type)),
             'office' => Column::make('office')
                 ->heading('Office')
@@ -78,17 +81,18 @@ class ProjectExportColumns
 
             // --- Programs Progress Tracking (2) ---
             'status' => Column::make('status')
-                ->heading('Status')
-                ->getStateUsing(fn($record) => static::formatValue(
-                    $record->status instanceof \BackedEnum ? $record->status->value : (string) $record->status
-                )),
-            'why_pendding' => Column::make('why_pendding')->heading('Reason'),
+                ->heading('Phase')
+                ->getStateUsing(fn ($record) => $record->status?->getLabel()),
+            'sub_phase' => Column::make('sub_phase')
+                ->heading('Sub-phase')
+                ->getStateUsing(fn ($record) => $record->sub_phase?->getLabel()),
+            'why_pendding' => Column::make('why_pendding')->heading('Progress Notes'),
 
             // --- In-Kind (13) ---
             'donner_name' => Column::make('donner_name')->heading('Donor Name'),
             'destination' => Column::make('destination')->heading('Destination'),
             'container_order_num' => Column::make('container_order_num')->heading('Container Order No.'),
-            'donation_description' => Column::make('donation_description')->heading('Program Description'),
+            'donation_description' => Column::make('donation_description')->heading('Project Description'),
             'shipping' => Column::make('shipping')->heading('Shipping'),
             'handling' => Column::make('handling')->heading('Handling'),
             'tracking_number' => Column::make('tracking_number')->heading('Tracking Number'),
@@ -122,21 +126,16 @@ class ProjectExportColumns
                 ->heading('Project Type')
                 ->getStateUsing(fn($record) => static::formatValue($record->project_type)),
             'program_duration' => Column::make('program_duration')
-                ->heading('Program Duration')
+                ->heading('Project Duration')
                 ->getStateUsing(fn($record) => static::formatValue($record->program_duration)),
             'program_for' => Column::make('program_for')
-                ->heading('Program For')
+                ->heading('Project For')
                 ->getStateUsing(fn($record) => static::formatValue($record->program_for)),
             'donation_category_id' => Column::make('donationCategory.name')->heading('Donation Category'),
             'donation_sub_category_id' => Column::make('donationSubCategory.name')->heading('Donation Sub Category'),
-            'donation_child_category_id' => Column::make('donationChildCategory.name')
+            'donation_child_category_id' => Column::make('donation_child_category_id')
                 ->heading('Donation Child Category')
-                ->getStateUsing(function ($record) {
-                    if (filled($record->donation_child_category_id) && is_array($record->donation_child_category_id)) {
-                        return DonationCategory::whereIn('id', $record->donation_child_category_id)->pluck('name')->implode(', ') ?: '-';
-                    }
-                    return $record->donationChildCategory?->name ?? '-';
-                }),
+                ->getStateUsing(fn ($record) => $record->donationChildCategoryNames() ?? '-'),
             'goals' => Column::make('goals.name')
                 ->heading('SDG Goals')
                 ->getStateUsing(fn($record) => $record->goals?->pluck('name')->implode(', ') ?: '-'),
@@ -209,8 +208,7 @@ class ProjectExportColumns
     }
 
     /**
-     * Get Column objects filtered by selected keys, preserving selection order.
-     * If $selectedKeys is empty, returns all 86 columns.
+     * Get the selected columns in New Program form order.
      */
     public static function make(array $selectedKeys = []): array
     {
@@ -220,13 +218,6 @@ class ProjectExportColumns
             return array_values($all);
         }
 
-        $filtered = [];
-        foreach ($selectedKeys as $key) {
-            if (isset($all[$key])) {
-                $filtered[] = $all[$key];
-            }
-        }
-
-        return $filtered;
+        return array_values(array_intersect_key($all, array_flip($selectedKeys)));
     }
 }

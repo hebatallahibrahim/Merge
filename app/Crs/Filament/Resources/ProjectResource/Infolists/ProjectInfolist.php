@@ -2,7 +2,6 @@
 
 namespace App\Crs\Filament\Resources\ProjectResource\Infolists;
 
-use App\Crs\Enums\ProjectStatus;
 use App\Crs\Helpers\CountryHelper;
 use App\Crs\Support\ProgramImpactSectors;
 use Filament\Infolists\Components\IconEntry;
@@ -50,12 +49,12 @@ class ProjectInfolist
                 // ==========================================
                 // 1. PROGRAMS BASIC INFO
                 // ==========================================
-                Section::make('Programs Basic Info')
+                Section::make('Projects Basic Info')
                     ->icon('heroicon-o-information-circle')
                     ->collapsible()
                     ->schema([
                         TextEntry::make('project_code')
-                            ->label('Program Code')
+                            ->label('Project Code')
                             ->placeholder('—')
                             ->fontFamily('mono')
                             ->weight('bold')
@@ -73,7 +72,7 @@ class ProjectInfolist
                                 ->extraAttributes(self::formFieldClass()),
 
                             TextEntry::make('title')
-                                ->label('Program Name')
+                                ->label('Project Name')
                                 ->weight('semibold')
                                 ->placeholder('—')
                                 ->extraAttributes(self::formFieldClass()),
@@ -95,7 +94,7 @@ class ProjectInfolist
                                 ->extraAttributes(self::formFieldClass()),
 
                             TextEntry::make('donate_type')
-                                ->label('Program Type')
+                                ->label('Donation Type')
                                 ->badge()
                                 ->color(fn(string $state): string => match ($state) {
                                     'Cash' => 'success',
@@ -177,7 +176,7 @@ class ProjectInfolist
                 // ==========================================
                 // 2. PROGRAM OPERATION COMPLIANCE
                 // ==========================================
-                Section::make('Program Operation Compliance')
+                Section::make('Project Operation Compliance')
                     ->icon('heroicon-o-check-badge')
                     ->collapsible()
                     ->schema([
@@ -244,26 +243,24 @@ class ProjectInfolist
                 // ==========================================
                 // 3. PROGRAMS PROGRESS TRACKING
                 // ==========================================
-                Section::make('Programs Progress Tracking')
+                Section::make('Project Progress')
                     ->icon('heroicon-o-arrow-path')
                     ->collapsible()
+                    ->columns(['md' => 2])
                     ->schema([
                         TextEntry::make('status')
-                            ->label('Status')
+                            ->label('Phase')
                             ->badge()
-                            ->formatStateUsing(fn($state) => $state instanceof ProjectStatus ? $state->getLabel() : $state)
-                            ->color(fn($state): string => match ($state instanceof ProjectStatus ? $state->value : (string) $state) {
-                                'completed', 'active' => 'success',
-                                'pending', 'on_hold' => 'warning',
-                                'cancelled' => 'danger',
-                                default => 'primary',
-                            })
                             ->placeholder('—')
-                            ->extraAttributes(self::formFieldClass())
-                            ->columnSpanFull(),
+                            ->extraAttributes(self::formFieldClass()),
+
+                        TextEntry::make('sub_phase')
+                            ->label('Sub-phase')
+                            ->placeholder('Not set')
+                            ->extraAttributes(self::formFieldClass()),
 
                         TextEntry::make('why_pendding')
-                            ->label('Reason')
+                            ->label('Progress notes')
                             ->weight('medium')
                             ->placeholder('—')
                             ->extraAttributes(self::formFieldClass())
@@ -300,7 +297,7 @@ class ProjectInfolist
                         ]),
 
                         TextEntry::make('donation_description')
-                            ->label('Program Description')
+                            ->label('Project Description')
                             ->weight('normal')
                             ->placeholder('—')
                             ->extraAttributes(self::formFieldClass())
@@ -444,21 +441,21 @@ class ProjectInfolist
 
                         Grid::make(3)->schema([
                             TextEntry::make('project_type')
-                                ->label('Program Type')
+                                ->label('Project Type')
                                 ->weight('medium')
                                 ->formatStateUsing(fn($state) => $state ? str($state)->headline() : null)
                                 ->placeholder('—')
                                 ->extraAttributes(self::formFieldClass()),
 
                             TextEntry::make('program_duration')
-                                ->label('Program Duration')
+                                ->label('Project Duration')
                                 ->weight('medium')
                                 ->formatStateUsing(fn($state) => $state ? str($state)->headline() : null)
                                 ->placeholder('—')
                                 ->extraAttributes(self::formFieldClass()),
 
                             TextEntry::make('program_for')
-                                ->label('Program For')
+                                ->label('Project For')
                                 ->weight('medium')
                                 ->formatStateUsing(fn($state) => $state ? str($state)->headline() : null)
                                 ->placeholder('—')
@@ -467,19 +464,20 @@ class ProjectInfolist
 
                         Grid::make(3)->schema([
                             TextEntry::make('donationCategory.name')
-                                ->label('Program Classification')
+                                ->label('Project Classification')
                                 ->weight('medium')
                                 ->placeholder('—')
                                 ->extraAttributes(self::formFieldClass()),
 
                             TextEntry::make('donationSubCategory.name')
-                                ->label('Program Sub Sector')
+                                ->label('Project Sub Sector')
                                 ->weight('medium')
                                 ->placeholder('—')
                                 ->extraAttributes(self::formFieldClass()),
 
-                            TextEntry::make('donationChildCategory.name')
-                                ->label('Program Child Sector')
+                            TextEntry::make('donation_child_category_id')
+                                ->state(fn ($record) => $record->donationChildCategoryNames())
+                                ->label('Project Child Sector')
                                 ->weight('medium')
                                 ->placeholder('—')
                                 ->extraAttributes(self::formFieldClass()),

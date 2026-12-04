@@ -25,7 +25,7 @@ class PartnerResource extends BaseResource
 {
     protected static ?string $model = Partner::class;
     protected static ?int $navigationSort = 5;
-    protected static ?string $navigationParentItem = 'Program Settings';
+    protected static ?string $navigationParentItem = 'Project Settings';
     // protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-rectangle-stack';
 
     public static function canAccess(): bool

@@ -141,16 +141,13 @@ class DashboardMetricsService
         return $this->statusCounts($f)[ProjectStatus::Ongoing->value] ?? 0;
     }
 
-    /** Programs on hold / blocked, or with an objection. */
+    /** Programs with an objection. */
     public function attentionCount(?DashboardFilters $f = null): int
     {
         $f ??= new DashboardFilters();
 
         return $this->remember("attention_count.{$f->key()}", 900, fn(): int => $this->programs($f)
-            ->where(function ($q): void {
-                $q->where('status', ProjectStatus::HoldBlocked->value)
-                    ->orWhere('objection', true);
-            })
+            ->where('objection', true)
             ->count());
     }
 
@@ -331,7 +328,6 @@ class DashboardMetricsService
         return $this->remember("compliance.{$today}.{$limit}.{$f->key()}", 900, function () use ($today, $limit, $f): array {
             $base = fn() => $this->programs($f)->where(function ($q) use ($today): void {
                 $q->where('objection', true)
-                    ->orWhere('status', ProjectStatus::HoldBlocked->value)
                     ->orWhere(function ($q) use ($today): void {
                         $q->whereNotNull('completion_report_due_date')
                             ->whereDate('completion_report_due_date', '<', $today)
@@ -355,7 +351,6 @@ class DashboardMetricsService
                     'project_code',
                     'title',
                     'country',
-                    'status',
                     'objection',
                     'report',
                     'interim_report',
@@ -389,12 +384,6 @@ class DashboardMetricsService
                     $reasons[] = "Interim report overdue ({$n}d)";
                     $priority = min($priority, 3);
                     $late = max($late, $n);
-                }
-
-                $status = $p->status instanceof ProjectStatus ? $p->status->value : (string) $p->status;
-                if ($status === ProjectStatus::HoldBlocked->value) {
-                    $reasons[] = 'On hold / blocked';
-                    $priority = min($priority, 4);
                 }
 
                 if ($reasons === []) {
@@ -745,6 +734,6 @@ class DashboardMetricsService
         $version = Cache::get(self::VERSION_KEY, 1);
         $tenant = function_exists('tenant') ? (tenant('id') ?? 'central') : 'central';
 
-        return Cache::remember("dashboard.{$tenant}.{$version}.metrics-v2.{$key}", $ttlSeconds, $callback);
+        return Cache::remember("dashboard.{$tenant}.{$version}.metrics-v3.{$key}", $ttlSeconds, $callback);
     }
 }

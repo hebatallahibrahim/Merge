@@ -41,10 +41,10 @@ class CreateProgramComment
         }
         $this->validate($body, $uploads);
 
-        $parent = $this->resolveParent($program, $parentId);
         $mentionIds = $this->validatedMentionIds($program, $body, $mentionedUserIds);
 
-        $comment = DB::transaction(function () use ($program, $author, $body, $parent, $mentionIds, $uploads, $mentionsAll): ProgramComment {
+        $comment = DB::transaction(function () use ($program, $author, $body, $parentId, $mentionIds, $uploads, $mentionsAll): ProgramComment {
+            $parent = $this->resolveParent($program, $parentId);
             $comment = ProgramComment::query()->create([
                 'program_id' => $program->id,
                 'user_id' => $author->id,
@@ -94,13 +94,21 @@ class CreateProgramComment
         }
 
         $parent = ProgramComment::query()
+            ->withTrashed()
             ->where('program_id', $program->id)
             ->whereKey($parentId)
+            ->lockForUpdate()
             ->first();
 
         if ($parent === null) {
             throw ValidationException::withMessages([
                 'parent_id' => 'The comment you are replying to was not found.',
+            ]);
+        }
+
+        if ($parent->trashed()) {
+            throw ValidationException::withMessages([
+                'parent_id' => 'This comment was deleted before your reply could be posted.',
             ]);
         }
 

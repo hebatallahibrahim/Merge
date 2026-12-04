@@ -27,7 +27,11 @@ trait PartiallyRendersListTabs
 
     public function getTabsContentComponent(): Component
     {
-        return parent::getTabsContentComponent()->extraAttributes([
+        $tabs = parent::getTabsContentComponent()->view('crs.filament.components.resource-list-navigation', [
+            'layout' => $this->getListTabsLayout(),
+        ]);
+
+        return $tabs->extraAttributes([
             'class' => 'resource-list-tabs ' . $this->getListTabsLayout(),
             'wire:loading.class' => 'is-loading',
             'wire:target' => 'activeTab',
@@ -61,9 +65,10 @@ trait PartiallyRendersListTabs
 
                     revealSelectedTab(animate = false) {
                         const selected = this.selectedTab;
-                        if (!selected || !window.matchMedia('(width < 48rem)').matches) return;
+                        if (!selected) return;
 
                         const strip = selected.parentElement;
+                        if (strip.scrollWidth <= strip.clientWidth) return;
                         if (animate) strip.scrollTo({ left: strip.scrollLeft, behavior: 'instant' });
 
                         const tab = selected.getBoundingClientRect();

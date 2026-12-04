@@ -18,7 +18,7 @@ Some CRS changes need hand edits here, because the files are this app's own:
 - **Packages and Vite.** New npm packages go into `package.json`, and new Vite entries into `vite.config.js` (CRS ones under `resources/js/crs`). The Excel preview (`attachment-workbook.js`, from CRS `f08b341`) needed both: the `xlsx` package from the SheetJS CDN, and its own entry.
 - **`bootstrap/app.php`** stays this app's own.
 
-The last sync was CRS `6cff2d1` (28 November 2026).
+The last sync was CRS `778b3df` (4 December 2026), with WMS at `a84dc52`. CRS migrations since the last sync go into one migration here (`2026_12_04_000200_bring_crs_schema_to_778b3df.php` is the example).
 
 ## Accounts
 

@@ -76,10 +76,10 @@ final class Module
     }
 
     /** Derived from the current route on every request — no client-side state. */
-    public function isActive(): bool
+    public function isActive(?string $routeName): bool
     {
         foreach ($this->getVisibleItems() as $item) {
-            if ($item->belongsToCurrentRoute() || $item->isActive()) {
+            if ($item->belongsToRoute($routeName) || $item->isActive($routeName)) {
                 return true;
             }
         }
@@ -88,18 +88,18 @@ final class Module
     }
 
     /** Exactly one item is highlighted: explicit rules first, then first route match. */
-    public function getActiveItem(): ?ModuleItem
+    public function getActiveItem(?string $routeName): ?ModuleItem
     {
         $items = $this->getVisibleItems();
 
         foreach ($items as $item) {
-            if ($item->hasExplicitActiveRule() && $item->isActive()) {
+            if ($item->hasExplicitActiveRule() && $item->isActive($routeName)) {
                 return $item;
             }
         }
 
         foreach ($items as $item) {
-            if (! $item->hasExplicitActiveRule() && $item->isActive()) {
+            if (! $item->hasExplicitActiveRule() && $item->isActive($routeName)) {
                 return $item;
             }
         }

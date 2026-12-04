@@ -3,7 +3,7 @@
 namespace App\Crs\Livewire;
 
 use App\Crs\Enums\ProjectStatus;
-use App\Crs\Exports\ProjectExportColumns;
+use App\Crs\Exports\ProgramReportWorkbook;
 use App\Crs\Filament\Resources\ProjectResource;
 use App\Crs\Helpers\CountryHelper;
 use App\Crs\Models\Category;
@@ -26,9 +26,6 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
-use Maatwebsite\Excel\Excel as MaatwebsiteExcel;
-use pxlrbt\FilamentExcel\Actions\Tables\ExportAction as TableExportAction;
-use pxlrbt\FilamentExcel\Exports\ExcelExport;
 
 class ReportWindowCard extends Component implements HasTable, HasForms, HasActions
 {
@@ -84,7 +81,7 @@ class ReportWindowCard extends Component implements HasTable, HasForms, HasActio
             ->heading($this->windowData['title'] ? '' : 'Report Window')
 
             ->emptyStateHeading('No Data Available for This Report')
-            ->emptyStateDescription('There are no active programs matching the filters applied to this window.')
+            ->emptyStateDescription('There are no active projects matching the filters applied to this window.')
             ->emptyStateIcon('heroicon-o-folder-open')
             ->emptyStateActions([
                 Action::make('closeEmptyWindow')
@@ -100,6 +97,7 @@ class ReportWindowCard extends Component implements HasTable, HasForms, HasActio
             ->recordUrl(fn($record) => ProjectResource::getUrl('edit', ['record' => $record]))
             ->openRecordUrlInNewTab()
             ->headerActions([
+                ProjectResource::exportForEditingAction(fn () => $this->getFilteredTableQuery()),
                 Action::make('showAll')
                     ->label('Unhide All')
                     ->icon('heroicon-o-eye')
@@ -114,9 +112,10 @@ class ReportWindowCard extends Component implements HasTable, HasForms, HasActio
                             ->send();
                     }),
 
-                TableExportAction::make('export')
+                Action::make('export')
                     ->label('Export Data')
                     ->icon('heroicon-o-arrow-down-tray')
+                    ->tooltip('Download the matching report rows and selected columns as Excel')
                     ->before(function (Action $action) {
                         if (empty($this->getSelectedColumns())) {
                             Notification::make()
@@ -129,7 +128,7 @@ class ReportWindowCard extends Component implements HasTable, HasForms, HasActio
                             return;
                         }
                         try {
-                            if ($this->getFilteredQuery()->count() === 0) {
+                            if (!$this->getFilteredTableQuery()?->exists()) {
                                 Notification::make()
                                     ->title('No Data to Export')
                                     ->body('There are no report records matching your current filter criteria.')
@@ -149,14 +148,11 @@ class ReportWindowCard extends Component implements HasTable, HasForms, HasActio
                             $action->halt();
                         }
                     })
-                    ->exports([
-                        ExcelExport::make('excel')
-                            ->label('Excel (.xlsx)')
-                            ->fromTable()
-                            ->withColumns(ProjectExportColumns::make($this->getSelectedColumns()))
-                            ->withFilename(fn() => (str()->slug($this->windowData['title'] ?? 'report', '_') . '-' . now()->format('Y-m-d-H-i')))
-                            ->withWriterType(MaatwebsiteExcel::XLSX),
-                    ]),
+                    ->action(fn () => app(ProgramReportWorkbook::class)->download(
+                        $this->getFilteredSortedTableQuery(),
+                        str()->slug($this->windowData['title'] ?? 'report', '_') . '-' . now()->format('Y-m-d-H-i'),
+                        $this->getSelectedColumns(),
+                    )),
             ])
             ->description(fn() => 'Total Records: ' . ($this->isTableLoaded ? $this->getTotalCount() : '…'))
             ->query($this->getFilteredQuery())
@@ -165,7 +161,7 @@ class ReportWindowCard extends Component implements HasTable, HasForms, HasActio
                 ViewAction::make()
                     ->size('xs')
                     ->extraAttributes(['class' => 'hidden'])
-                    ->modalHeading('Program Data')
+                    ->modalHeading('Project Data')
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Close')
                     ->modalWidth('6xl')
@@ -270,6 +266,8 @@ class ReportWindowCard extends Component implements HasTable, HasForms, HasActio
                     }
                 } elseif ($key === 'category_id') {
                     $query->where('crs_projects.category_id', $value);
+                } elseif ($key === 'status' && $value === 'hold_blocked') {
+                    $query->where('crs_projects.status', ProjectStatus::PostHandoverFollowUp->value);
                 } else {
                     $query->where($key, $value);
                 }
@@ -283,7 +281,7 @@ class ReportWindowCard extends Component implements HasTable, HasForms, HasActio
     {
         $allPossibleColumns = [
             'project_code' => fn() => TextColumn::make('project_code')
-                ->label('Program Code')
+                ->label('Project Code')
                 ->placeholder('—')
                 ->searchable()
                 ->size('xs')
@@ -302,7 +300,7 @@ class ReportWindowCard extends Component implements HasTable, HasForms, HasActio
                 ->alignCenter(),
 
             'title' => fn() => TextColumn::make('title')
-                ->label('Program Name')
+                ->label('Project Name')
                 ->limit(18)
                 ->size('xs')
                 ->placeholder('—')
@@ -412,7 +410,8 @@ class ReportWindowCard extends Component implements HasTable, HasForms, HasActio
             'interim_report_due_date' => fn() => TextColumn::make('interim_report_due_date')->date('d/m/Y')->size('xs')->placeholder('—')->alignCenter(),
             'completion_report_due_date' => fn() => TextColumn::make('completion_report_due_date')->date('d/m/Y')->size('xs')->placeholder('—')->alignCenter(),
 
-            'status' => fn() => TextColumn::make('status')->size('xs')->placeholder('—')->alignCenter(),
+            'status' => fn() => TextColumn::make('status')->label('Phase')->size('xs')->placeholder('—')->alignCenter(),
+            'sub_phase' => fn() => TextColumn::make('sub_phase')->label('Sub-phase')->size('xs')->placeholder('—'),
             'why_pendding' => fn() => TextColumn::make('why_pendding')->label('Reason')->size('xs')->placeholder('—')->limit(30),
 
             'donner_name' => fn() => TextColumn::make('donner_name')->placeholder('—')->size('xs'),
@@ -436,12 +435,14 @@ class ReportWindowCard extends Component implements HasTable, HasForms, HasActio
             'category_id' => fn() => TextColumn::make('category.name')->size('xs')->label('Main Category')->limit(18)->placeholder('—')->sortable()->alignCenter(),
             'sub_category_id' => fn() => TextColumn::make('subCategory.name')->size('xs')->label('Sub Category')->placeholder('—')->alignCenter(),
             'child_category_id' => fn() => TextColumn::make('childCategory.name')->size('xs')->label('Child Category')->placeholder('—')->alignCenter(),
-            'project_type' => fn() => TextColumn::make('project_type')->size('xs')->label('Program Type')->formatStateUsing(fn($state) => str($state)->headline())->placeholder('—')->alignCenter(),
+            'project_type' => fn() => TextColumn::make('project_type')->size('xs')->label('Project Type')->formatStateUsing(fn($state) => str($state)->headline())->placeholder('—')->alignCenter(),
             'program_duration' => fn() => TextColumn::make('program_duration')->size('xs')->formatStateUsing(fn($state) => str($state)->headline())->placeholder('—')->alignCenter(),
             'program_for' => fn() => TextColumn::make('program_for')->size('xs')->formatStateUsing(fn($state) => str($state)->headline())->placeholder('—')->alignCenter(),
             'donation_category_id' => fn() => TextColumn::make('donationCategory.name')->size('xs')->label('Donation Category')->placeholder('—')->alignCenter(),
             'donation_sub_category_id' => fn() => TextColumn::make('donationSubCategory.name')->size('xs')->label('Donation Sub Category')->placeholder('—')->alignCenter(),
-            'donation_child_category_id' => fn() => TextColumn::make('donationChildCategory.name')->size('xs')->label('Donation Child Category')->placeholder('—')->alignCenter(),
+            'donation_child_category_id' => fn() => TextColumn::make('donation_child_category_id')
+                ->state(fn ($record) => $record->donationChildCategoryNames())
+                ->size('xs')->label('Donation Child Category')->placeholder('—')->alignCenter(),
 
             'goals' => fn() => TextColumn::make('goals.name')->size('xs')->badge()->separator(',')->label('SDG Goals')->placeholder('—'),
             'beneficiaryTypes' => fn() => TextColumn::make('beneficiaryTypes.name')->size('xs')->badge()->separator(',')->label('Beneficiary Types')->placeholder('—'),

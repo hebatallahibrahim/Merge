@@ -33,7 +33,7 @@ class CategoryResource extends BaseResource
     protected static ?string $model = Category::class;
 
     protected static ?int $navigationSort = 2;
-    protected static ?string $navigationParentItem = 'Program Settings';
+    protected static ?string $navigationParentItem = 'Project Settings';
     // protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-rectangle-group';
 
     // protected static string|\BackedEnum|null $activeNavigationIcon = 'heroicon-s-rectangle-group';
@@ -57,9 +57,9 @@ class CategoryResource extends BaseResource
                 // Program type used in program codes (P-KE-EDU-2026-00001). A sub-sector code
                 // overrides its main sector's code; leave empty to inherit.
                 TextInput::make('code')
-                    ->label('Program Type Code')
+                    ->label('Project Type Code')
                     ->placeholder('e.g. EDU')
-                    ->helperText('3 letters used in program codes. Leave empty on a sub-sector to use the main sector\'s code.')
+                    ->helperText('3 letters used in project codes. Leave empty on a sub-sector to use the main sector\'s code.')
                     ->maxLength(3)
                     ->regex('/^[A-Za-z]{3}$/')
                     ->dehydrateStateUsing(fn(?string $state): ?string => filled($state) ? strtoupper($state) : null),
@@ -105,7 +105,7 @@ class CategoryResource extends BaseResource
             ->columns($treeTable->columns(
                 'Category',
                 TextColumn::make('code')
-                    ->label('Program code')
+                    ->label('Project code')
                     ->badge()
                     ->color('gray')
                     ->state(fn (Category $record): ?string => CategoryTree::effectiveCode($record->id))
@@ -128,7 +128,7 @@ class CategoryResource extends BaseResource
                             ->maxLength(100)
                             ->unique(Category::class, 'name'),
                         TextInput::make('code')
-                            ->label('Program Type Code')
+                            ->label('Project Type Code')
                             ->placeholder('e.g. EDU')
                             ->helperText('Leave empty to use the parent\'s code.')
                             ->maxLength(3)

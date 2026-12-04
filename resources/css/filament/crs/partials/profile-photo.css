@@ -7,7 +7,8 @@
     visibility: hidden;
 }
 
-.fi-topbar-ctn:has(.fi-modal-open .profile-photo-modal) {
+/* Alpine keeps the overlay visible during leave after removing .fi-modal-open. */
+.fi-topbar-ctn:has(.fi-modal:not([x-cloak]) > .profile-photo-overlay:not([style*="display: none"])) {
     z-index: 100;
     overflow: visible;
 }
@@ -20,10 +21,189 @@
     text-align: center;
 }
 
+.profile-photo-modal.fi-modal-window {
+    @apply rounded-2xl ring-1 ring-gray-950/10 dark:ring-white/15;
+    --profile-photo-preview-size: clamp(7rem, 32vw, 9rem);
+}
+
+.profile-photo-modal .fi-modal-header {
+    @apply gap-y-2;
+}
+
+.profile-photo-modal .fi-modal-description {
+    @apply mx-auto max-w-xs text-pretty;
+}
+
+.profile-photo-modal .fi-modal-content [data-field-wrapper] {
+    @apply rounded-xl border border-gray-200 bg-gray-50 px-4 py-5 dark:border-white/10 dark:bg-white/5;
+}
+
+.profile-photo-modal .fi-fo-file-upload-avatar .fi-fo-file-upload-input-ctn {
+    position: relative;
+    width: var(--profile-photo-preview-size);
+    min-height: var(--profile-photo-preview-size);
+}
+
+.profile-photo-modal .fi-fo-file-upload-input-ctn:not(:has(> .filepond--root))::before {
+    @apply absolute inset-0 m-auto size-6 rounded-full border-2 border-gray-300 border-t-primary-600 dark:border-gray-600 dark:border-t-primary-400;
+    content: "";
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .profile-photo-modal .fi-fo-file-upload-input-ctn:not(:has(> .filepond--root))::before {
+        animation: profile-photo-loading 750ms linear infinite;
+    }
+}
+
+@keyframes profile-photo-loading {
+    to { transform: rotate(360deg); }
+}
+
+/* Hide only the native input that FilePond replaces during initialization. */
+.profile-photo-modal .fi-fo-file-upload-input-ctn > input[type="file"] {
+    visibility: hidden;
+}
+
+.profile-photo-modal .fi-fo-file-upload-avatar .filepond--root {
+    @apply bg-white ring-2 ring-primary-300 dark:bg-gray-900 dark:ring-primary-500/50;
+    min-height: var(--profile-photo-preview-size);
+}
+
+.profile-photo-modal .filepond--label-action {
+    @apply cursor-pointer underline underline-offset-4;
+}
+
+.profile-photo-modal .fi-modal-footer-actions {
+    @apply gap-2;
+}
+
 .profile-photo-modal .fi-fo-file-upload-editor :is(.cropper-view-box, .cropper-face) {
     border-radius: 50%;
 }
 
 .user-avatar__preview {
     cursor: zoom-in;
+}
+
+.profile-avatar-viewer {
+    box-sizing: border-box;
+    width: min(32rem, calc(100% - 1.5rem));
+    max-height: calc(100dvh - 1.5rem);
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    border: 1px solid #ffffff24;
+    border-radius: 1.25rem;
+    background: #17181c;
+    color: #fafafa;
+    box-shadow: 0 1.5rem 5rem #0008;
+}
+
+.profile-avatar-viewer::backdrop {
+    background: #090a0dc4;
+}
+
+.profile-avatar-viewer__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem 0.5rem 1rem;
+    border-bottom: 1px solid #ffffff1a;
+}
+
+.profile-avatar-viewer__header h2 {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.profile-avatar-viewer__header button {
+    display: grid;
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    place-items: center;
+    border-radius: 0.75rem;
+    cursor: pointer;
+}
+
+.profile-avatar-viewer__header button:hover {
+    background: #ffffff1a;
+}
+
+.profile-avatar-viewer__header button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -2px;
+}
+
+.profile-avatar-viewer__header svg {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.profile-avatar-viewer__stage {
+    display: grid;
+    place-items: center;
+    padding: 0.75rem;
+    background: #101114;
+}
+
+.profile-avatar-viewer__stage img {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    max-height: min(70dvh, 38rem);
+    border-radius: 0.625rem;
+    object-fit: contain;
+}
+
+.profile-avatar-viewer__stage p {
+    padding: 2rem 0.5rem;
+    color: #d1d5db;
+    font-size: 0.875rem;
+    text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .profile-avatar-viewer[open] {
+        animation: profile-avatar-enter 220ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+    }
+
+    .profile-avatar-viewer[open]::backdrop {
+        animation: profile-avatar-fade 180ms ease-out both;
+    }
+
+    .profile-avatar-viewer[open][data-closing] {
+        animation: profile-avatar-exit 150ms ease-in both;
+    }
+
+    .profile-avatar-viewer[open][data-closing]::backdrop {
+        animation: profile-avatar-fade 150ms ease-in reverse both;
+    }
+}
+
+@keyframes profile-avatar-enter {
+    from {
+        opacity: 0;
+        transform: translateY(0.5rem) scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes profile-avatar-exit {
+    to {
+        opacity: 0;
+        transform: translateY(0.375rem) scale(0.98);
+    }
+}
+
+@keyframes profile-avatar-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
 }

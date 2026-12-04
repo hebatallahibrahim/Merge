@@ -53,7 +53,7 @@ class DraftProjects extends ManageRecords
 
     protected ?string $heading = 'Drafts';
 
-    protected ?string $subheading = 'Manage non-saved or incomplete program records before publishing them live.';
+    protected ?string $subheading = 'Manage non-saved or incomplete project records before publishing them live.';
 
     protected function hasActionBarBulkActions(): bool
     {
@@ -64,7 +64,7 @@ class DraftProjects extends ManageRecords
     {
         return ResourceActionBar::make()
             ->create(ProjectResource::class)
-            ->add(PageLinkAction::make('backToPrograms', ProjectResource::class, 'Back to Programs', 'heroicon-o-arrow-left'));
+            ->add(PageLinkAction::make('backToPrograms', ProjectResource::class, 'Back to Projects', 'heroicon-o-arrow-left'));
     }
 
     /**
@@ -93,12 +93,12 @@ class DraftProjects extends ManageRecords
         return $table
             ->heading(function (): string {
                 if (! $this->getTable()->isLoaded()) {
-                    return 'Program Drafts';
+                    return 'Project Drafts';
                 }
 
                 $this->getTableRecords();
 
-                return 'Program Drafts (' . $this->getAllTableRecordsCount() . ')';
+                return 'Project Drafts (' . $this->getAllTableRecordsCount() . ')';
             })
             ->headerActions([
 

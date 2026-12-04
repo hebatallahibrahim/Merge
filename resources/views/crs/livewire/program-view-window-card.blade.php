@@ -1,4 +1,4 @@
-<x-crs.window :id="$windowId" :title="$record?->title ?? 'Program Details'" :width="820" :height="640" :index="$index" :total="$total">
+<x-crs.window :id="$windowId" :title="$record?->title ?? 'Project Details'" :width="820" :height="640" :index="$index" :total="$total">
     {{-- ── Tab bar ──────────────────────────────────────────────────────────── --}}
     <div class="rw-tabs" @if ($detailsLoaded) wire:poll.visible.15s="refreshCommentCount" @endif>
         <button type="button" wire:click="switchToOverview" @disabled(!$detailsLoaded)
@@ -19,7 +19,7 @@
         @if (!$detailsLoaded)
             <div class="rw-tab-loading flex items-center gap-2 p-4 text-sm text-gray-500 dark:text-gray-400" role="status">
                 <x-filament::loading-indicator class="size-4" />
-                {{ $activeTab === 'discussion' ? 'Loading discussion…' : 'Loading program…' }}
+                {{ $activeTab === 'discussion' ? 'Loading discussion…' : 'Loading project…' }}
             </div>
         @elseif ($activeTab === 'overview')
             {{ $this->projectInfolist }}

@@ -66,6 +66,10 @@ class AdminPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
+        $closeUserMenu = [
+            'x-on:click.capture' => 'close(); getTrigger()?.focus({ preventScroll: true })',
+        ];
+
         return $panel
             ->id('crs')
             ->path('crs')
@@ -83,12 +87,13 @@ class AdminPanelProvider extends PanelProvider
                 fn () => Action::make('viewProfilePhoto')
                     ->label('View profile photo')
                     ->icon('heroicon-o-photo')
+                    ->extraAttributes($closeUserMenu)
                     ->visible(fn (): bool => filled(auth()->user()?->getFilamentAvatarUrl()))
                     ->dispatch('open-profile-avatar', fn (): array => [
                         'name' => auth()->user()?->name,
                         'url' => auth()->user()?->getAvatarPreviewUrl(),
                     ]),
-                fn () => ChangeProfilePhotoAction::make(),
+                fn () => ChangeProfilePhotoAction::make()->extraAttributes($closeUserMenu, merge: true),
             ])
             ->sidebarWidth('15rem')
             ->favicon(asset('crs-assets/logo-hexa.png'))
@@ -97,6 +102,7 @@ class AdminPanelProvider extends PanelProvider
             // ->brandLogoHeight('3rem')
             ->darkMode(false)
             ->spa()
+            ->spaUrlExceptions(fn (): array => [route('dashboard.pdf') . '*'])
             // ->sidebarCollapsibleOnDesktop()
             ->colors([
                 'primary' => [

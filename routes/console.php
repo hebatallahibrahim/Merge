@@ -18,3 +18,17 @@ Schedule::call(fn () => Artisan::call('wms:agreement-renewals'))
 Schedule::call(fn () => Artisan::call('wms:due-alerts'))
     ->name('wms:due-alerts')
     ->dailyAt('08:15');
+
+// pxlrbt/filament-excel (the CRS's Excel exports) schedules its daily
+// clean-up as a command, which needs proc_open as well. Its entry is taken
+// out and the same command runs in-process instead.
+(function (): void {
+    $this->events = array_values(array_filter(
+        $this->events,
+        fn ($event): bool => ! str_contains((string) $event->command, 'filament-excel:prune'),
+    ));
+})->call(app(Illuminate\Console\Scheduling\Schedule::class));
+
+Schedule::call(fn () => Artisan::call('filament-excel:prune'))
+    ->name('filament-excel:prune')
+    ->daily();

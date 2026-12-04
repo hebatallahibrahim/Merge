@@ -1,3 +1,8 @@
+html.fi {
+    /* Keep the viewport width stable when Filament releases a modal's scroll lock. */
+    scrollbar-gutter: stable;
+}
+
 .fi-topbar {
     --topbar-surface: #fdfbf4;
 

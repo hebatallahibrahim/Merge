@@ -173,11 +173,57 @@
                 font-variant-numeric: tabular-nums
             }
 
-            .kpi-unit {
-                margin-left: .3rem;
+            .kpi-card.has-efficiency-metrics {
+                container-type: inline-size;
+            }
+
+            .kpi-efficiency {
+                display: grid;
+                gap: .5rem;
+                margin-top: .2rem;
+            }
+
+            .kpi-efficiency-item {
+                display: flex;
+                flex-direction: column;
+                gap: .2rem;
+                min-width: 0;
+            }
+
+            .kpi-efficiency-item + .kpi-efficiency-item {
+                padding-block-start: .5rem;
+                border-block-start: 1px solid var(--line);
+            }
+
+            .kpi-efficiency-label {
+                color: var(--ink2);
                 font-size: .75rem;
                 font-weight: 600;
-                color: var(--m)
+                line-height: 1.25;
+            }
+
+            .kpi-efficiency .kpi-value {
+                font-size: clamp(1.25rem, 8cqi, 1.75rem);
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
+
+            @container (min-width: 14rem) {
+                .kpi-efficiency {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    column-gap: .65rem;
+                }
+
+                .kpi-efficiency-item + .kpi-efficiency-item {
+                    padding-block-start: 0;
+                    padding-inline-start: .65rem;
+                    border-block-start: 0;
+                    border-inline-start: 1px solid var(--line);
+                }
+
+                .kpi-efficiency-label {
+                    min-block-size: 2.5em;
+                }
             }
 
             .kpi-sub {
@@ -275,7 +321,7 @@
                         @foreach ($group['cards'] as $card)
                             @php($t = $card['trend'] ?? null)
 
-                            <div class="kpi-card {{ !empty($card['hero']) ? 'is-hero' : '' }}"
+                            <div @class(['kpi-card', 'is-hero' => !empty($card['hero']), 'has-efficiency-metrics' => isset($card['metrics'])])
                                 title="{{ $card['hint'] }}">
                                 <div class="kpi-top">
                                     <span class="kpi-icon">
@@ -292,11 +338,22 @@
 
                                 <div class="kpi-label">{{ $card['label'] }}</div>
 
-                                <div class="kpi-value" title="{{ $card['exact'] }}">
-                                    {{ $card['value'] }}@if (!empty($card['unit']))
-                                        <span class="kpi-unit">{{ $card['unit'] }}</span>
-                                    @endif
-                                </div>
+                                @if (isset($card['metrics']))
+                                    <dl class="kpi-efficiency">
+                                        @foreach ($card['metrics'] as $metric)
+                                            <div class="kpi-efficiency-item">
+                                                <dt class="kpi-efficiency-label">{{ $metric['label'] }}</dt>
+                                                <dd class="kpi-value">{{ $metric['value'] }}</dd>
+                                                <dd class="kpi-sub">{{ $metric['description'] }}</dd>
+                                                @if (isset($metric['trend']))
+                                                    <dd class="kpi-note">{{ sprintf('%+d%%', $metric['trend']) }} vs {{ $prevLabel }}</dd>
+                                                @endif
+                                            </div>
+                                        @endforeach
+                                    </dl>
+                                @else
+                                    <div class="kpi-value" title="{{ $card['exact'] }}">{{ $card['value'] }}</div>
+                                @endif
 
                                 @if (!empty($card['split']))
                                     <div class="kpi-split" role="img"

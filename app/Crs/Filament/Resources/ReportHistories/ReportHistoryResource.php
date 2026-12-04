@@ -247,9 +247,9 @@ class ReportHistoryResource extends Resource
 
         if ($labels === null) {
             $labels = [
-                'project_code' => 'Program Code',
+                'project_code' => 'Project Code',
                 'sub_code' => 'Submittable Code',
-                'title' => 'Program Name',
+                'title' => 'Project Name',
                 'start_date' => 'Start Date',
                 'end_date' => 'End Date',
                 'country' => 'Country',
@@ -290,8 +290,8 @@ class ReportHistoryResource extends Resource
                 'sub_category_id' => 'Sub Category',
                 'child_category_id' => 'Child Category',
                 'project_type' => 'Project Type',
-                'program_duration' => 'Program Duration',
-                'program_for' => 'Program For',
+                'program_duration' => 'Project Duration',
+                'program_for' => 'Project For',
                 'donation_category_id' => 'Donation Category',
                 'donation_sub_category_id' => 'Donation Sub Category',
                 'donation_child_category_id' => 'Donation Child Category',

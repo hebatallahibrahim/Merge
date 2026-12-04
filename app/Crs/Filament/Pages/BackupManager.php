@@ -27,7 +27,9 @@ class BackupManager extends Page
     /** Rows per page (changed from the pagination footer). */
     public int|string $perPage = 5;
 
-    public function getBreadcrumb(): string
+    private ?array $backups = null;
+
+    public function getBreadcrumb(): ?string
     {
         return 'Backup Manager';
     }
@@ -55,31 +57,34 @@ class BackupManager extends Page
 
     public function getBackups(): array
     {
-        return once(function (): array {
-            $backupDir = storage_path('app/backups');
-            if (! is_dir($backupDir)) {
-                return [];
+        return $this->backups ??= $this->readBackups();
+    }
+
+    private function readBackups(): array
+    {
+        $backupDir = storage_path('app/backups');
+        if (! is_dir($backupDir)) {
+            return [];
+        }
+
+        $backups = [];
+        foreach (glob($backupDir . '/*.sql') ?: [] as $file) {
+            $metadata = @stat($file);
+            if ($metadata === false) {
+                continue;
             }
 
-            $backups = [];
-            foreach (glob($backupDir . '/*.sql') ?: [] as $file) {
-                $metadata = @stat($file);
-                if ($metadata === false) {
-                    continue;
-                }
+            $backups[] = [
+                'filename' => basename($file),
+                'size' => round($metadata['size'] / 1024 / 1024, 2) . ' MB',
+                'date' => Carbon::createFromTimestamp($metadata['mtime'])->format('Y-m-d H:i:s'),
+                'timestamp' => $metadata['mtime'],
+            ];
+        }
 
-                $backups[] = [
-                    'filename' => basename($file),
-                    'size' => round($metadata['size'] / 1024 / 1024, 2) . ' MB',
-                    'date' => Carbon::createFromTimestamp($metadata['mtime'])->format('Y-m-d H:i:s'),
-                    'timestamp' => $metadata['mtime'],
-                ];
-            }
+        usort($backups, fn ($a, $b) => $b['timestamp'] <=> $a['timestamp']);
 
-            usort($backups, fn ($a, $b) => $b['timestamp'] <=> $a['timestamp']);
-
-            return $backups;
-        });
+        return $backups;
     }
 
     public function updatedPerPage(): void
@@ -124,7 +129,8 @@ class BackupManager extends Page
                         ->body('An email notification has been sent.')
                         ->success()
                         ->send();
-                    $this->redirect(static::getUrl());
+                    $this->backups = null;
+                    $this->resetPage();
                 }),
             Action::make('downloadLatestBackup')
                 ->label('Download Latest Backup')
@@ -279,10 +285,15 @@ class BackupManager extends Page
         }
 
         unlink($path);
+        $this->backups = null;
+        $page = $this->getPaginatedBackups()->currentPage();
+        if ($page !== $this->getPage()) {
+            $this->setPage($page);
+        }
+
         Notification::make()
             ->title('Backup Deleted')
             ->success()
             ->send();
-        $this->redirect(static::getUrl());
     }
 }

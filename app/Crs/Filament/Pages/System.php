@@ -15,7 +15,7 @@ class System extends Page
 {
     use HasCustomBreadcrumbs;
 
-    public function getBreadcrumb(): string
+    public function getBreadcrumb(): ?string
     {
         return 'System';
     }

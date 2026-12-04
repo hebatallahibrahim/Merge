@@ -89,6 +89,38 @@
     color: var(--form-affix-text);
 }
 
+/* Keep selected values within the field while leaving option labels readable in the menu. */
+.program-form .fi-select-input-value-ctn,
+.program-form .fi-select-input-value-label,
+.program-form .fi-select-input-value-badges-ctn .fi-badge-label-ctn {
+    min-inline-size: 0;
+}
+
+.program-form .fi-select-input-value-label,
+.program-form .fi-select-input-value-badges-ctn .fi-badge-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.program-form .fi-select-input-value-badges-ctn {
+    max-inline-size: 100%;
+    max-block-size: 5rem;
+    gap: .25rem;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-width: thin;
+}
+
+.program-form .fi-select-input-value-badges-ctn .fi-badge {
+    max-inline-size: 100%;
+}
+
+.program-form .fi-select-input-value-badges-ctn .fi-badge-delete-btn {
+    flex-shrink: 0;
+}
+
 /* Repeater — full-width "Add" button wrapper */
 .custom-repeater-wrapper {
     .fi-fo-repeater-actions,

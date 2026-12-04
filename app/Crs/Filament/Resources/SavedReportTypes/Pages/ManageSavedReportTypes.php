@@ -22,7 +22,7 @@ class ManageSavedReportTypes extends ManageRecords
     protected ?string $heading = 'Ready Reports';
     protected ?string $subheading = 'Manage global system templates and your private ready report configurations.';
 
-    public function getBreadcrumb(): string
+    public function getBreadcrumb(): ?string
     {
         return 'List';
     }

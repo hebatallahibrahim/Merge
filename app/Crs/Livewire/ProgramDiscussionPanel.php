@@ -14,6 +14,7 @@ use App\Crs\Services\ProgramDiscussion\UpdateProgramComment;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -78,6 +79,10 @@ class ProgramDiscussionPanel extends Component implements HasActions, HasSchemas
 
     /** @var list<TemporaryUploadedFile> */
     public array $replyUploads = [];
+
+    /** @var array<int, array{message: string, body: string, filenames: list<string>}> */
+    #[Locked]
+    public array $rejectedReplies = [];
 
     #[Locked]
     public ?int $editingId = null;
@@ -148,15 +153,18 @@ class ProgramDiscussionPanel extends Component implements HasActions, HasSchemas
         // a deleted top-level comment stays in the feed (as a placeholder) only while it has replies
         $topVisible = !$top->trashed() || $top->replies()->exists();
 
-        if ($comment->trashed() && ($comment->parent_id !== null || !$topVisible)) {
+        if (!$topVisible) {
+            $this->focusState = 'missing';
+            $this->focusCommentId = null;
+
+            return;
+        }
+
+        if ($comment->trashed() && $comment->parent_id !== null) {
             $this->focusState = 'deleted'; // nothing to highlight, show the notice
             $this->focusCommentId = null;
         } else {
             $this->focusState = 'found';
-        }
-
-        if (!$topVisible) {
-            return;
         }
 
         $this->focusParentId = $top->id;
@@ -294,7 +302,23 @@ class ProgramDiscussionPanel extends Component implements HasActions, HasSchemas
 
         try {
             $reply = $creator->handle($program, auth()->user(), $body, $this->replyingToId, $ids, $this->replyUploads);
-        } catch (\Illuminate\Validation\ValidationException $exception) {
+        } catch (ValidationException $exception) {
+            $parentError = $exception->errors()['parent_id'][0] ?? null;
+            if ($parentError !== null) {
+                $this->rejectedReplies[] = [
+                    'message' => $parentError,
+                    'body' => $this->replyBody,
+                    'filenames' => array_values(array_map(
+                        fn (TemporaryUploadedFile $upload): string => $upload->getClientOriginalName(),
+                        $this->replyUploads,
+                    )),
+                ];
+                $this->cancelReply();
+                $this->mentionedUserIds = [];
+
+                return;
+            }
+
             $errors = [];
             foreach ($exception->errors() as $field => $messages) {
                 $replyField = preg_replace('/^uploads(?=\.|$)/', 'replyUploads', $field);
@@ -313,6 +337,11 @@ class ProgramDiscussionPanel extends Component implements HasActions, HasSchemas
         $this->focusCommentId = $reply->id;
         $this->resolveFocus();
         $this->dispatch('reply-posted', parentId: $parentId);
+    }
+
+    public function discardRejectedReply(int $draftId): void
+    {
+        unset($this->rejectedReplies[$draftId]);
     }
 
     public function startEdit(int $commentId): void
@@ -384,21 +413,58 @@ class ProgramDiscussionPanel extends Component implements HasActions, HasSchemas
 
     public function deleteCommentAction(): Action
     {
-        return Action::make('deleteComment')
+        return $this->deletionAction(false);
+    }
+
+    public function deleteThreadAction(): Action
+    {
+        return $this->deletionAction(true);
+    }
+
+    private function deletionAction(bool $thread): Action
+    {
+        $name = $thread ? 'deleteThread' : 'deleteComment';
+        $ability = $thread ? 'deleteThread' : 'delete';
+        $label = fn (array $arguments): string => $thread ? 'Delete thread' : ($this->isReply($arguments) ? 'Delete reply' : 'Delete comment');
+
+        return Action::make($name)
             ->color('danger')
             ->requiresConfirmation()
             ->modalIcon('heroicon-o-trash')
-            ->modalHeading(fn(array $arguments): string => $this->isReply($arguments)
-                ? 'Delete reply'
-                : 'Delete comment')
-            ->modalDescription(fn(array $arguments): string => $this->isReply($arguments)
-                ? 'Are you sure you want to delete this reply? This action cannot be undone.'
-                : 'Are you sure you want to delete this comment? Any replies will stay visible. This action cannot be undone.')
-            ->modalSubmitActionLabel('Delete')
-            ->action(function (array $arguments, DeleteProgramComment $deleter): void {
-                $comment = $this->findComment((int) $arguments['commentId']);
-                Gate::authorize('delete', $comment);
-                $deleter->handle($comment);
+            ->modalHeading(fn (array $arguments): string => $label($arguments) . '?')
+            ->modalDescription(function (array $arguments, MentionParser $parser) use ($thread, $ability) {
+                $comment = $this->deletionTarget($arguments, $thread);
+                Gate::authorize($ability, $comment);
+                $excerpt = $comment->trashed() ? 'This comment was deleted.' : Str::squish(html_entity_decode(
+                    strip_tags($parser->render($comment->body)->toHtml()),
+                    ENT_QUOTES | ENT_HTML5,
+                    'UTF-8',
+                ));
+                if ($excerpt === '') {
+                    $excerpt = $comment->attachments()->orderBy('id')->value('original_name') ?? 'Attachment-only message';
+                }
+                $replies = $comment->isReply() ? 0 : $comment->replies()->where('program_id', $this->programId)->count();
+
+                return new \Illuminate\Support\HtmlString(view('crs.livewire.partials.program-comment-delete-confirmation', [
+                    'excerpt' => Str::limit($excerpt, 120),
+                    'replies' => $replies,
+                    'thread' => $thread,
+                ])->render());
+            })
+            ->modalCancelAction(fn (Action $action): Action => $action->extraAttributes(['autofocus' => true]))
+            ->modalSubmitActionLabel($label)
+            ->action(function (array $arguments, DeleteProgramComment $deleter) use ($thread, $ability): void {
+                $comment = $this->deletionTarget($arguments, $thread);
+                Gate::authorize($ability, $comment);
+                $editingTarget = $this->editingId === $comment->id
+                    || ($thread && $this->editingId !== null && $comment->replies()->whereKey($this->editingId)->exists());
+                $deleter->handle($comment, includeReplies: $thread);
+                if ($this->replyingToId === $comment->id) {
+                    $this->cancelReply();
+                }
+                if ($editingTarget) {
+                    $this->cancelEdit();
+                }
                 $this->syncBaseline();
                 $this->dispatch('program-comments-changed', programId: $this->programId);
 
@@ -407,6 +473,14 @@ class ProgramDiscussionPanel extends Component implements HasActions, HasSchemas
                     ->success()
                     ->send();
             });
+    }
+
+    private function deletionTarget(array $arguments, bool $thread): ProgramComment
+    {
+        return ProgramComment::query()->withTrashed($thread)
+            ->where('program_id', $this->programId)
+            ->when($thread, fn ($query) => $query->whereNull('parent_id'))
+            ->findOrFail((int) ($arguments['commentId'] ?? 0));
     }
 
     private function isReply(array $arguments): bool
@@ -745,7 +819,7 @@ class ProgramDiscussionPanel extends Component implements HasActions, HasSchemas
             array_unshift($users, [
                 'id' => 0, // 0 = the @all row
                 'name' => 'all',
-                'email' => 'Notify everyone in this program',
+                'email' => 'Notify everyone in this project',
             ]);
         }
 

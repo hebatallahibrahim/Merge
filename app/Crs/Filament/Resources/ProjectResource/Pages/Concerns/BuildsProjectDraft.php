@@ -39,6 +39,7 @@ trait BuildsProjectDraft
 
         return array_merge($data, [
             'status' => ProjectStatus::Draft,
+            'sub_phase' => null,
             'sub_code' => filled($data['sub_code'] ?? null) ? $data['sub_code']
                 : ($current?->sub_code ?: 'DRAFT-' . Str::upper(Str::random(6))),
             'title' => filled($data['title'] ?? null) ? $data['title']

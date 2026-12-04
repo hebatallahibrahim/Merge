@@ -95,7 +95,7 @@ class DonorCareNoticesTest extends TestCase
         $this->assertSame("Tell the donor: location assigned for {$project->project_id}", $notice->data['title']);
         $this->assertStringContainsString('Chak 42', $notice->data['body']);
         $this->assertStringContainsString('Location Update email to Amina Khan', $notice->data['body']);
-        $this->assertStringContainsString('/admin/donations/', $notice->data['actions'][0]['url']);
+        $this->assertStringContainsString('/wells/donations/', $notice->data['actions'][0]['url']);
 
         // The stage notice itself still goes to the rest of the team only.
         $this->assertSame([], $this->titles($this->finance));

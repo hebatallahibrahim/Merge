@@ -2,19 +2,19 @@
     <x-filament::section class="program-map-section">
 
         <x-slot name="heading">
-            Global Program Footprint
+            Global Project Footprint
         </x-slot>
 
         <x-slot name="description">
-            Explore geographic program distribution and
+            Explore geographic project distribution and
             compare activity across countries.
         </x-slot>
 
         @if ($mapUnavailable)
             <div class="flex flex-col items-center justify-center py-16 text-center">
                 <x-filament::icon icon="heroicon-o-exclamation-triangle" class="mb-4 h-10 w-10 text-amber-600" />
-                <h3 class="text-base font-semibold text-gray-950 dark:text-white">Program map unavailable</h3>
-                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">The program locations could not be loaded. Try refreshing the page.</p>
+                <h3 class="text-base font-semibold text-gray-950 dark:text-white">Project map unavailable</h3>
+                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">The project locations could not be loaded. Try refreshing the page.</p>
             </div>
         @else
         <div class="space-y-5">
@@ -34,7 +34,7 @@
 
                 <div class="rounded-lg bg-gray-50 px-4 py-3 dark:bg-gray-800">
                     <p class="text-xs text-gray-500 dark:text-gray-400">
-                        Programs mapped
+                        Projects mapped
                     </p>
 
                     <p class="mt-1 text-xl font-bold text-gray-950 dark:text-white">
@@ -44,7 +44,7 @@
 
                 @if ($unmappedProgramCount > 0)
                     <div class="rounded-lg bg-gray-50 px-4 py-3 dark:bg-gray-800">
-                        <p class="text-xs text-gray-500 dark:text-gray-400">Programs without a map pin</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">Projects without a map pin</p>
                         <p class="mt-1 text-xl font-bold text-gray-950 dark:text-white">
                             {{ number_format($unmappedProgramCount) }}
                         </p>
@@ -60,11 +60,11 @@
                     <x-filament::icon icon="heroicon-o-map" class="mb-4 h-10 w-10 text-gray-400" />
 
                     <h3 class="text-base font-semibold text-gray-950 dark:text-white">
-                        No mapped programs found
+                        No mapped projects found
                     </h3>
 
                     <p class="mt-1 max-w-sm text-sm text-gray-500 dark:text-gray-400">
-                        There are currently no programs with valid geographic
+                        There are currently no projects with valid geographic
                         coordinates matching your dashboard filters.
                     </p>
 
@@ -101,12 +101,14 @@
                                     await import(@js(\Illuminate\Support\Facades\Vite::asset('resources/js/crs/program-map.js')));
                                     if (destroyed) return;
 
-                                    const leaflet = window.L;
-                                    if (!leaflet) {
-                                        throw new Error('Leaflet is not loaded.');
+                                    const { leaflet, createEnglishBasemap } = window.projectMap ?? {};
+                                    if (!leaflet || typeof createEnglishBasemap !== 'function') {
+                                        throw new Error('The map script could not be loaded.');
                                     }
+                                    const basemap = await createEnglishBasemap();
+                                    if (destroyed) return;
 
-                                    this.draw(leaflet);
+                                    this.draw(leaflet, basemap);
                                     this.observeResize();
                                 } catch (error) {
                                     if (destroyed) return;
@@ -128,7 +130,7 @@
                             );
                         },
                 
-                        draw(L) {
+                        draw(L, basemap) {
                             if (map || !this.$refs.map) return;
                 
                             const validMarkers = this.markers.filter(marker => {
@@ -165,12 +167,7 @@
                                 position: 'topright',
                             }).addTo(map);
                 
-                            L.tileLayer(
-                                'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                                    maxZoom: 8,
-                                    attribution: '&copy; OpenStreetMap contributors',
-                                }
-                            ).addTo(map);
+                            basemap.addTo(map);
                 
                             const maxPrograms = Math.max(
                                 1,
@@ -205,7 +202,7 @@
                                 programText.className = 'program-map-popup__detail';
                 
                                 programText.textContent =
-                                    `${programs.toLocaleString()} programs`;
+                                    `${programs.toLocaleString()} projects`;
                 
                                 const beneficiaryText = document.createElement('div');
                 
@@ -404,12 +401,12 @@
 
                                 <span class="h-3 w-3 rounded-full bg-amber-400"></span>
 
-                                Program locations
+                                Project locations
 
                             </div>
 
                             <span class="text-xs text-gray-400">
-                                Bubble size indicates program count
+                                Bubble size indicates project count
                             </span>
 
                         </div>
@@ -431,7 +428,7 @@
                             class="relative min-w-0 self-start overflow-hidden rounded-xl border border-gray-200 dark:border-gray-700">
 
                             <div wire:ignore x-ref="map" role="region"
-                                aria-label="Interactive map of program locations" class="program-map-canvas"></div>
+                                aria-label="Interactive map of project locations" class="program-map-canvas"></div>
 
                             {{-- Loading --}}
                             <div x-cloak x-show="status === 'loading'"
@@ -504,7 +501,7 @@
                                     </div>
                                     <dl class="mt-2 grid grid-cols-2 gap-3">
                                         <div>
-                                            <dt class="text-xs text-gray-600 dark:text-gray-300">Programs</dt>
+                                            <dt class="text-xs text-gray-600 dark:text-gray-300">Projects</dt>
                                             <dd class="text-sm font-semibold tabular-nums text-gray-950 dark:text-white"
                                                 x-text="selectedCountry?.programs.toLocaleString() ?? ''"></dd>
                                         </div>
@@ -525,7 +522,7 @@
 
                                     <button type="button" @click="focusCountry(country.code)"
                                         :aria-pressed="selectedCountry?.code === country.code"
-                                        :aria-label="country.name + ', ' + country.programs.toLocaleString() + ' programs'"
+                                        :aria-label="country.name + ', ' + country.programs.toLocaleString() + ' projects'"
                                         :class="selectedCountry?.code === country.code ?
                                             'bg-primary-50 ring-1 ring-inset ring-primary-400 dark:bg-primary-500/10' :
                                             'hover:bg-gray-50 dark:hover:bg-gray-800'"

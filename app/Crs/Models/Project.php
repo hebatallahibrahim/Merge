@@ -4,6 +4,7 @@ namespace App\Crs\Models;
 
 use App\Crs\Actions\Projects\GenerateNextProjectSerialNo;
 use App\Crs\Enums\ProjectStatus;
+use App\Crs\Enums\ProjectSubPhase;
 use App\Crs\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -52,6 +53,7 @@ class Project extends Model
         'objection',
         'objection_reason',
         'status',
+        'sub_phase',
         'status_note',
 
         'donate_type',
@@ -161,6 +163,7 @@ class Project extends Model
         'meals' => 'integer',
         // 'donation_child_category_id' => 'array',
         'status' => ProjectStatus::class,
+        'sub_phase' => ProjectSubPhase::class,
     ];
 
 
@@ -173,6 +176,16 @@ class Project extends Model
 
     protected static function booted(): void
     {
+        static::saving(function (self $project): void {
+            if ($project->isDirty(['status', 'sub_phase'])
+                && $project->sub_phase !== null
+                && $project->sub_phase->phase() !== $project->status) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'sub_phase' => 'Choose a sub-phase that belongs to the selected phase.',
+                ]);
+            }
+        });
+
 
 
         static::saved(function (Project $project) {
@@ -293,9 +306,37 @@ class Project extends Model
         }
     }
 
+    protected function getDirtyForUpdate(): array
+    {
+        $dirty = parent::getDirtyForUpdate();
+
+        if (array_key_exists('status', $dirty) || array_key_exists('sub_phase', $dirty)) {
+            // Write the validated pair in one statement, including when only one value changed.
+            $dirty['status'] = $this->status?->value;
+            $dirty['sub_phase'] = $this->sub_phase?->value;
+        }
+
+        return $dirty;
+    }
+
     public function donationChildCategory(): BelongsTo
     {
         return $this->belongsTo(DonationCategory::class, 'donation_child_category_id');
+    }
+
+    public function donationChildCategoryIds(): array
+    {
+        $value = $this->donation_child_category_id;
+        $ids = is_string($value) ? json_decode($value, true) : $value;
+
+        return array_values(array_filter((array) $ids, 'is_numeric'));
+    }
+
+    public function donationChildCategoryNames(): ?string
+    {
+        $ids = $this->donationChildCategoryIds();
+
+        return $ids ? DonationCategory::whereIn('id', $ids)->orderBy('name')->pluck('name')->implode(', ') : null;
     }
     public function donationSubCategory(): BelongsTo
     {
@@ -481,6 +522,11 @@ class Project extends Model
             'id',
             'code'
         )->using(NationalityProject::class); // Links the custom pivot model for imports and syncs
+    }
+
+    public function nationalityImpactRows(): HasMany
+    {
+        return $this->hasMany(NationalityProject::class)->orderBy('id');
     }
 
 

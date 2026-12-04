@@ -33,7 +33,7 @@ class ProgramStatusKpiWidget extends StatsOverviewWidget
             $attention = $metrics->attentionCount($f);
 
             return [
-                Stat::make('Active Programs', number_format($metrics->activeCount($f)))
+                Stat::make('Active Projects', number_format($metrics->activeCount($f)))
                     ->description('Pre-approval, planned and ongoing')
                     ->descriptionIcon('heroicon-m-play-circle')
                     ->color('success'),
@@ -44,14 +44,14 @@ class ProgramStatusKpiWidget extends StatsOverviewWidget
                     ->color('primary'),
 
                 Stat::make('Needs Attention', number_format($attention))
-                    ->description('On hold, blocked or with an objection')
+                    ->description('Projects with an objection')
                     ->descriptionIcon('heroicon-m-exclamation-triangle')
                     ->color($attention > 0 ? 'danger' : 'success'),
             ];
         } catch (\Throwable $e) {
             report($e);
 
-            return [Stat::make('Programs', '—')->description('Data unavailable')->color('gray')];
+            return [Stat::make('Projects', '—')->description('Data unavailable')->color('gray')];
         }
     }
 }

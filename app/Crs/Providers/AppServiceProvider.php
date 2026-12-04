@@ -10,11 +10,13 @@ use App\Crs\Listeners\LogSuccessfulLogout;
 use App\Crs\Models\Project;
 use App\Crs\Policies\ProjectPolicy;
 use Closure;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Field;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Google\Client;
 use Google\Service\Drive;
@@ -94,6 +96,44 @@ class AppServiceProvider extends ServiceProvider
 
         // Full-width form groups are set by the CRS panel itself (bootUsing).
 
+        Table::configureUsing(static function (Table $table): void {
+            $table->filtersFormMaxHeight(static fn (): ?string => $table->getFiltersLayout() === FiltersLayout::Dropdown
+                ? 'min(30rem, 55dvh, var(--table-filters-available-height, 55dvh))'
+                : null);
 
+            $table->filtersTriggerAction(static function (Action $action) use ($table): Action {
+                if ($table->getFiltersLayout() !== FiltersLayout::Dropdown) {
+                    return $action;
+                }
+
+                return $action
+                    ->button()
+                    ->label(__('filament-tables::table.filters.heading'))
+                    ->badgeColor('warning')
+                    ->extraAttributes(static fn (): array => [
+                        'class' => 'table-filters-trigger',
+                        'data-filters-active' => $table->isFiltered() ? 'true' : 'false',
+                        'x-data' => <<<'JS'
+                            {
+                                updateFilterHeight() {
+                                    const dropdown = this.$el.closest('.fi-ta-filters-dropdown');
+                                    if (!dropdown) return;
+
+                                    // Leave 8px below the trigger and 12px below the panel.
+                                    const height = Math.max(0, document.documentElement.clientHeight - this.$el.getBoundingClientRect().bottom - 20);
+                                    dropdown.style.setProperty('--table-filters-available-height', height + 'px');
+                                    dropdown.classList.add('fi-fixed-positioning-context');
+                                },
+                            }
+                            JS,
+                        'x-init' => 'updateFilterHeight()',
+                        'x-on:pointerdown' => 'updateFilterHeight()',
+                        'x-on:keydown.enter' => 'updateFilterHeight()',
+                        'x-on:keydown.space' => 'updateFilterHeight()',
+                        'x-on:resize.window' => 'updateFilterHeight()',
+                        'x-on:scroll.window.passive' => 'updateFilterHeight()',
+                    ]);
+            });
+        });
     }
 }

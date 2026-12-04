@@ -1,7 +1,7 @@
 <x-filament-widgets::widget>
     <x-filament::section>
-        <x-slot name="heading">Programs by sector</x-slot>
-        <x-slot name="description">Main categories, all non-draft programs</x-slot>
+        <x-slot name="heading">Projects by sector</x-slot>
+        <x-slot name="description">Main categories, all non-draft projects</x-slot>
 
         <div class="space-y-3">
             @forelse ($rows as $row)
@@ -11,7 +11,7 @@
                             class="truncate text-sm font-medium text-gray-950 dark:text-white">{{ $row['name'] }}</span>
                         <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400">
                             {{ number_format($row['programs']) }}
-                            {{ \Illuminate\Support\Str::plural('program', $row['programs']) }}
+                            {{ \Illuminate\Support\Str::plural('project', $row['programs']) }}
                             · {{ number_format($row['beneficiaries']) }} beneficiaries
                         </span>
                     </div>
@@ -22,7 +22,7 @@
                     </div>
                 </div>
             @empty
-                <p class="text-sm text-gray-500 dark:text-gray-400">No programs yet.</p>
+                <p class="text-sm text-gray-500 dark:text-gray-400">No projects yet.</p>
             @endforelse
         </div>
     </x-filament::section>

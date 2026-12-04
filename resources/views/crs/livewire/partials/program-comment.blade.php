@@ -13,14 +13,14 @@
     class="{{ $isReply ? 'pd-reply' : 'pd-comment' }} {{ $isFocused ? 'pd-comment--focused' : '' }}">
     {{-- ── Soft-deleted placeholder ───────────────────────────────────────── --}}
     @if ($isDeleted)
-        <div class="flex items-center gap-2 py-2 text-xs italic text-gray-400 dark:text-gray-600">
+        <div wire:key="deleted-comment-body-{{ $comment->id }}" class="flex items-center gap-2 py-2 text-xs italic text-gray-400 dark:text-gray-600">
             <x-filament::icon icon="heroicon-o-trash" class="h-4 w-4 shrink-0" />
             This comment was deleted.
         </div>
 
         {{-- ── Live comment ────────────────────────────────────────────────────── --}}
     @else
-        <div class="flex gap-3">
+        <div wire:key="live-comment-body-{{ $comment->id }}" class="flex gap-3">
             {{-- Avatar --}}
             <x-crs.user-avatar :user="$comment->author" previewable />
 
@@ -206,73 +206,82 @@
                     </div>
                 @endif
 
-                {{-- ── Replies section (top-level only) ─────────────────── --}}
-                @if (!$isReply)
-                    @php
-                        $replyCount = $comment->visible_replies_count;
-                        $repliesLoaded = in_array($comment->id, $loadedReplyThreads, true);
-                        $replies = $repliesLoaded && $comment->relationLoaded('replies') ? $comment->getRelation('replies') : [];
-                    @endphp
-
-                    <div wire:key="replies-{{ $comment->id }}" x-data="{ open: {{ $replyCount > 0 && ($focusParentId ?? null) === $comment->id ? 'true' : 'false' }} }"
-                        @reply-posted.window="if (Number($event.detail.parentId) === {{ $comment->id }}) open = true"
-                        x-on:discussion-thread-focused.window="if ($event.detail.panelId === $wire.$id && Number($event.detail.parentId) === {{ $comment->id }}) open = true"
-                        class="mt-3">
-
-                        {{-- Toggle: always rendered, only hidden when there are no replies --}}
-                        <button type="button" wire:key="replies-toggle-{{ $comment->id }}"
-                            @click="open = !open; if (open && $refs.replies.dataset.loaded !== 'true') $wire.loadCommentReplies({{ $comment->id }})"
-                            wire:loading.attr="disabled" wire:target="loadCommentReplies({{ $comment->id }})"
-                            x-bind:aria-expanded="open"
-                            class="{{ $replyCount ? 'inline-flex' : 'hidden' }} mb-2 items-center gap-1 text-xs font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300">
-                            <x-filament::icon icon="heroicon-o-chat-bubble-left-ellipsis" class="h-3.5 w-3.5" />
-                            <span x-text="open ? 'Hide' : 'Show'"></span>
-                            <span>{{ $replyCount }} {{ Str::plural('reply', $replyCount) }}</span>
-                            <x-filament::icon icon="heroicon-o-chevron-down"
-                                class="h-3 w-3 transition-transform duration-200" ::class="open ? 'rotate-180' : ''" />
-                        </button>
-
-                        {{-- Replies list --}}
-                        <div wire:key="replies-list-{{ $comment->id }}" x-ref="replies" data-loaded="{{ $repliesLoaded ? 'true' : 'false' }}" x-show="open"
-                            x-transition:enter="transition-opacity duration-200 ease-out motion-reduce:transition-none"
-                            x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
-                            x-transition:leave="transition-opacity duration-150 ease-in motion-reduce:transition-none"
-                            x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
-                            class="space-y-2 border-l-2 border-gray-100 pl-4 dark:border-white/10">
-                            <span wire:loading wire:target="loadCommentReplies({{ $comment->id }})"
-                                class="text-xs text-gray-500" role="status">Loading replies…</span>
-                            @foreach ($replies as $reply)
-                                @include('crs.livewire.partials.program-comment', [
-                                    'comment' => $reply,
-                                    'isReply' => true,
-                                ])
-                            @endforeach
-                        </div>
-
-                        {{-- Inline reply composer --}}
-                        @if (isset($replyingToId) && $replyingToId === $comment->id)
-                            <div wire:key="reply-composer-{{ $comment->id }}"
-                                class="mt-3 border-l-2 border-primary-200 pl-4 dark:border-primary-700/40">
-                                @include('crs.livewire.partials.program-comment-composer', [
-                                    'bodyModel' => 'replyBody',
-                                    'uploadsModel' => 'replyUploads',
-                                    'uploads' => $replyUploads ?? [],
-                                    'submitMethod' => 'postReply',
-                                    'placeholder' => 'Write a reply…',
-                                    'removeMethod' => 'discardReplyAttachment',
-                                ])
-                                <div class="mt-1.5 flex justify-end">
-                                    <button type="button" wire:click="cancelReply"
-                                        class="fi-btn fi-size-sm fi-btn-color-gray fi-btn-outline rounded-lg px-2 py-1 text-xs font-medium">
-                                        Cancel
-                                    </button>
-                                </div>
-                            </div>
-                        @endif
-                    </div>
-                @endif
-
             </div>{{-- /flex-1 --}}
         </div>{{-- /flex gap-3 --}}
+    @endif
+
+    {{-- ── Replies section (top-level only) ─────────────────── --}}
+    @if (!$isReply)
+        @php
+            $replyCount = $comment->visible_replies_count;
+            $repliesLoaded = in_array($comment->id, $loadedReplyThreads, true);
+            $replies = $repliesLoaded && $comment->relationLoaded('replies') ? $comment->getRelation('replies') : [];
+        @endphp
+
+        <div wire:key="replies-{{ $comment->id }}" x-data="{ open: {{ $replyCount > 0 && ($focusParentId ?? null) === $comment->id ? 'true' : 'false' }} }"
+            @reply-posted.window="if (Number($event.detail.parentId) === {{ $comment->id }}) open = true"
+            x-on:discussion-thread-focused.window="if ($event.detail.panelId === $wire.$id && Number($event.detail.parentId) === {{ $comment->id }}) open = true"
+            class="mt-3 {{ $isDeleted ? '' : 'ms-12' }}">
+
+            {{-- Toggle: always rendered, only hidden when there are no replies --}}
+            <button type="button" wire:key="replies-toggle-{{ $comment->id }}"
+                @click="open = !open; if (open && $refs.replies.dataset.loaded !== 'true') $wire.loadCommentReplies({{ $comment->id }})"
+                wire:loading.attr="disabled" wire:target="loadCommentReplies({{ $comment->id }})"
+                x-bind:aria-expanded="open"
+                class="{{ $replyCount ? 'inline-flex' : 'hidden' }} mb-2 items-center gap-1 text-xs font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300">
+                <x-filament::icon icon="heroicon-o-chat-bubble-left-ellipsis" class="h-3.5 w-3.5" />
+                <span x-text="open ? 'Hide' : 'Show'"></span>
+                <span>{{ $replyCount }} {{ Str::plural('reply', $replyCount) }}</span>
+                <x-filament::icon icon="heroicon-o-chevron-down"
+                    class="h-3 w-3 transition-transform duration-200" ::class="open ? 'rotate-180' : ''" />
+            </button>
+
+            @if ($replyCount > 0)
+                @can(\App\Crs\Models\ProgramComment::DELETE_THREAD_PERMISSION)
+                    <button type="button" wire:click="mountAction('deleteThread', { commentId: {{ $comment->id }} })"
+                        class="ms-3 text-xs font-medium text-danger-600 hover:underline dark:text-danger-400">
+                        Delete thread
+                    </button>
+                @endcan
+            @endif
+
+            {{-- Replies list --}}
+            <div wire:key="replies-list-{{ $comment->id }}" x-ref="replies" data-loaded="{{ $repliesLoaded ? 'true' : 'false' }}" x-show="open"
+                x-transition:enter="transition-opacity duration-200 ease-out motion-reduce:transition-none"
+                x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+                x-transition:leave="transition-opacity duration-150 ease-in motion-reduce:transition-none"
+                x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+                class="space-y-2 border-l-2 border-gray-100 pl-4 dark:border-white/10">
+                <span wire:loading wire:target="loadCommentReplies({{ $comment->id }})"
+                    class="text-xs text-gray-500" role="status">Loading replies…</span>
+                @foreach ($replies as $reply)
+                    @include('crs.livewire.partials.program-comment', [
+                        'comment' => $reply,
+                        'isReply' => true,
+                    ])
+                @endforeach
+            </div>
+
+            {{-- Inline reply composer --}}
+            @if (!$isDeleted && isset($replyingToId) && $replyingToId === $comment->id)
+                <div wire:key="reply-composer-{{ $comment->id }}"
+                    class="mt-3 border-l-2 border-primary-200 pl-4 dark:border-primary-700/40">
+                    @include('crs.livewire.partials.program-comment-composer', [
+                        'bodyModel' => 'replyBody',
+                        'uploadsModel' => 'replyUploads',
+                        'uploads' => $replyUploads ?? [],
+                        'submitMethod' => 'postReply',
+                        'placeholder' => 'Write a reply…',
+                        'removeMethod' => 'discardReplyAttachment',
+                    ])
+                    <div class="mt-1.5 flex justify-end">
+                        <button type="button" wire:click="cancelReply"
+                            class="fi-btn fi-size-sm fi-btn-color-gray fi-btn-outline rounded-lg px-2 py-1 text-xs font-medium">
+                            Cancel
+                        </button>
+                    </div>
+                </div>
+            @endif
+        </div>
     @endif
 </div>

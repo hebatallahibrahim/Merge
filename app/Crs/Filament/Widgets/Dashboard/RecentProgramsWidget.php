@@ -30,7 +30,7 @@ class RecentProgramsWidget extends TableWidget
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Recently updated programs')
+            ->heading('Recently updated projects')
             ->query(fn(): Builder => app(DashboardMetricsService::class)
                 ->applyFilters(Project::query()->notDraft(), $this->dashboardFilters())
                 ->orderByDesc('updated_at')
@@ -45,7 +45,7 @@ class RecentProgramsWidget extends TableWidget
                     ->size('xs'),
 
                 TextColumn::make('title')
-                    ->label('Program')
+                    ->label('Project')
                     ->limit(32)
                     ->size('xs'),
 
@@ -54,19 +54,16 @@ class RecentProgramsWidget extends TableWidget
                     ->size('xs'),
 
                 TextColumn::make('status')
+                    ->label('Phase')
                     ->badge()
-                    ->formatStateUsing(function ($state): string {
-                        $value = $state instanceof ProjectStatus ? $state->value : (string) $state;
-
-                        return str($value)->replace('_', ' ')->title()->toString();
-                    })
                     ->color(function ($state): string {
                         $value = $state instanceof ProjectStatus ? $state->value : (string) $state;
 
                         return match ($value) {
                             ProjectStatus::Completed->value => 'success',
                             ProjectStatus::Ongoing->value => 'primary',
-                            ProjectStatus::PreApproval->value, ProjectStatus::Planned->value, ProjectStatus::HoldBlocked->value => 'warning',
+                            ProjectStatus::PreApproval->value, ProjectStatus::Planned->value => 'warning',
+                            ProjectStatus::PostHandoverFollowUp->value => 'info',
                             ProjectStatus::Closed->value => 'danger',
                             default => 'gray',
                         };
@@ -79,6 +76,6 @@ class RecentProgramsWidget extends TableWidget
             ])
             ->recordUrl(fn(Project $record): string => ProjectResource::getUrl('index', ['openProgram' => $record->id]))
             ->openRecordUrlInNewTab()
-            ->emptyStateHeading('No programs yet');
+            ->emptyStateHeading('No projects yet');
     }
 }

@@ -13,22 +13,22 @@ enum ProjectStatus: string implements HasLabel, HasColor, HasIcon
     case PreApproval = 'pre_approval';
     case Planned = 'planned';
     case Ongoing = 'ongoing';
-    case Closed = 'closed';
     case Completed = 'completed';
+    case Closed = 'closed';
     case Archived = 'archived';
-    case HoldBlocked = 'hold_blocked';
+    case PostHandoverFollowUp = 'post_handover_follow_up';
 
     public function getLabel(): ?string
     {
         return match ($this) {
             self::Draft => 'Draft',
             self::PreApproval => 'Pre-Approval',
-            self::Planned => 'Planned',
+            self::Planned => 'Planning',
             self::Ongoing => 'Ongoing',
             self::Closed => 'Closed',
             self::Completed => 'Completed',
             self::Archived => 'Archived',
-            self::HoldBlocked => 'Hold & Blocked',
+            self::PostHandoverFollowUp => 'Post-Handover Follow-Up',
         };
     }
 
@@ -41,7 +41,7 @@ enum ProjectStatus: string implements HasLabel, HasColor, HasIcon
             self::Closed => 'danger',
             self::Completed => 'success',
             self::Archived => 'gray',
-            self::HoldBlocked => Color::hex('#EDDDBB'),
+            self::PostHandoverFollowUp => 'info',
         };
     }
 
@@ -55,7 +55,7 @@ enum ProjectStatus: string implements HasLabel, HasColor, HasIcon
             self::Completed => 'heroicon-o-check-circle',
             self::Closed => 'heroicon-o-lock-closed',
             self::Archived => 'heroicon-o-archive-box',
-            self::HoldBlocked => 'heroicon-o-x-circle',
+            self::PostHandoverFollowUp => 'heroicon-o-arrow-path',
         };
     }
 

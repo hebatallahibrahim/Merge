@@ -16,6 +16,8 @@ class ProgramComment extends Model
     use HasFactory;
     use SoftDeletes;
 
+    public const DELETE_THREAD_PERMISSION = 'Delete:ProgramDiscussionThread';
+
     protected $fillable = [
         'program_id',
         'user_id',

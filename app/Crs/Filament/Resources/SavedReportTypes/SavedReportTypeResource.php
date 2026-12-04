@@ -116,14 +116,14 @@ class SavedReportTypeResource extends Resource
                         CheckboxList::make('visible_filters')
                             ->label('Visible Filters')
                             ->options([
-                                'project_code' => 'Program Code',
+                                'project_code' => 'Project Code',
                                 'report_title' => 'Report Title',
                                 'country' => 'Country',
                                 'year' => 'Year',
                                 'donate_type' => 'Donate Type',
                                 'category_id' => 'Main Category',
                                 'office' => 'Office',
-                                'status' => 'Status',
+                                'status' => 'Phase',
                                 'project_type' => 'Project Type',
                                 'donation_category_id' => 'Donation Category',
                             ])

@@ -10,6 +10,24 @@
     border-color: var(--fab-cancel-hover-border);
 }
 
+.fi-btn.fi-modal-cancel-button {
+    @apply transition-colors duration-150 motion-reduce:transition-none;
+    background-color: #fffced;
+    color: #856800;
+}
+
+@media (hover: hover) {
+    .fi-btn.fi-modal-cancel-button:not(:disabled):hover {
+        background-color: #fff1bd;
+        color: #6b5300;
+    }
+}
+
+.fi-btn.fi-modal-cancel-button:focus-visible {
+    outline: 2px solid #856800;
+    outline-offset: 2px;
+}
+
 /* Custom "Save As Draft" Button Styling */
 .fi-btn.fi-ac-secondary {
     @apply rounded-lg border font-semibold transition-colors;

@@ -1,5 +1,5 @@
 <x-filament-widgets::widget style="height: 100%;">
-    <div class="cbc" wire:loading.class="is-loading" wire:target="setFund" x-data="{
+    <div class="cbc" data-dashboard-sector-fund="{{ $fund }}" wire:loading.class="is-loading" wire:target="setFund" x-data="{
         active: null,
         tipX: 0,
         tipY: 0,
@@ -468,7 +468,7 @@
             @isset($total)
                 <div class="cbc-foot">
                     <div><span>{{ $copy['tile'] }}</span><strong>{{ $total }}</strong></div>
-                    <div><span>Programs</span><strong>{{ $totalPrograms }}</strong></div>
+                    <div><span>Projects</span><strong>{{ $totalPrograms }}</strong></div>
                     <div><span>Beneficiaries</span><strong>{{ $totalBeneficiaries }}</strong></div>
                 </div>
             @endisset
@@ -555,7 +555,7 @@
             {{-- totals --}}
             <div class="cbc-foot">
                 <div><span>{{ $copy['tile'] }}</span><strong>{{ $total }}</strong></div>
-                <div><span>Programs</span><strong>{{ $totalPrograms }}</strong></div>
+                <div><span>Projects</span><strong>{{ $totalPrograms }}</strong></div>
                 <div><span>Beneficiaries</span><strong>{{ $totalBeneficiaries }}</strong></div>
             </div>
 

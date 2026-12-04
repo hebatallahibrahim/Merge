@@ -114,6 +114,15 @@
         --sticky-td-hover: #1d2432;
     }
 
+    /* Deleted project rows have individual actions and no row-wide click target. */
+    .deleted-projects-table .fi-ta-table > tbody > tr.fi-ta-row:hover {
+        background-color: var(--sticky-td-hover);
+    }
+
+    .deleted-projects-table .fi-ta-table > tbody > tr.fi-ta-row.fi-selected {
+        background-color: var(--sticky-td-bg);
+    }
+
     /* --------------------------------------------- */
 </style>
 

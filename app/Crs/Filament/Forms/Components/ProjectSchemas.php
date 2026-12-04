@@ -77,6 +77,15 @@ class ProjectSchemas
 
             Select::make($childField)
                 ->label($childLabel)
+                ->multiple($multipleChild)
+                ->formatStateUsing($multipleChild ? function ($state): array {
+                    $ids = is_string($state) ? json_decode($state, true) : $state;
+
+                    return array_values(array_filter((array) $ids, 'is_numeric'));
+                } : null)
+                ->dehydrateStateUsing($multipleChild
+                    ? fn ($state): ?string => filled($state) ? json_encode(array_map('intval', (array) $state), JSON_THROW_ON_ERROR) : null
+                    : null)
 
                 ->options(
                     fn(Get $get) => !$get($subField) ? [] : static::scopedQuery($modelClassName)

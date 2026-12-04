@@ -3,14 +3,10 @@
 namespace App\Crs\Filament\Widgets\Dashboard;
 
 use App\Crs\Services\DashboardMetricsService;
-use App\Crs\Support\ReadsDashboardFilters;
-use Filament\Widgets\Widget;
 use Throwable;
 
-class ProgramMapWidget extends Widget
+class ProgramMapWidget extends FilteredDashboardWidget
 {
-    use ReadsDashboardFilters;
-
     protected static bool $isDiscovered = false;
 
     protected string $view =

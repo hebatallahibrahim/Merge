@@ -43,6 +43,14 @@
     flex-direction: row-reverse;
 }
 
+.fi-action-bar:has(> .fi-ac > .program-edit-action) {
+    border: 0;
+
+    & > .fi-ac > .fi-btn {
+        border: 0;
+    }
+}
+
 .fi-action-bar > .fi-ac > :is(.fi-btn, .fi-link),
 .fi-action-bar
     > .fi-ac

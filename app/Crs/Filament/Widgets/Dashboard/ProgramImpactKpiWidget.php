@@ -35,7 +35,7 @@ class ProgramImpactKpiWidget extends StatsOverviewWidget
 
             return [
                 Stat::make("Beneficiaries ({$period})", number_format($impact['individuals']))
-                    ->description($f->year ? "Individuals in programs started in {$f->year}" : 'Individuals across all programs')
+                    ->description($f->year ? "Individuals in projects started in {$f->year}" : 'Individuals across all projects')
                     ->descriptionIcon('heroicon-m-users')
                     ->color('success'),
 
@@ -45,7 +45,7 @@ class ProgramImpactKpiWidget extends StatsOverviewWidget
                     ->color('primary'),
 
                 Stat::make("Countries ({$period})", number_format($impact['countries']))
-                    ->description('Where programs run')
+                    ->description('Where projects run')
                     ->descriptionIcon('heroicon-m-globe-alt')
                     ->color('info'),
             ];

@@ -59,7 +59,7 @@ class UiEditsTest extends TestCase
     public function test_the_side_menu_ends_with_system_settings(): void
     {
         $this->actingAs(User::factory()->create(['role' => UserRole::Administrator]));
-        $this->get('/admin')->assertOk();
+        $this->get('/wells')->assertOk();
 
         $groups = collect(Filament::getNavigation())->map(fn ($g) => $g->getLabel())->values()->all();
         $this->assertSame('System Settings', end($groups));

@@ -7,6 +7,7 @@ use App\Crs\Services\Users\UserAvatar;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
+use Filament\Support\Enums\Alignment;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Number;
 use Illuminate\Validation\ValidationException;
@@ -21,8 +22,13 @@ final class ChangeProfilePhotoAction
             ->icon('heroicon-o-camera')
             ->sort(1)
             ->modalHeading('Change profile photo')
+            ->modalDescription('Choose a photo and adjust how it appears in your avatar.')
+            ->modalIcon('heroicon-o-camera')
+            ->modalIconColor('primary')
+            ->modalAlignment(Alignment::Center)
             ->modalWidth('sm')
             ->extraModalWindowAttributes(['class' => 'profile-photo-modal'])
+            ->extraModalOverlayAttributes(['class' => 'profile-photo-overlay'])
             ->fillForm(function (): array {
                 $user = self::account();
 
@@ -34,7 +40,7 @@ final class ChangeProfilePhotoAction
                     ->hiddenLabel()
                     ->avatar()
                     ->alignCenter()
-                    ->placeholder('Choose a photo')
+                    ->placeholder('<span class="filepond--label-action">Choose photo</span>')
                     ->imageAspectRatio('1:1')
                     ->imageEditor()
                     ->imageEditorAspectRatioOptions(['1:1'])
@@ -60,7 +66,7 @@ final class ChangeProfilePhotoAction
                     })
                     ->helperText(fn (): string => 'JPEG, PNG, or WebP · Up to '
                         . Number::fileSize(UserAvatar::uploadLimitKilobytes() * 1024, precision: 1)
-                        . '. Use the edit icon to adjust the crop.'),
+                        . '. Use the pencil to crop or × to remove, then select Save.'),
             ])
             ->action(function (Action $action, array $data, UserAvatar $avatars, Component $livewire): void {
                 $user = self::account();

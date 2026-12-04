@@ -39,7 +39,7 @@ final class FormModalActions
             ->modalCancelAction(fn (Action $action): Action => $action
                 ->label('Cancel')
                 ->icon('heroicon-m-x-circle')
-                ->extraAttributes(['class' => 'min-w-0 flex-1 justify-center bg-[#FFFCED] text-[#856800]'], merge: true))
+                ->extraAttributes(['class' => 'fi-modal-cancel-button min-w-0 flex-1 justify-center'], merge: true))
             ->modalSubmitAction(fn (Action $action): Action => $action
                 ->label($label)
                 ->icon($icon)

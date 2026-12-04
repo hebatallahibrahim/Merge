@@ -1,4 +1,5 @@
 @import "leaflet/dist/leaflet.css";
+@import "maplibre-gl/dist/maplibre-gl.css";
 
 .fi-section.program-map-section > .fi-section-header {
     border-top: 4px solid #ffb81c;

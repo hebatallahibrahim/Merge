@@ -14,18 +14,18 @@ class MenuSettings extends Page
 {
     use HasCustomBreadcrumbs;
 
-    public function getBreadcrumb(): string
+    public function getBreadcrumb(): ?string
     {
-        return 'Program Settings';
+        return 'Project Settings';
     }
-    protected static ?string $navigationLabel = 'Program Settings';
+    protected static ?string $navigationLabel = 'Project Settings';
 
     protected static UnitEnum|string|null $navigationGroup = 'MENU SETTINGS';
     protected static BackedEnum|string|null $navigationIcon = 'heroicon-o-cog-6-tooth';
     protected static ?int $navigationSort = 1;
     protected static bool $shouldRegisterNavigation = true;
 
-    public ?string $heading = 'Program Settings';
+    public ?string $heading = 'Project Settings';
 
     protected string $view = 'crs.filament.pages.menu-settings';
 
