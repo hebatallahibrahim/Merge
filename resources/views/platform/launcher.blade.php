@@ -33,9 +33,9 @@
 
         /* Top bar: the logo and the platform's name, the person on the right. */
         .topbar { background: #fff; border-bottom: 1px solid var(--line); }
-        .topbar .container { height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+        .topbar .container { height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
         .brand { display: flex; align-items: center; gap: 14px; text-decoration: none; }
-        .brand img { height: 40px; width: auto; }
+        .brand img { height: 58px; width: auto; margin: 0 -6px; } /* the image has a white margin */
         .brand-name { padding-left: 14px; border-left: 1px solid var(--line); line-height: 1.2; }
         .brand-name b { display: block; font-size: 15px; }
         .brand-name span { font-size: 12px; color: var(--muted); }
