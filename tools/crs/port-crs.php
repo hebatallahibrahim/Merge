@@ -96,6 +96,9 @@ function transform(string $s, array $viewMap, array $componentMap): string {
 // Module::make) stay as they are.
 function tables(string $s): string {
     $s = preg_replace("/(?<!make\\(|withCount\\(|has\\(|relationship\\()'projects( as |')/", "'crs_projects\$1", $s);
+    // Not the word on screen: the dashboard's "1 project / 2 projects" (CRS
+    // 7c05de7, 2 December 2026) read "crs_projects" on the test copy.
+    $s = preg_replace("/'project' : 'crs_projects'/", "'project' : 'projects'", $s);
     // Qualified columns in SQL and query-builder strings: projects.id, (projects.x
     $s = preg_replace('/(?<![\\w$>\\\\.-])projects\\.(?=[a-z_])/', 'crs_projects.', $s);
     return $s;

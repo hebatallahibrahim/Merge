@@ -42,6 +42,7 @@ Rehearsed on 28 November 2026. The rehearsal used a read-only dump of the live W
      - applies decisions 2 and 3 (`merge:grant-access`), after which all 9 accounts opened both modules.
 
      The CRS folder must be readable from the new app. On the same server, give its path; otherwise copy the three folders across first.
+   - `php artisan wms:lifecycle-sync --backfill`, unless the WMS dump already has every well's phase (live WMS ran it on 2 December 2026). Without it the Phase, Sub-Phase and Step columns on the wells list stay empty; it took a few seconds for 706 wells on the test copy.
    - `php artisan optimize:clear && php artisan optimize`
 5. **Check** with the queries below.
 6. **Virtuous stays off.** Phase one goes live without Virtuous (client, 28 November 2026). Leave `VIRTUOUS_PUSH_ENABLED` unset or false. Live holds 61 `PushProjectUpdateToVirtuous` jobs (14 Oct to 15 Nov 2026), queued before the switch existed. With the push off, a queue worker finishes them without calling Virtuous. Nothing new is queued.

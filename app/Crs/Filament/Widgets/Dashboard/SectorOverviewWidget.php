@@ -102,7 +102,7 @@ class SectorOverviewWidget extends FilteredDashboardWidget
         $base += [
             'total' => $this->compact($data['total']),
             'totalPrograms' => number_format($data['programs']),
-            'totalProgramsWord' => $data['programs'] === 1 ? 'project' : 'crs_projects',
+            'totalProgramsWord' => $data['programs'] === 1 ? 'project' : 'projects',
             'totalBeneficiaries' => $this->number($data['beneficiaries']),
         ];
 
@@ -130,7 +130,7 @@ class SectorOverviewWidget extends FilteredDashboardWidget
                 'pct' => $this->pct($s['pct']),
                 'share' => round($s['pct'], 2),
                 'programs' => number_format($s['programs']),
-                'programsWord' => $s['programs'] === 1 ? 'project' : 'crs_projects',
+                'programsWord' => $s['programs'] === 1 ? 'project' : 'projects',
                 'beneficiaries' => $this->number($s['beneficiaries']),
                 'color' => $s['id'] === null ? '#9CA3AF' : self::PALETTE[($order[$s['id']] ?? $s['id']) % count(self::PALETTE)],
                 'start' => round($cursor, 3),

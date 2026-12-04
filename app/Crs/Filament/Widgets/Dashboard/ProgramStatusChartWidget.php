@@ -100,7 +100,7 @@ class ProgramStatusChartWidget extends FilteredDashboardWidget
             'empty' => false,
             'slices' => $slices,
             'total' => number_format($total),
-            'totalWord' => $total === 1 ? 'project' : 'crs_projects',
+            'totalWord' => $total === 1 ? 'project' : 'projects',
             'tiles' => [
                 [
                     'icon' => 'heroicon-o-play-circle',
