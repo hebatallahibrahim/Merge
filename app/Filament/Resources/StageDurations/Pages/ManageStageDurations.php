@@ -15,6 +15,6 @@ class ManageStageDurations extends ManageRecords
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('New duration')];
+        return [CreateAction::make()->label('New Duration')];
     }
 }

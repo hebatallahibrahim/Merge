@@ -1,0 +1,45 @@
+/* ==========================================================================
+   Project page (client, "WMS UI edits", 28 November 2026)
+   The Project Information panel, then the tabs on one row across the page:
+   the open tab clearly marked, low and close together, and scrolling
+   sideways on a narrow screen rather than dropping onto further rows.
+   ========================================================================== */
+
+.fi-resource-projects.fi-resource-view-record-page .fi-sc-tabs > .fi-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 100%;
+    margin-inline: 0;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    border: 1px solid #efebe1;
+    border-radius: 0.875rem;
+    background-color: #ffffff;
+    box-shadow: none;
+}
+
+.fi-resource-projects.fi-resource-view-record-page .fi-sc-tabs > .fi-tabs .fi-tabs-item {
+    flex: 1 0 auto;
+    padding: 0.375rem 0.875rem;
+    border-radius: 0.625rem;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.fi-resource-projects.fi-resource-view-record-page .fi-sc-tabs > .fi-tabs .fi-tabs-item.fi-active {
+    background-color: #ffc900;
+}
+
+.fi-resource-projects.fi-resource-view-record-page .fi-sc-tabs > .fi-tabs .fi-tabs-item.fi-active .fi-tabs-item-label,
+.fi-resource-projects.fi-resource-view-record-page .fi-sc-tabs > .fi-tabs .fi-tabs-item.fi-active .fi-icon {
+    color: #1f1f1f;
+    font-weight: 600;
+}
+
+.fi-resource-projects.fi-resource-view-record-page .fi-sc-tabs > .fi-tabs .fi-tabs-item:not(.fi-active):hover {
+    background-color: #f7f3e8;
+}

@@ -74,12 +74,12 @@ final class ArchiveChecklist
 
         // Finance's final reconciliation, on every well, cancelled or not:
         // money given for a well has to be accounted for either way.
-        $reconciled = $project->reconciliations()->exists();
+        $reconciled = $project->isReconciled();
         $checks[] = [
             'key' => 'financial_reconciliation',
             'label' => 'Financial reconciliation',
             'ok' => $reconciled,
-            'detail' => $reconciled ? null : 'Finance has not reconciled this well.',
+            'detail' => $reconciled ? null : 'The final reconciliation is not approved yet: '.$project->reconciliationStatus()->label().'.',
         ];
 
         // A form left half-way would be locked half-way.

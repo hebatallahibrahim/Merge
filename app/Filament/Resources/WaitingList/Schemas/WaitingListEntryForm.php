@@ -29,7 +29,7 @@ class WaitingListEntryForm
                         ->searchable()->required(),
 
                     Select::make('well_type_id')
-                        ->label('Project type')
+                        ->label('Project Type')
                         ->options(fn (): array => WellType::where('is_active', true)
                             ->orderBy('name')->pluck('name', 'id')->all())
                         ->placeholder('Any type'),
@@ -43,11 +43,11 @@ class WaitingListEntryForm
                         ->helperText('Breaks ties between equal priorities.'),
 
                     Toggle::make('is_ready')
-                        ->label('Site ready')
+                        ->label('Site Ready')
                         ->helperText('Assessment done and a location identified.'),
 
                     Toggle::make('has_approved_implementer')
-                        ->label('Partner in place')
+                        ->label('Partner in Place')
                         ->helperText('An approved partner is available for this country.'),
 
                     Toggle::make('is_active')->default(true),

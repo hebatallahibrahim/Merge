@@ -94,7 +94,7 @@ class DocumentsRelationManager extends RelationManager
                     'report' => 'Report',
                     'photo' => 'Photograph',
                     'video' => 'Video',
-                    'test_result' => 'Test result',
+                    'test_result' => 'Test Result',
                     'permit' => 'Permit',
                     'contract' => 'Contract',
                     'other' => 'Other',
@@ -115,8 +115,8 @@ class DocumentsRelationManager extends RelationManager
             Radio::make('source')
                 ->label('How is it stored?')
                 ->options([
-                    ProjectDocument::SOURCE_LINK => 'A link (Drive, or anywhere else)',
-                    ProjectDocument::SOURCE_UPLOAD => 'Upload the file',
+                    ProjectDocument::SOURCE_LINK => 'A Link (Drive, or Anywhere Else)',
+                    ProjectDocument::SOURCE_UPLOAD => 'Upload the File',
                 ])
                 ->default(ProjectDocument::SOURCE_LINK)
                 ->live()
@@ -140,6 +140,7 @@ class DocumentsRelationManager extends RelationManager
                 ->disk('local')
                 ->directory('project-documents')
                 ->acceptedFileTypes(EvidenceUploads::ACCEPTED_TYPES)
+                ->rule(EvidenceUploads::extensionRule())
                 ->maxSize(EvidenceUploads::MAX_KILOBYTES)
                 ->columnSpanFull()
                 ->visible(fn (callable $get): bool => $get('source') === ProjectDocument::SOURCE_UPLOAD)
@@ -180,7 +181,7 @@ class DocumentsRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
-                    ->label('Add document')
+                    ->label('Add Document')
                     ->visible(fn (): bool => self::canChange() && ! $this->getOwnerRecord()->isArchived())
                     ->mutateDataUsing(function (array $data): array {
                         $data['added_by'] = Auth::id();

@@ -69,7 +69,9 @@ class AdminPanelProvider extends PanelProvider
                 ],
             ])
             ->navigationGroups([
-                NavigationGroup::make('Reference data')->collapsible(false),
+                // Last in the side menu, at the client's request of 28 November 2026
+                // ("WMS UI edits"): the settings screens, unchanged, under one name.
+                NavigationGroup::make('System Settings'),
             ])
             // The bell in the top bar. Polled rather than broadcast: the
             // host has no websocket server. Every 10 seconds, because at 30

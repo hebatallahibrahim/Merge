@@ -131,6 +131,44 @@ class KpisReportsAndExportsTest extends TestCase
         $this->assertSame('0', $this->figure($elsewhere, 'total')['value']);
     }
 
+    public function test_each_kpi_carries_a_chart_drawn_from_the_same_wells(): void
+    {
+        $this->project(attributes: ['stage_target_date' => today()->subDays(3)->toDateString()]);
+        $this->project('inauguration');
+
+        $figures = (new ProjectKpis)->figures();
+
+        foreach ($figures as $figure) {
+            $this->assertArrayHasKey('chart', $figure, "{$figure['key']} has no chart");
+        }
+
+        // The status split adds up to the total, and every stage has a row.
+        $total = $this->figure($figures, 'total');
+        $this->assertSame((int) $total['value'], array_sum(array_column($total['chart']['parts'], 'value')));
+        $this->assertCount(9, $this->figure($figures, 'by_stage')['chart']['rows']);
+        $this->assertSame(1, collect($this->figure($figures, 'by_stage')['chart']['rows'])->firstWhere('label', 'Inauguration')['value'] ?? null);
+
+        // The overdue card names how late the latest well is.
+        $this->assertStringContainsString('Longest 3 days late', $this->figure($figures, 'overdue')['chart']['text']);
+
+        // A year's period is drawn month by month.
+        $this->assertCount(13, $this->figure($figures, 'completed')['chart']['bars']);
+    }
+
+    public function test_the_performance_page_draws_the_charts_and_queue_summary(): void
+    {
+        $this->project(attributes: ['stage_target_date' => today()->subDays(3)->toDateString()]);
+
+        Livewire::test(Performance::class)
+            ->assertSee('wms-perf__bars', escape: false)
+            ->assertSee('wms-queues__summary', escape: false)
+            ->assertSee('3 days late');
+
+        Livewire::test(ActionQueues::class)
+            ->assertSee('wms-queues__tile', escape: false)
+            ->assertSee('#queue-overdue', escape: false);
+    }
+
     public function test_the_queues_list_the_wells_waiting_on_someone(): void
     {
         $held = $this->project();

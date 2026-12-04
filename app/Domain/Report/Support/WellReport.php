@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace App\Domain\Report\Support;
 
 use App\Domain\Implementer\Models\Implementer;
+use App\Domain\Lifecycle\Support\LifecycleDelay;
+use App\Domain\Lifecycle\Support\LifecyclePhase;
+use App\Domain\Lifecycle\Support\LifecycleSubPhase;
+use App\Domain\Lifecycle\Support\StepStatus;
+use App\Domain\Lifecycle\Support\WaterWellSteps;
 use App\Domain\Payment\Support\ProjectFinances;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\PaymentStatus;
@@ -43,7 +48,7 @@ final class WellReport
     public const DEFAULT_COLUMNS = ['project_id', 'stage', 'country', 'well_type', 'partner', 'funding', 'received_on'];
 
     /** Amounts, shown with two decimals on screen. */
-    public const MONEY_COLUMNS = ['budget', 'received', 'committed', 'paid', 'expenses', 'gap', 'balance'];
+    public const MONEY_COLUMNS = ['budget', 'received', 'committed', 'paid', 'expenses', 'spent', 'gap', 'balance'];
 
     /** How a well came in, in words. */
     public const SOURCES = ['gift' => 'From a gift', 'manual' => 'Entered manually', 'imported' => 'Imported'];
@@ -61,10 +66,15 @@ final class WellReport
             'well_type_id' => ['label' => 'Well type', 'options' => fn (): array => WellType::orderBy('name')->pluck('name', 'id')->all()],
             'implementer_id' => ['label' => 'Partner', 'options' => fn (): array => Implementer::orderBy('name')->pluck('name', 'id')->all()],
             'status' => ['label' => 'Stage', 'options' => fn (): array => self::stages()],
-            'payment_status' => ['label' => 'Funding', 'options' => fn (): array => collect(PaymentStatus::cases())->mapWithKeys(fn (PaymentStatus $c): array => [$c->value => $c->label()])->all()],
+            'payment_status' => ['label' => 'Funding Status', 'options' => fn (): array => collect(PaymentStatus::cases())->mapWithKeys(fn (PaymentStatus $c): array => [$c->value => $c->label()])->all()],
             'entry_source' => ['label' => 'Source', 'options' => fn (): array => self::SOURCES],
             'project_owner_id' => ['label' => 'Owner', 'options' => fn (): array => User::orderBy('name')->get()->reject(fn (User $u): bool => $u->isPartner())->pluck('name', 'id')->all()],
             'archived' => ['label' => 'Archived', 'options' => fn (): array => ['no' => 'Not archived', 'yes' => 'Archived only']],
+            // The Unified Program Lifecycle (1 December 2026).
+            'lifecycle_phase' => ['label' => 'Lifecycle phase', 'options' => fn (): array => LifecyclePhase::options()],
+            'lifecycle_sub_phase' => ['label' => 'Lifecycle sub-phase', 'options' => fn (): array => collect(LifecycleSubPhase::cases())->mapWithKeys(fn (LifecycleSubPhase $s): array => [$s->value => $s->number().'. '.$s->label()])->all()],
+            'lifecycle_step' => ['label' => 'Lifecycle step', 'options' => fn (): array => WaterWellSteps::options()],
+            'lifecycle_step_status' => ['label' => 'Step status', 'options' => fn (): array => StepStatus::options()],
         ];
     }
 
@@ -121,16 +131,28 @@ final class WellReport
                 'next_action' => ['label' => 'Next action', 'value' => fn (Project $p) => $p->next_action],
                 'next_action_due' => ['label' => 'Next action due', 'value' => fn (Project $p) => $p->next_action_due?->toDateString()],
             ],
+            // Where each well stands, and since when (Unified Program Lifecycle).
+            'Lifecycle' => [
+                'lifecycle_phase' => ['label' => 'Phase', 'value' => fn (Project $p) => LifecyclePhase::tryFrom((string) $p->lifecycle_phase)?->label()],
+                'lifecycle_sub_phase' => ['label' => 'Sub-phase', 'value' => fn (Project $p) => LifecycleSubPhase::tryFrom((string) $p->lifecycle_sub_phase)?->label()],
+                'lifecycle_step' => ['label' => 'Step', 'value' => fn (Project $p) => WaterWellSteps::find($p->lifecycle_step)?->label],
+                'lifecycle_step_status' => ['label' => 'Step status', 'value' => fn (Project $p) => StepStatus::tryFrom((string) $p->lifecycle_step_status)?->label()],
+                'lifecycle_since' => ['label' => 'At step since', 'value' => fn (Project $p) => $p->lifecycle_since?->toDateString()],
+                'lifecycle_days' => ['label' => 'Days at step', 'value' => fn (Project $p) => $p->lifecycle_since ? (int) $p->lifecycle_since->diffInDays(now()) : null],
+                'lifecycle_delayed' => ['label' => 'Delayed', 'value' => fn (Project $p) => LifecycleDelay::isDelayed($p) ? 'Yes' : 'No'],
+            ],
             'Financial' => [
-                'funding' => ['label' => 'Funding', 'value' => fn (Project $p) => $p->payment_status?->label()],
+                'funding' => ['label' => 'Funding Status', 'value' => fn (Project $p) => $p->payment_status?->label()],
                 'currency' => ['label' => 'Currency', 'value' => $money('currency')],
-                'budget' => ['label' => 'Budget', 'value' => $money('budget')],
-                'received' => ['label' => 'Received', 'value' => $money('received')],
-                'committed' => ['label' => 'Committed', 'value' => $money('committed')],
-                'paid' => ['label' => 'Paid', 'value' => $money('paid')],
-                'expenses' => ['label' => 'Expenses', 'value' => $money('expenses')],
-                'gap' => ['label' => 'Funding gap', 'value' => $money('gap')],
-                'balance' => ['label' => 'Surplus / shortfall', 'value' => $money('balance')],
+                'budget' => ['label' => 'Approved Budget', 'value' => $money('budget')],
+                'received' => ['label' => 'Funds Received', 'value' => $money('received')],
+                'committed' => ['label' => 'Committed Amount', 'value' => $money('committed')],
+                'paid' => ['label' => 'Paid to Partner', 'value' => $money('paid')],
+                'expenses' => ['label' => 'Other Expenses', 'value' => $money('expenses')],
+                'spent' => ['label' => 'Actual Expenditure', 'value' => $money('spent')],
+                'gap' => ['label' => 'Funding Gap', 'value' => $money('gap')],
+                'balance' => ['label' => 'Available Balance', 'value' => $money('balance')],
+                'reconciliation' => ['label' => 'Reconciliation Status', 'value' => fn (Project $p) => $p->reconciliationStatus()->label()],
             ],
             'Engineering' => [
                 'actual_depth' => ['label' => 'Depth (m)', 'value' => fn (Project $p) => $p->actual_depth],
@@ -177,7 +199,8 @@ final class WellReport
                 'project_id' => $query->where('project_id', 'like', '%'.$value.'%'),
                 'year' => $query->whereYear('created_at', (int) $value),
                 'archived' => $value === 'yes' ? $query->whereNotNull('archived_at') : $query->whereNull('archived_at'),
-                'country_id', 'well_type_id', 'implementer_id', 'status', 'payment_status', 'entry_source', 'project_owner_id' => $query->where($key, $value),
+                'country_id', 'well_type_id', 'implementer_id', 'status', 'payment_status', 'entry_source', 'project_owner_id',
+                'lifecycle_phase', 'lifecycle_sub_phase', 'lifecycle_step', 'lifecycle_step_status' => $query->where($key, $value),
                 default => null,
             };
         }

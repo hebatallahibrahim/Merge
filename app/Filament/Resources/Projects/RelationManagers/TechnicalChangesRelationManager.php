@@ -39,7 +39,7 @@ class TechnicalChangesRelationManager extends RelationManager
 {
     protected static string $relationship = 'technicalChanges';
 
-    protected static ?string $title = 'Change requests';
+    protected static ?string $title = 'Change Requests';
 
     /** A partner login sees this tab only if it is ticked on the login. */
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
@@ -69,13 +69,13 @@ class TechnicalChangesRelationManager extends RelationManager
     {
         return $schema->components([
             Select::make('change_type')
-                ->label('Change type')
+                ->label('Change Type')
                 ->options(TechnicalChange::TYPES)
                 ->default('design')
                 ->required(),
 
             Select::make('engineering_stage_id')
-                ->label('Engineering stage, if any')
+                ->label('Engineering Stage, If Any')
                 ->options(fn (): array => $this->getOwnerRecord()
                     ->engineeringStages()
                     ->get()
@@ -89,12 +89,12 @@ class TechnicalChangesRelationManager extends RelationManager
                 ->required()->rows(2)->columnSpanFull(),
 
             Textarea::make('original_specification')
-                ->label('Approved baseline')
+                ->label('Approved Baseline')
                 ->helperText('The scope, location, budget or schedule as approved.')
                 ->required()->rows(2),
 
             Textarea::make('revised_specification')
-                ->label('Proposed change')
+                ->label('Proposed Change')
                 ->helperText('What will change, and the proposed values.')
                 ->required()->rows(2),
 
@@ -104,20 +104,20 @@ class TechnicalChangesRelationManager extends RelationManager
                 ->compact()
                 ->schema([
                     TextInput::make('cost_impact')
-                        ->label('Cost impact')
+                        ->label('Cost Impact')
                         ->numeric()
                         ->prefix('$')
                         ->helperText('Increase, or a negative amount for a decrease. Moves the approved budget once approved.'),
-                    TextInput::make('funding_source')->label('Source of funds')->maxLength(255),
+                    TextInput::make('funding_source')->label('Source of Funds')->maxLength(255),
                     TextInput::make('schedule_impact_days')
-                        ->label('Schedule impact (days)')
+                        ->label('Schedule Impact (Days)')
                         ->numeric()
                         ->integer()
                         ->helperText('Moves the current stage\'s target date once approved.'),
-                    Toggle::make('is_major')->label('Major change')->helperText('Alters cost or scope materially.'),
-                    Textarea::make('donor_restriction_impact')->label('Donor restriction impact')->rows(2),
-                    Textarea::make('compliance_impact')->label('Technical / compliance impact')->rows(2),
-                    Textarea::make('evidence')->label('Supporting evidence')->helperText('Links to files, quotes or reports.')->rows(2)->columnSpanFull(),
+                    Toggle::make('is_major')->label('Major Change')->helperText('Alters cost or scope materially.'),
+                    Textarea::make('donor_restriction_impact')->label('Donor Restriction Impact')->rows(2),
+                    Textarea::make('compliance_impact')->label('Technical / Compliance Impact')->rows(2),
+                    Textarea::make('evidence')->label('Supporting Evidence')->helperText('Links to files, quotes or reports.')->rows(2)->columnSpanFull(),
                 ]),
         ])->columns(2);
     }
@@ -133,7 +133,7 @@ class TechnicalChangesRelationManager extends RelationManager
                     ->description(fn (TechnicalChange $record): string => $record->typeLabel()),
 
                 TextColumn::make('revised_specification')
-                    ->label('Proposed change')
+                    ->label('Proposed Change')
                     ->limit(60)
                     ->wrap()
                     ->description(fn (TechnicalChange $record): ?string => $record->engineeringStage?->stage?->label()),
@@ -160,7 +160,7 @@ class TechnicalChangesRelationManager extends RelationManager
                     }),
 
                 TextColumn::make('approvedBy.name')
-                    ->label('Decided by')
+                    ->label('Decided By')
                     ->placeholder('—')
                     ->description(fn (TechnicalChange $record): ?string => $record->approved_at?->format('d M Y')),
             ])
@@ -174,7 +174,7 @@ class TechnicalChangesRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
-                    ->label('Request change')
+                    ->label('Request Change')
                     ->modalWidth('4xl')
                     ->visible(fn (): bool => self::requests() && ! $this->getOwnerRecord()->isArchived())
                     ->mutateDataUsing(function (array $data): array {
@@ -199,7 +199,7 @@ class TechnicalChangesRelationManager extends RelationManager
                     ->action(function (TechnicalChange $record, array $data): void {
                         if (DomainStep::attempt(fn () => app(DecideChangeRequest::class)->handle($record, auth()->user(), true, $data['decision_note'] ?? null))) {
                             $this->dispatch('project-updated');
-                            Notification::make()->success()->title('Change approved')->send();
+                            Notification::make()->success()->title('Change Approved')->send();
                         }
                     }),
 
@@ -214,7 +214,7 @@ class TechnicalChangesRelationManager extends RelationManager
                     ->schema([Textarea::make('decision_note')->label('Reason')->required()->rows(2)])
                     ->action(function (TechnicalChange $record, array $data): void {
                         if (DomainStep::attempt(fn () => app(DecideChangeRequest::class)->handle($record, auth()->user(), false, $data['decision_note'] ?? null))) {
-                            Notification::make()->warning()->title('Change rejected')->send();
+                            Notification::make()->warning()->title('Change Rejected')->send();
                         }
                     }),
             ])

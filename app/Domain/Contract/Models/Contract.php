@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Contract\Models;
 
 use App\Domain\Implementer\Models\Implementer;
+use App\Domain\Implementer\Models\ImplementerAgreement;
 use App\Domain\Implementer\Models\ImplementerPrice;
 use App\Domain\Project\Models\Project;
 use App\Models\User;
@@ -48,6 +49,27 @@ class Contract extends Model
     public function sourcePrice(): BelongsTo
     {
         return $this->belongsTo(ImplementerPrice::class, 'source_price_id');
+    }
+
+    /**
+     * The partner's annual agreement this well's agreement falls under
+     * (client, 3 December 2026: both kinds are kept). The one whose rate
+     * priced it; failing that, the one in force when it was signed.
+     */
+    public function annualAgreement(): ?ImplementerAgreement
+    {
+        if ($this->sourcePrice?->agreement !== null) {
+            return $this->sourcePrice->agreement;
+        }
+
+        $on = ($this->signed_at ?? $this->created_at ?? now())->toDateString();
+
+        return ImplementerAgreement::query()
+            ->where('implementer_id', $this->implementer_id)
+            ->whereDate('valid_from', '<=', $on)
+            ->whereDate('valid_to', '>=', $on)
+            ->orderByDesc('valid_from')
+            ->first();
     }
 
     public function signedBy(): BelongsTo

@@ -135,8 +135,10 @@ class ClickThroughFixesTest extends TestCase
     public function test_bulk_delete_leaves_an_archived_well_alone(): void
     {
         $this->actingAs(User::factory()->create(['role' => UserRole::Administrator]));
-        $archived = $this->well(['archived_at' => now()]);
-        $open = $this->well();
+        // Only a well still at its first stage may be deleted (audit R-05).
+        $first = ['status' => 'donation_received', 'country_id' => null];
+        $archived = $this->well([...$first, 'archived_at' => now()]);
+        $open = $this->well($first);
 
         Livewire::test(ListProjects::class)
             ->selectTableRecords([$archived->getKey(), $open->getKey()])

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 use App\Http\Controllers\ChooseLocationController;
 use App\Http\Controllers\LauncherController;
+use App\Http\Controllers\PartnerAgreementController;
 use App\Http\Controllers\PrintAgreementController;
 use App\Http\Controllers\PrintFieldFormController;
 use App\Http\Controllers\PrintProjectReportController;
+use App\Http\Controllers\PrintWelcomeController;
 use App\Http\Controllers\ProjectDocumentFileController;
 use App\Http\Middleware\EnsureCanOpenModule;
 use Illuminate\Http\Request;
@@ -43,6 +45,21 @@ Route::get('/wells/projects/{project}/reports/{report}/print', PrintProjectRepor
 Route::get('/wells/field-forms/{record}/print', PrintFieldFormController::class)
     ->middleware(['auth', EnsureCanOpenModule::class.':admin'])
     ->name('field-forms.print');
+
+// A partner's annual agreement, to print, and its signed copy. Staff only;
+// the controller checks the policy.
+Route::get('/wells/partner-agreements/{agreement}/print', [PartnerAgreementController::class, 'print'])
+    ->middleware(['auth', EnsureCanOpenModule::class.':admin'])
+    ->name('partner-agreements.print');
+Route::get('/wells/partner-agreements/{agreement}/file', [PartnerAgreementController::class, 'file'])
+    ->middleware(['auth', EnsureCanOpenModule::class.':admin'])
+    ->name('partner-agreements.file');
+
+// The Welcome page's figures for its filters, to print or save as PDF.
+// Staff only; the controller refuses partners.
+Route::get('/wells/welcome/print', PrintWelcomeController::class)
+    ->middleware(['auth', EnsureCanOpenModule::class.':admin'])
+    ->name('welcome.print');
 
 // An uploaded document, only for a signed-in user who may see it.
 Route::get('/wells/documents/{document}/file', ProjectDocumentFileController::class)

@@ -20,7 +20,7 @@ class StageHistoryRelationManager extends RelationManager
 {
     protected static string $relationship = 'statusHistory';
 
-    protected static ?string $title = 'Stage history';
+    protected static ?string $title = 'Stage History';
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {

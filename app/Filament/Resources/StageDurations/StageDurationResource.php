@@ -30,9 +30,9 @@ class StageDurationResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClock;
 
-    protected static ?string $navigationLabel = 'Stage durations';
+    protected static ?string $navigationLabel = 'Stage Durations';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Reference data';
+    protected static string|\UnitEnum|null $navigationGroup = 'System Settings';
 
     // Reached from System Settings at the foot of the side menu and from
     // the top menu (client's menu order, 28 November 2026).

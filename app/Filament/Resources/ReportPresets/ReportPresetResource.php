@@ -38,7 +38,7 @@ class ReportPresetResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
-    protected static ?string $navigationLabel = 'Ready reports';
+    protected static ?string $navigationLabel = 'Ready Reports';
 
     protected static ?string $modelLabel = 'ready report';
 
@@ -83,10 +83,10 @@ class ReportPresetResource extends Resource
     {
         return $schema->components([
             TextInput::make('name')->required()->maxLength(150),
-            Toggle::make('is_active')->label('Offered under "Generate New"')->default(true)->inline(false),
+            Toggle::make('is_active')->label('Offered Under "Generate New"')->default(true)->inline(false),
             Textarea::make('description')->rows(2)->columnSpanFull(),
             CheckboxList::make('visible_filters')
-                ->label('Filters this report asks for')
+                ->label('Filters This Report Asks For')
                 ->helperText('Each one must be filled in before the report runs. None ticked: every filter, all optional.')
                 ->options(WellReport::filterLabels())
                 ->columns(['default' => 2, 'md' => 3])
@@ -99,7 +99,7 @@ class ReportPresetResource extends Resource
                 ->columns(['default' => 2, 'md' => 4])
                 ->columnSpanFull(),
             Toggle::make('is_global')
-                ->label('For everyone')
+                ->label('For Everyone')
                 ->helperText('Off: only you see it.')
                 ->visible(fn (): bool => self::may(StaffPermission::ManageReports)),
         ])->columns(2);
@@ -111,15 +111,15 @@ class ReportPresetResource extends Resource
             ->columns([
                 TextColumn::make('name')->searchable()->sortable()->description(fn (ReportPreset $r): ?string => $r->description),
                 TextColumn::make('visible_filters')
-                    ->label('Asks for')
+                    ->label('Asks For')
                     ->state(fn (ReportPreset $r): string => collect($r->visible_filters ?? [])
                         ->map(fn (string $k): ?string => WellReport::filterLabels()[$k] ?? null)
                         ->filter()
                         ->join(', ') ?: 'Any filters')
                     ->wrap(),
-                IconColumn::make('is_global')->label('For everyone')->boolean(),
+                IconColumn::make('is_global')->label('For Everyone')->boolean(),
                 IconColumn::make('is_active')->label('Offered')->boolean(),
-                TextColumn::make('user.name')->label('Made by')->placeholder('—'),
+                TextColumn::make('user.name')->label('Made By')->placeholder('—'),
             ])
             ->recordActions([
                 Action::make('run')

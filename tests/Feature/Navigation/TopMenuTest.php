@@ -77,7 +77,7 @@ class TopMenuTest extends TestCase
 
         $this->assertSame(['Explore Projects', 'Add New Project'], array_slice(array_column($items, 'label'), 0, 2));
         $this->assertSame(
-            ['Stage durations', 'Donation form items'],
+            ['Stage Durations', 'Donation Form Items'],
             collect($items)->where('section', 'Project Settings')->pluck('label')->all(),
         );
     }

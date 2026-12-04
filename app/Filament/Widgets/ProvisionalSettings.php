@@ -34,15 +34,20 @@ class ProvisionalSettings extends Widget
             'items' => [
                 [
                     'title' => 'Execution funding threshold',
+                    // Funding stopped holding drilling on 5 November 2026, so
+                    // the threshold now only names the funding status.
                     'current' => round(config('wms.execution_threshold', 0.7) * 100).'% of '
                         .str(config('wms.execution_threshold_basis', 'gross_contract_value'))
-                            ->replace('_', ' ')->toString(),
+                            ->replace('_', ' ')->toString()
+                        .'. It sets the "70% funded" status and its notice; it no longer holds drilling.',
                     'open' => 'Gross contract value, or net of processing fees?',
                 ],
                 [
-                    'title' => 'Engineering approval authority',
-                    'current' => 'Engineering signs technical gates; Operations shares closure',
-                    'open' => 'Which role signs off each of the gates.',
+                    // Since 29 November 2026 this is the client's own setting,
+                    // not a default of ours: what is left is checking it.
+                    'title' => 'Who signs gates and decides changes',
+                    'current' => 'Each person\'s ticks on the Staff screen, started from their role\'s usual ones. Only Engineering and Administrators can mark a gate Not applicable.',
+                    'open' => 'Check the ticks on the Staff screen match who really signs each gate and decides each kind of change request.',
                 ],
                 [
                     'title' => 'Stage deliverables',

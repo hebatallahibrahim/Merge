@@ -140,7 +140,7 @@ class TeamNotificationsTest extends TestCase
         $this->assertSame(0, Project::count());
 
         $notification = $this->operations->notifications()->sole();
-        $this->assertSame('Gift not recognised', $notification->data['title']);
+        $this->assertSame('Gift Not Recognised', $notification->data['title']);
         $this->assertStringContainsString('Solar Well (Narnia)', $notification->data['body']);
     }
 
@@ -211,7 +211,7 @@ class TeamNotificationsTest extends TestCase
         $this->get(ImplementerResource::getUrl('index'))
             ->assertOk()
             ->assertSeeText('Partners')
-            ->assertSeeText('New partner')
+            ->assertSeeText('New Partner')
             ->assertDontSeeText('Implementers');
     }
 
@@ -231,13 +231,13 @@ class TeamNotificationsTest extends TestCase
         $this->actingAs($this->operations);
 
         Livewire::test(LatestNotifications::class)
-            ->assertSee('Gift not recognised')
+            ->assertSee('Gift Not Recognised')
             ->assertSee('Mystery item');
 
         $this->actingAs($this->finance);
 
         Livewire::test(LatestNotifications::class)
-            ->assertDontSee('Gift not recognised')
-            ->assertSee('No notifications yet');
+            ->assertDontSee('Gift Not Recognised')
+            ->assertSee('No Notifications Yet');
     }
 }

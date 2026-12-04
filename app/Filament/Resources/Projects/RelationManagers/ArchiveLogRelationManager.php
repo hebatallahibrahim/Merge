@@ -20,7 +20,7 @@ class ArchiveLogRelationManager extends RelationManager
 {
     protected static string $relationship = 'archiveEvents';
 
-    protected static ?string $title = 'Archive log';
+    protected static ?string $title = 'Archive Log';
 
     /** Shown once there is something to show, to the charity's own staff. */
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
@@ -55,7 +55,7 @@ class ArchiveLogRelationManager extends RelationManager
                 // The reason for a reopening, or the exception an archive was
                 // made under, with what was missing at the time.
                 TextColumn::make('note')
-                    ->label('Reason or exception')
+                    ->label('Reason or Exception')
                     ->placeholder('—')
                     ->description(fn (ProjectArchiveEvent $record): ?string => ($gaps = $record->checklist['gaps'] ?? []) === []
                         ? null

@@ -90,7 +90,7 @@ class IssuesRelationManager extends RelationManager
             ->description(fn (): string => ($holds = IssueRegister::holds($this->project()))->isEmpty()
                 ? 'Issues and blockers on this well. A blocker puts the well On Hold until it is verified as fixed.'
                 : 'On Hold: the stage cannot move while '.IssueRegister::references($holds).' '.($holds->count() === 1 ? 'is' : 'are').' open.')
-            ->emptyStateHeading('No issues')
+            ->emptyStateHeading('No Issues')
             ->columns([
                 TextColumn::make('reference')
                     ->label('Issue')
@@ -142,7 +142,7 @@ class IssuesRelationManager extends RelationManager
                     ->description(fn (ProjectIssue $record): ?string => $record->escalatedTo?->name),
 
                 TextColumn::make('phase')
-                    ->label('Raised at')
+                    ->label('Raised At')
                     ->formatStateUsing(fn (?string $state): string => $state && ProjectState::resolveStateClass($state)
                         ? ProjectState::make($state, $this->project())->label()
                         : ($state ?? '—'))
@@ -151,9 +151,9 @@ class IssuesRelationManager extends RelationManager
             ->filters([
                 SelectFilter::make('status')->options([
                     ProjectIssue::OPEN => 'Open',
-                    ProjectIssue::IN_PROGRESS => 'In progress',
+                    ProjectIssue::IN_PROGRESS => 'In Progress',
                     ProjectIssue::WAITING => 'Waiting',
-                    ProjectIssue::RESOLVED => 'Resolved, to verify',
+                    ProjectIssue::RESOLVED => 'Resolved, to Verify',
                     ProjectIssue::CLOSED => 'Closed',
                 ]),
                 SelectFilter::make('category')->options(ProjectIssue::CATEGORIES),
@@ -161,25 +161,25 @@ class IssuesRelationManager extends RelationManager
             ])
             ->headerActions([
                 Action::make('raise')
-                    ->label('Raise issue')
+                    ->label('Raise Issue')
                     ->icon('heroicon-m-plus')
                     ->visible(fn (): bool => $this->canWork())
                     ->schema([
                         Select::make('category')->options(ProjectIssue::CATEGORIES)->required(),
                         Select::make('priority')->options(ProjectIssue::PRIORITIES)->default('medium')->required(),
                         Textarea::make('description')
-                            ->label('Description and impact')
+                            ->label('Description and Impact')
                             ->helperText('What is wrong, and its effect on cost, scope, quality, schedule or the donor\'s restriction.')
                             ->required()
                             ->rows(3),
                         Toggle::make('blocks_progress')
-                            ->label('This blocks the well (put it On Hold)')
+                            ->label('This Blocks the Well (Put It On Hold)')
                             ->helperText('The stage cannot move until the issue is verified as fixed, or the hold is lifted by exception.'),
                         Select::make('owner_id')->label('Owner')->options(fn (): array => self::staff())->searchable()
                             ->required(fn (callable $get): bool => (bool) $get('blocks_progress')),
-                        DatePicker::make('target_date')->label('Target resolution date')
+                        DatePicker::make('target_date')->label('Target Resolution Date')
                             ->required(fn (callable $get): bool => (bool) $get('blocks_progress')),
-                        Textarea::make('action_plan')->label('Action plan')->rows(2),
+                        Textarea::make('action_plan')->label('Action Plan')->rows(2),
                     ])
                     ->action(function (array $data): void {
                         $issue = null;
@@ -200,13 +200,13 @@ class IssuesRelationManager extends RelationManager
                     ->schema([
                         Select::make('status')->options([
                             ProjectIssue::OPEN => 'Open',
-                            ProjectIssue::IN_PROGRESS => 'In progress',
-                            ProjectIssue::WAITING => 'Waiting on someone outside',
+                            ProjectIssue::IN_PROGRESS => 'In Progress',
+                            ProjectIssue::WAITING => 'Waiting on Someone Outside',
                         ])->required(),
                         Select::make('priority')->options(ProjectIssue::PRIORITIES)->required(),
                         Select::make('owner_id')->label('Owner')->options(fn (): array => self::staff())->searchable(),
-                        DatePicker::make('target_date')->label('Target resolution date'),
-                        Textarea::make('action_plan')->label('Action plan')->rows(3),
+                        DatePicker::make('target_date')->label('Target Resolution Date'),
+                        Textarea::make('action_plan')->label('Action Plan')->rows(3),
                     ])
                     ->action(function (ProjectIssue $record, array $data): void {
                         if (DomainStep::attempt(fn () => app(WorkProjectIssue::class)->handle($record, $data))) {
@@ -221,7 +221,7 @@ class IssuesRelationManager extends RelationManager
                     ->visible(fn (ProjectIssue $record): bool => $this->canWork() && $record->isUnresolved())
                     ->schema([
                         Select::make('to')
-                            ->label('Escalate to')
+                            ->label('Escalate To')
                             ->options(fn (): array => collect(self::staff())->except(auth()->id())->all())
                             ->searchable()
                             ->required(),
@@ -233,12 +233,12 @@ class IssuesRelationManager extends RelationManager
                     }),
 
                 Action::make('resolve')
-                    ->label('Mark resolved')
+                    ->label('Mark Resolved')
                     ->icon('heroicon-o-check')
                     ->color('success')
                     ->visible(fn (ProjectIssue $record): bool => $this->canWork() && $record->isUnresolved())
                     ->modalDescription('Someone then verifies the fix. A blocker keeps the well On Hold until they do.')
-                    ->schema([Textarea::make('resolution')->label('What was done, and the evidence')->required()->rows(3)])
+                    ->schema([Textarea::make('resolution')->label('What Was Done, and the Evidence')->required()->rows(3)])
                     ->action(function (ProjectIssue $record, array $data): void {
                         if (DomainStep::attempt(fn () => app(ResolveProjectIssue::class)->handle($record, $data['resolution'] ?? null))) {
                             $this->done("{$record->reference} resolved");
@@ -254,7 +254,7 @@ class IssuesRelationManager extends RelationManager
                         && IssueRegister::mayVerify(auth()->user()))
                     ->modalDescription(fn (ProjectIssue $record): string => "Resolution given: {$record->resolution}")
                     ->schema([
-                        Toggle::make('fixed')->label('The issue is fixed')->default(true)->live(),
+                        Toggle::make('fixed')->label('The Issue Is Fixed')->default(true)->live(),
                         Textarea::make('note')
                             ->label('What is still wrong?')
                             ->visible(fn (callable $get): bool => ! $get('fixed'))
@@ -270,7 +270,7 @@ class IssuesRelationManager extends RelationManager
                     }),
 
                 Action::make('liftHold')
-                    ->label('Lift hold by exception')
+                    ->label('Lift Hold by Exception')
                     ->icon('heroicon-o-play')
                     ->color('danger')
                     ->visible(fn (ProjectIssue $record): bool => ! $this->project()->isArchived()

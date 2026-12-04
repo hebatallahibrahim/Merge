@@ -20,17 +20,10 @@ class LatestNotifications extends TableWidget
 {
     protected static ?string $heading = 'Notifications';
 
-    protected static ?int $sort = 2;
+    // Upper right of Welcome, seen first on signing in (client, 28 Nov 2026).
+    protected int|string|array $columnSpan = 1;
 
-    /**
-     * Welcome page, top right, so they are in view as soon as someone signs
-     * in (client, 28 Nov 2026). Partners see no figures beside them, so
-     * theirs take the whole width.
-     */
-    public function getColumnSpan(): int|string|array
-    {
-        return auth()->user()?->isPartner() ? 'full' : ['default' => 'full', 'lg' => 7];
-    }
+    protected static ?int $sort = 2;
 
     public function table(Table $table): Table
     {
@@ -40,7 +33,7 @@ class LatestNotifications extends TableWidget
                 ->latest())
             ->columns([
                 TextColumn::make('data.title')
-                    ->label('What happened')
+                    ->label('What Happened')
                     ->weight(fn (DatabaseNotification $record): string => $record->read_at === null ? 'bold' : 'normal')
                     ->description(fn (DatabaseNotification $record): ?string => $record->data['body'] ?? null)
                     ->wrap(),
@@ -58,7 +51,7 @@ class LatestNotifications extends TableWidget
                         return redirect($record->data['actions'][0]['url']);
                     }),
                 Action::make('markRead')
-                    ->label('Mark as read')
+                    ->label('Mark as Read')
                     ->icon('heroicon-o-check')
                     ->color('gray')
                     ->visible(fn (?DatabaseNotification $record): bool => $record?->read_at === null)
@@ -66,12 +59,12 @@ class LatestNotifications extends TableWidget
             ])
             ->headerActions([
                 Action::make('markAllRead')
-                    ->label('Mark all as read')
+                    ->label('Mark All as Read')
                     ->color('gray')
                     ->visible(fn (): bool => Auth::user()?->unreadNotifications()->exists() ?? false)
                     ->action(fn () => Auth::user()->unreadNotifications->markAsRead()),
             ])
-            ->emptyStateHeading('No notifications yet')
+            ->emptyStateHeading('No Notifications Yet')
             ->emptyStateDescription('New gifts, stage changes, approvals needed and rejections appear here.')
             ->paginated([5, 10, 25])
             ->defaultPaginationPageOption(5);

@@ -16,7 +16,7 @@ class StageDurationsTable
     {
         return $table
             ->description('A target date is the day a well entered its stage plus these days. A row for a country and type wins over one for either, which wins over the general row.')
-            ->emptyStateHeading('No durations yet')
+            ->emptyStateHeading('No Durations Yet')
             ->emptyStateDescription('Until one is set, wells have no target date and no overdue alert.')
             ->columns([
                 TextColumn::make('stage')
@@ -24,7 +24,7 @@ class StageDurationsTable
                     ->sortable(),
                 TextColumn::make('days')->numeric()->suffix(' days')->sortable(),
                 TextColumn::make('country.name')->label('Country')->placeholder('All countries'),
-                TextColumn::make('wellType.name')->label('Well type')->placeholder('All types'),
+                TextColumn::make('wellType.name')->label('Well Type')->placeholder('All types'),
             ])
             ->recordActions([EditAction::make(), DeleteAction::make()])
             ->defaultSort('stage');

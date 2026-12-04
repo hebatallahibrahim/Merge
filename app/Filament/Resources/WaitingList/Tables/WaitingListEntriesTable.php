@@ -29,7 +29,7 @@ class WaitingListEntriesTable
                 TextColumn::make('wellType.name')->label('Type')->placeholder('Any'),
                 TextColumn::make('urgency')->placeholder('—')->sortable(),
 
-                IconColumn::make('is_ready')->label('Site ready')->boolean(),
+                IconColumn::make('is_ready')->label('Site Ready')->boolean(),
                 IconColumn::make('has_approved_implementer')->label('Partner')->boolean(),
 
                 IconColumn::make('eligible')

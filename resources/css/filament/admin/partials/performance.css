@@ -1,0 +1,90 @@
+/*
+ * Charts on the Performance page and the action queues (client,
+ * 2 December 2026: "can we add drawings that explain more?"). The KPI
+ * cards reuse the Welcome card styles in welcome-cards.css.
+ */
+.wms-perf__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 1rem;
+}
+
+.wms-kpi__icon--red { color: #b91c1c; background: #fee2e2; }
+.wms-kpi__icon--violet { color: #6d28d9; background: #ede9fe; }
+
+.wms-perf__ring-row { display: flex; align-items: center; gap: 0.875rem; }
+.wms-perf__ring-row .wms-kpi__note { margin-top: 0; }
+.wms-perf__ring--good { stroke: #16a34a; }
+.wms-perf__ring--bad { stroke: #dc2626; }
+
+/* Horizontal bars: label, track, figure. */
+.wms-perf__bars { display: grid; gap: 0.375rem; font-size: 0.75rem; color: #4b5563; }
+.wms-perf__bars li { display: grid; grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr) 2rem; align-items: center; gap: 0.5rem; }
+.wms-perf__bars-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wms-perf__bars-track { height: 0.5rem; border-radius: 999px; background: #f3f4f6; overflow: hidden; }
+.wms-perf__bars-track > span { display: block; height: 100%; border-radius: 999px; }
+.wms-perf__bars b { text-align: end; font-weight: 600; color: #111827; font-variant-numeric: tabular-nums; }
+
+/* Cost variance: one dot per reconciled well around the budget line. */
+.wms-perf__variance { position: relative; height: 2rem; border-radius: 0.5rem; background: #f9fafb; }
+.wms-perf__variance-band { position: absolute; top: 0; bottom: 0; background: #dcfce7; }
+.wms-perf__variance-zero { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: #15803d; }
+.wms-perf__variance-dot { position: absolute; top: 50%; width: 0.625rem; height: 0.625rem; margin: -0.3125rem 0 0 -0.3125rem; border-radius: 999px; background: #2563eb; border: 2px solid #fff; }
+.wms-perf__variance-dot.is-out { background: #dc2626; }
+.wms-perf__variance-scale { display: flex; justify-content: space-between; margin-top: 0.25rem; font-size: 0.6875rem; color: #6b7280; }
+
+.wms-perf__alert { font-size: 0.8125rem; font-weight: 600; border-radius: 0.5rem; padding: 0.5rem 0.75rem; }
+.wms-perf__alert--bad { color: #b91c1c; background: #fef2f2; }
+.wms-perf__alert--good { color: #15803d; background: #f0fdf4; }
+
+/* The queues: a summary row, then one card each. */
+.wms-queues__summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.75rem; margin-bottom: 1.25rem; }
+.wms-queues__tile { display: grid; gap: 0.25rem; padding: 0.75rem; border: 1px solid #ececec; border-radius: 0.75rem; background: #fff; }
+.wms-queues__tile:hover { border-color: #d6d3c8; background: #fffdf6; }
+.wms-queues__tile-name { font-size: 0.75rem; font-weight: 600; color: #4b5563; }
+.wms-queues__tile-count { font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
+.wms-queues__tile-track { height: 0.375rem; border-radius: 999px; background: #f3f4f6; overflow: hidden; }
+.wms-queues__tile-track > span { display: block; height: 100%; border-radius: 999px; }
+
+.wms-queues__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+.wms-queue { border: 1px solid #ececec; border-top: 3px solid var(--queue); border-radius: 0.75rem; padding: 0.875rem 1rem; background: #fff; scroll-margin-top: 6rem; }
+.wms-queue__head { display: flex; justify-content: space-between; font-weight: 600; }
+.wms-queue__count { color: var(--queue); }
+.wms-queue__hint { font-size: 0.75rem; color: #6b7280; margin-top: 0.125rem; }
+.wms-queue__owners { margin-top: 0.75rem; padding-bottom: 0.625rem; border-bottom: 1px dotted #d1d5db; }
+.wms-queue__list { margin-top: 0.625rem; display: grid; gap: 0.375rem; font-size: 0.8125rem; }
+.wms-queue__list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+.wms-queue__list a { font-weight: 600; text-decoration: underline; }
+.wms-queue__stage { display: inline-flex; align-items: center; gap: 0.25rem; color: #4b5563; }
+.wms-queue__stage i { width: 0.5rem; height: 0.5rem; border-radius: 999px; display: inline-block; outline: 1px solid rgb(0 0 0 / 0.1); }
+.wms-queue__late { font-size: 0.6875rem; font-weight: 600; color: #b91c1c; background: #fef2f2; border-radius: 999px; padding: 0 0.5rem; }
+.wms-queue__owner { color: #6b7280; }
+.wms-queue__empty, .wms-queue__more { color: #9ca3af; }
+
+/* Dark mode. */
+.dark .wms-perf__bars, .dark .wms-queues__tile-name, .dark .wms-queue__stage { color: #d1d5db; }
+.dark .wms-perf__bars b { color: #f9fafb; }
+.dark .wms-perf__bars-track, .dark .wms-queues__tile-track { background: rgb(255 255 255 / 0.08); }
+.dark .wms-perf__variance { background: rgb(255 255 255 / 0.04); }
+.dark .wms-perf__variance-band { background: rgb(22 163 74 / 0.2); }
+.dark .wms-perf__variance-dot { border-color: #18181b; }
+.dark .wms-queues__tile, .dark .wms-queue { background: rgb(255 255 255 / 0.04); border-color: rgb(255 255 255 / 0.1); }
+.dark .wms-queue { border-top-color: var(--queue); }
+.dark .wms-perf__alert--bad { background: rgb(220 38 38 / 0.15); color: #fca5a5; }
+.dark .wms-perf__alert--good { background: rgb(22 163 74 / 0.15); color: #86efac; }
+.dark .wms-kpi__icon--red { color: #fca5a5; background: rgb(220 38 38 / 0.2); }
+.dark .wms-kpi__icon--violet { color: #c4b5fd; background: rgb(124 58 237 / 0.2); }
+
+/* On Welcome the card is half the page wide: two tiles a row. */
+.wms-queues__summary--welcome { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 0; }
+
+/* The wells map on Welcome: the map, with its countries beside it. */
+.wms-map { display: grid; gap: 1rem; }
+@media (min-width: 900px) { .wms-map { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
+.wms-map__map { height: 380px; border-radius: 0.75rem; overflow: hidden; z-index: 0; }
+.wms-map__totals { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.875rem; }
+.wms-map__totals div { border: 1px solid #ececec; border-radius: 0.75rem; padding: 0.625rem 0.75rem; display: grid; }
+.wms-map__totals b { font-size: 1.5rem; line-height: 1.1; }
+.wms-map__totals span { font-size: 0.75rem; color: #6b7280; }
+.wms-map__list { max-height: 290px; overflow-y: auto; padding-inline-end: 0.25rem; }
+.dark .wms-map__totals div { border-color: rgb(255 255 255 / 0.1); }

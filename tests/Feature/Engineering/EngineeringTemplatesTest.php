@@ -419,9 +419,9 @@ class EngineeringTemplatesTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => UserRole::Engineering]));
         Livewire::test(EngineeringStagesRelationManager::class, ['ownerRecord' => $project, 'pageClass' => ViewProject::class])
             ->callAction(TestAction::make('deleteTemplate')->table(), data: ['template_id' => $unused->id])
-            ->assertNotified('Template "Spare template" deleted')
+            ->assertNotified('Template "Spare template" Deleted')
             ->callAction(TestAction::make('deleteTemplate')->table(), data: ['template_id' => $used->id])
-            ->assertNotified('Template "Medium well" deleted');
+            ->assertNotified('Template "Medium well" Deleted');
 
         $this->assertNull(EngineeringTemplate::find($unused->id));
 
@@ -452,7 +452,7 @@ class EngineeringTemplatesTest extends TestCase
                 'items' => $items->mapWithKeys(fn ($d) => [(string) $d->id => $d->id !== $photos->id])->all(),
             ])
             ->assertHasNoTableActionErrors()
-            ->assertNotified('Requirements saved');
+            ->assertNotified('Requirements Saved');
 
         $stage = $stage->fresh();
         $this->assertCount(count($before) - 1, $stage->missingDeliverables());

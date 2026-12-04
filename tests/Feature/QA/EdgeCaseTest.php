@@ -711,7 +711,7 @@ class EdgeCaseTest extends TestCase
         $this->assertSame(VirtuousWebhookEvent::IGNORED, $event->processing_status);
         $this->assertSame(0, Donation::count());
         foreach ([$this->admin, $this->operations] as $manager) {
-            $this->assertSame('Gift not recognised', $manager->notifications()->sole()->data['title']);
+            $this->assertSame('Gift Not Recognised', $manager->notifications()->sole()->data['title']);
         }
         foreach ([$finance, $viewer, $donorCare] as $other) {
             $this->assertSame(0, $other->notifications()->count());
@@ -891,7 +891,12 @@ class EdgeCaseTest extends TestCase
         $this->assertSame(1, $this->operations->notifications()->count());
     }
 
-    public function test_donor_care_hears_only_about_closed_and_cancelled_wells(): void
+    /**
+     * Donor Care hears that a well was dropped. Its location and its
+     * completion come as "Tell the donor" notices, only for a well with a
+     * gift (DonorCareNoticesTest), so closing it adds nothing for them.
+     */
+    public function test_donor_care_hears_about_cancelled_wells_but_not_other_stage_changes(): void
     {
         $donorCare = $this->user(UserRole::DonorCare);
         $finance = $this->user(UserRole::Finance);
@@ -902,9 +907,8 @@ class EdgeCaseTest extends TestCase
         app(CloseProject::class)->handle($this->readyToClose());
 
         $titles = $donorCare->notifications()->get()->pluck('data.title');
-        $this->assertCount(2, $titles);
-        $this->assertTrue($titles->contains(fn ($t) => str_ends_with($t, ': Cancelled')));
-        $this->assertTrue($titles->contains(fn ($t) => str_ends_with($t, ': Closed')));
+        $this->assertCount(1, $titles);
+        $this->assertStringEndsWith(': Cancelled', $titles->sole());
         $this->assertSame(0, $finance->notifications()->count());
     }
 

@@ -25,13 +25,13 @@ class StageDeliverableDefinitionForm
                 ->columns(2)
                 ->schema([
                     Select::make('stage')
-                        ->label('Engineering stage')
+                        ->label('Engineering Stage')
                         ->options(fn (): array => collect(EngineeringStage::cases())
                             ->mapWithKeys(fn (EngineeringStage $s) => [$s->value => $s->label()])->all())
                         ->required()->searchable(),
 
                     Select::make('well_type_id')
-                        ->label('Project type')
+                        ->label('Project Type')
                         ->options(fn (): array => WellType::orderBy('name')->pluck('name', 'id')->all())
                         ->placeholder('All types')
                         ->helperText('Leave empty where the requirement is the same for every type.'),
@@ -44,14 +44,14 @@ class StageDeliverableDefinitionForm
                         ->helperText('Link items take links only; text items are written in.'),
 
                     Select::make('form_code')
-                        ->label('Filled in on screen as')
+                        ->label('Filled in on Screen As')
                         ->options(fn (): array => FieldFormCatalogue::options())
                         ->placeholder('Not a field form')
                         ->searchable()
                         ->helperText('Handing this field form in on screen then counts as this item. A file or link is still accepted.'),
 
                     TextInput::make('minimum_count')
-                        ->label('Minimum required')
+                        ->label('Minimum Required')
                         ->numeric()->default(1)->minValue(1)->required(),
 
                     Toggle::make('is_required')

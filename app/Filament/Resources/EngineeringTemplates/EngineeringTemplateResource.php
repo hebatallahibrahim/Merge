@@ -27,13 +27,13 @@ class EngineeringTemplateResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
-    protected static ?string $navigationLabel = 'Stage templates';
+    protected static ?string $navigationLabel = 'Stage Templates';
 
     protected static ?string $modelLabel = 'stage template';
 
     protected static ?string $slug = 'stage-templates';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Reference data';
+    protected static string|\UnitEnum|null $navigationGroup = 'System Settings';
 
     protected static ?int $navigationSort = 10;
 

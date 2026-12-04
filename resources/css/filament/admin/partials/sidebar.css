@@ -269,10 +269,22 @@
     }
 
     /* ---- Closed: icon above a short name ---- */
-    html:not(.wms-nav-open) .fi-sidebar-group-label,
     html:not(.wms-nav-open) .fi-sidebar-group-collapse-btn,
     html:not(.wms-nav-open) .fi-sidebar-sub-group-items {
         display: none;
+    }
+
+    /* The group's name stays, small and centred: the settings screens sit
+       under "System Settings" at the foot of the menu (client, 28 Nov 2026). */
+    html:not(.wms-nav-open) .fi-sidebar-group-label {
+        display: block;
+        width: 100%;
+        padding: 0.25rem 0.125rem;
+        text-align: center;
+        font-size: 10px;
+        font-weight: 600;
+        line-height: 1.2;
+        white-space: normal;
     }
 
     /* A thin line stands in for the group heading. */

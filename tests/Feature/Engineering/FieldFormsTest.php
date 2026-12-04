@@ -339,6 +339,19 @@ class FieldFormsTest extends TestCase
         $this->save($project, 'E16', ['handover_date' => '2026-11-20']);
     }
 
+    public function test_a_new_sheet_starts_with_the_wells_id_and_district(): void
+    {
+        $project = $this->project(['district' => 'Tharparkar']);
+
+        $this->tab($project)
+            ->mountAction(TestAction::make('fill_E08')->table())
+            ->assertActionDataSet([
+                'asset_id' => $project->project_id,
+                'district' => 'Tharparkar',
+                'recorded_by_name' => $this->engineer->name,
+            ]);
+    }
+
     public function test_the_field_forms_tab_saves_a_draft_and_hands_a_form_in(): void
     {
         $project = $this->project();

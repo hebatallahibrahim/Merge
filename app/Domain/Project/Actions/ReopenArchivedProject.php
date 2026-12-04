@@ -7,6 +7,7 @@ namespace App\Domain\Project\Actions;
 use App\Domain\Project\Exceptions\InvalidProjectTransition;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\ProjectArchiveEvent;
+use App\Enums\StaffPermission;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -51,7 +52,7 @@ final readonly class ReopenArchivedProject
 
     public static function mayReopen(?User $user): bool
     {
-        return $user !== null
-            && in_array($user->role, config('wms.archive_reopen_roles', []), true);
+        // A tick on the Staff screen (29 November 2026); Administrators have it.
+        return $user !== null && $user->hasStaffPermission(StaffPermission::ReopenArchived);
     }
 }

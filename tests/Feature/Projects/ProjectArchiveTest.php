@@ -146,7 +146,7 @@ class ProjectArchiveTest extends TestCase
 
         // Nothing to confirm by hand, but the money still has to be reconciled.
         $this->assertSame([], ArchiveChecklist::confirmations($project));
-        $this->assertSame(['Financial reconciliation (Finance has not reconciled this well.)'], ArchiveChecklist::gaps($project, []));
+        $this->assertSame(['Financial reconciliation (The final reconciliation is not approved yet: Pending Reconciliation.)'], ArchiveChecklist::gaps($project, []));
 
         $this->reconcile($project);
         $this->assertSame([], ArchiveChecklist::gaps($project, []));

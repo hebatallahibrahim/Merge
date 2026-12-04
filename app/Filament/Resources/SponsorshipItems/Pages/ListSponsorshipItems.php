@@ -12,12 +12,12 @@ class ListSponsorshipItems extends ListRecords
 {
     protected static string $resource = SponsorshipItemResource::class;
 
-    protected static ?string $title = 'Donation form items';
+    protected static ?string $title = 'Donation Form Items';
 
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('New donation form item'),
+            CreateAction::make()->label('New Donation Form Item'),
         ];
     }
 }

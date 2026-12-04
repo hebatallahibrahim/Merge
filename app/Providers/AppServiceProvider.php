@@ -10,6 +10,7 @@ use App\Domain\Engineering\Models\StageDeliverableDefinition;
 use App\Domain\Implementer\Models\Implementer;
 use App\Domain\Implementer\Models\ImplementerAgreement;
 use App\Domain\Implementer\Models\ImplementerPrice;
+use App\Domain\Lifecycle\Support\LifecycleObserver;
 use App\Domain\Project\Events\ProjectStageAdvanced;
 use App\Domain\Project\Models\Project;
 use App\Domain\Sponsorship\Models\SponsorshipItem;
@@ -29,9 +30,15 @@ use App\Policies\StageDeliverableDefinitionPolicy;
 use App\Policies\UserPolicy;
 use App\Policies\WaitingListEntryPolicy;
 use App\Support\SqliteMysqlFunctions;
+use App\Support\TitleCase;
 use Filament\Actions\CreateAction;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse as LoginResponseContract;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse as LogoutResponseContract;
+use Filament\Facades\Filament;
+use Filament\Forms\Components\Field;
+use Filament\Infolists\Components\Entry;
+use Filament\Tables\Columns\Column;
+use Filament\Tables\Filters\BaseFilter;
 use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -58,6 +65,10 @@ class AppServiceProvider extends ServiceProvider
     {
         Event::listen(ProjectStageAdvanced::class, NotifyTeamOfStageChange::class);
 
+        // The Unified Program Lifecycle (Phase → Sub-Phase → Step) follows
+        // every recorded change to a well by itself.
+        LifecycleObserver::register();
+
         // Models live under App\Domain, so policies are mapped by hand
         // rather than left to name guessing. A model without a policy is
         // open to every role in Filament, which is how a Viewer could
@@ -83,12 +94,56 @@ class AppServiceProvider extends ServiceProvider
 
         // Page actions show as a toolbar of icons over labels (the CRS
         // dashboard design), so the "New ..." buttons need an icon too.
-        CreateAction::configureUsing(fn (CreateAction $action) => $action->icon('heroicon-o-document-plus'));
+        // In the CRS panel the CRS's own wording stays ("New project").
+        CreateAction::configureUsing(fn (CreateAction $action) => $action->icon('heroicon-o-document-plus')
+            // "New Annual Agreement", not "New annual agreement" (Title Case below).
+            ->label(fn (): string => __('filament-actions::create.single.label', [
+                'label' => self::inCrsPanel() ? $action->getModelLabel() : $action->getTitleCaseModelLabel(),
+            ])));
 
         // The CRS raw SQL uses MySQL functions; give SQLite (local, tests) stand-ins.
         Event::listen(ConnectionEstablished::class, fn (ConnectionEstablished $event) => SqliteMysqlFunctions::register($event->connection));
         foreach (DB::getConnections() as $connection) {
             SqliteMysqlFunctions::register($connection);
         }
+
+        $this->titleCaseGeneratedLabels();
+    }
+
+    /** The CRS panel keeps the CRS's own labels, as live CRS shows them. */
+    private static function inCrsPanel(): bool
+    {
+        return Filament::getCurrentPanel()?->getId() === 'crs';
+    }
+
+    /**
+     * Labels, headings and buttons in Title Case (client, 4 December 2026).
+     * Filament makes a label from the field name when none is given
+     * ("occurred_at" → "Occurred at"); these give "Occurred At" instead.
+     * They run before the code's own ->label(), so a label written in the
+     * code still wins. Wells module only: in the CRS panel they give null,
+     * and Filament makes its usual label.
+     */
+    private function titleCaseGeneratedLabels(): void
+    {
+        $titled = fn (string $name): ?string => self::inCrsPanel()
+            ? null
+            : TitleCase::of(str($name)->kebab()->replace(['-', '_'], ' ')->toString());
+
+        Field::configureUsing(fn (Field $field) => $field->label(
+            fn (): ?string => $titled(str($field->getName())->afterLast('.')->toString()),
+        ));
+
+        Column::configureUsing(fn (Column $column) => $column->label(
+            fn (): ?string => $titled(str($column->getName())->beforeLast('.')->afterLast('.')->toString()),
+        ));
+
+        Entry::configureUsing(fn (Entry $entry) => $entry->label(
+            fn (): ?string => $titled(str($entry->getName())->afterLast('.')->toString()),
+        ));
+
+        BaseFilter::configureUsing(fn (BaseFilter $filter) => $filter->label(
+            fn (): ?string => $titled(str($filter->getName())->before('.')->toString()),
+        ));
     }
 }

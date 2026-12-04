@@ -23,12 +23,12 @@ enum PartnerPermission: string
     {
         return match ($this) {
             self::HandInEvidence => 'Start stages and hand in photos, documents and forms',
-            self::SendForReview => 'Send a stage for review',
-            self::ViewAgreement => 'Read and print the agreement',
-            self::AcceptAgreement => 'Accept the agreement for the partner',
-            self::ViewPayments => 'See the payments made to the partner',
-            self::ViewDocuments => 'See the project documents',
-            self::ViewTechnicalChanges => 'See technical changes',
+            self::SendForReview => 'Send a Stage for Review',
+            self::ViewAgreement => 'Read and Print the Agreement',
+            self::AcceptAgreement => 'Accept the Agreement for the Partner',
+            self::ViewPayments => 'See the Payments Made to the Partner',
+            self::ViewDocuments => 'See the Project Documents',
+            self::ViewTechnicalChanges => 'See Technical Changes',
         };
     }
 

@@ -14,8 +14,11 @@ use App\Domain\Engineering\Models\FieldFormRecord;
 use App\Domain\Engineering\Models\ProjectEngineeringStage;
 use App\Domain\Engineering\Models\TechnicalChange;
 use App\Domain\Implementer\Models\Implementer;
+use App\Domain\Lifecycle\Models\ProjectLifecycleEvent;
+use App\Domain\Lifecycle\Models\ProjectLifecycleStep;
 use App\Domain\Payment\Models\FinancialReconciliation;
 use App\Domain\Payment\Models\ProjectPayment;
+use App\Domain\Payment\Support\ReconciliationStatus;
 use App\Domain\Project\States\ProjectState;
 use App\Domain\Report\Models\ProjectReport;
 use App\Models\User;
@@ -27,6 +30,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Spatie\ModelStates\HasStates;
 
 /**
@@ -86,6 +90,16 @@ class Project extends Model
                 ]);
             }
         });
+
+        // A deleted well leaves no row behind, so the log keeps who removed
+        // which well and when (audit R-05).
+        static::deleted(fn (self $project) => Log::warning('Project deleted', [
+            'id' => $project->getKey(),
+            'project_id' => $project->project_id,
+            'status' => $project->getRawOriginal('status'),
+            'donation_id' => $project->donation_id,
+            'user_id' => Auth::id(),
+        ]));
     }
 
     private static function scalar(mixed $value): ?string
@@ -110,11 +124,25 @@ class Project extends Model
             'approved_budget' => 'decimal:2',
             'closed_on_time' => 'boolean',
             'admin_fee' => 'decimal:2',
+            'admin_fee_rate' => 'decimal:2',
             'budget_approved_at' => 'datetime',
             'stage_target_date' => 'date',
             'country_assigned_at' => 'datetime',
             'implementer_assigned_at' => 'datetime',
+            'lifecycle_since' => 'datetime',
         ];
+    }
+
+    /** The well's lifecycle steps (Main Phase → Sub-Phase → Step), kept by LifecycleTracker. */
+    public function lifecycleSteps(): HasMany
+    {
+        return $this->hasMany(ProjectLifecycleStep::class)->orderBy('sequence');
+    }
+
+    /** Every change of a lifecycle step's status or of the well's position, newest first. */
+    public function lifecycleEvents(): HasMany
+    {
+        return $this->hasMany(ProjectLifecycleEvent::class)->latest('occurred_at')->latest('id');
     }
 
     public function donation(): BelongsTo
@@ -200,6 +228,18 @@ class Project extends Model
     public function reconciliations(): HasMany
     {
         return $this->hasMany(FinancialReconciliation::class)->latest('id');
+    }
+
+    /** Where the final reconciliation stands: its newest row, or not started. */
+    public function reconciliationStatus(): ReconciliationStatus
+    {
+        return $this->reconciliations()->first(['id', 'status'])?->status ?? ReconciliationStatus::Pending;
+    }
+
+    /** Reconciled and closed: approved by a second person in Finance. */
+    public function isReconciled(): bool
+    {
+        return $this->reconciliations()->closed()->exists();
     }
 
     public function budgetApprovedBy(): BelongsTo

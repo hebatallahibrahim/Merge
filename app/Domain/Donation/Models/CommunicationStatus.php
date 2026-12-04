@@ -18,7 +18,7 @@ enum CommunicationStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::FollowUpNeeded => 'Follow-up Needed',
+            self::FollowUpNeeded => 'Follow-Up Needed',
             self::LocationUpdateSent => 'Location Update Sent',
             self::CompletionSent => 'Completion Sent',
         };
@@ -30,6 +30,14 @@ enum CommunicationStatus: string
             self::FollowUpNeeded => 'warning',
             self::LocationUpdateSent => 'info',
             self::CompletionSent => 'success',
+        };
+    }
+
+    public function icon(): string
+    {
+        return match ($this) {
+            self::FollowUpNeeded => 'heroicon-o-clock',
+            self::LocationUpdateSent, self::CompletionSent => 'heroicon-o-envelope',
         };
     }
 

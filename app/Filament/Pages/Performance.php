@@ -33,9 +33,8 @@ class Performance extends Page implements HasSchemas
 
     protected static ?string $navigationLabel = 'Performance';
 
-    protected static ?string $title = 'Performance and action queues';
+    protected static ?string $title = 'Performance and Action Queues';
 
-    // After Waiting List (client's menu order, 28 November 2026).
     protected static ?int $navigationSort = 5;
 
     protected string $view = 'filament.pages.performance';
@@ -67,7 +66,7 @@ class Performance extends Page implements HasSchemas
                 DatePicker::make('to')->label('To')->live(),
                 Select::make('country_id')->label('Country')->options(fn (): array => Country::orderBy('name')->pluck('name', 'id')->all())->placeholder('All')->live(),
                 Select::make('implementer_id')->label('Partner')->options(fn (): array => Implementer::orderBy('name')->pluck('name', 'id')->all())->placeholder('All')->searchable()->live(),
-                Select::make('well_type_id')->label('Well type')->options(fn (): array => WellType::orderBy('name')->pluck('name', 'id')->all())->placeholder('All')->live(),
+                Select::make('well_type_id')->label('Well Type')->options(fn (): array => WellType::orderBy('name')->pluck('name', 'id')->all())->placeholder('All')->live(),
                 Select::make('owner_id')->label('Owner')->options(fn (): array => User::orderBy('name')->get()
                     ->filter(fn (User $u): bool => $u->role !== null && ! $u->role->isReadOnly())
                     ->pluck('name', 'id')->all())->placeholder('All')->searchable()->live(),

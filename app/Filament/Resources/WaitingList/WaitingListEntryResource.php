@@ -22,7 +22,7 @@ class WaitingListEntryResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedQueueList;
 
-    protected static ?string $navigationLabel = 'Waiting list';
+    protected static ?string $navigationLabel = 'Waiting List';
 
     // The page said "Waiting List Entries" under a menu item called "Waiting list".
     protected static ?string $pluralModelLabel = 'waiting list';

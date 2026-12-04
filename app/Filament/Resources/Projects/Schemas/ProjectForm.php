@@ -7,11 +7,11 @@ namespace App\Filament\Resources\Projects\Schemas;
 use App\Crs\Models\Project as CrsProgramme;
 use App\Domain\Implementer\Models\Implementer;
 use App\Domain\Project\Models\Country;
+use App\Domain\Project\Models\PaymentStatus;
 use App\Domain\Project\Models\Project;
 use App\Domain\Project\Models\Region;
 use App\Domain\Project\Models\WellType;
 use App\Enums\UserRole;
-use App\Filament\Resources\Donations\DonationResource;
 use App\Models\User;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -41,6 +41,11 @@ class ProjectForm
         return auth()->user()?->isPartner() ?? false;
     }
 
+    private static function isAdministrator(): bool
+    {
+        return auth()->user()?->role === UserRole::Administrator;
+    }
+
     /**
      * The well's identity and place are fixed once it is contracted: a
      * change then goes through a change request, and an Administrator
@@ -65,28 +70,11 @@ class ProjectForm
             ->all();
     }
 
-    /**
-     * One "Project Information" panel, open when the page opens and folded
-     * away with its arrow, holding the sections two to a row (the client's
-     * project page edits of 28 November 2026: shorter and more orderly,
-     * every field and rule kept).
-     */
     public static function configure(Schema $schema): Schema
     {
-        return $schema->components([
-            Section::make('Project Information')
-                ->icon('heroicon-o-square-3-stack-3d')
-                ->columnSpanFull()
-                ->collapsible()
-                ->columns(['default' => 1, 'lg' => 2])
-                ->schema(self::sections()),
-        ]);
-    }
-
-    /** @return list<Section> */
-    private static function sections(): array
-    {
-        return [
+        // Two sections side by side rather than one long column, so the
+        // project page is shorter (client, "WMS UI edits", 28 November 2026).
+        return $schema->columns(2)->components([
             Section::make('Identity')
                 ->icon('heroicon-o-identification')
                 ->compact()
@@ -101,21 +89,17 @@ class ProjectForm
                         // The permanent Project ID: set once, changed only by an Administrator.
                         ->disabled(fn (string $operation): bool => $operation === 'edit' && auth()->user()?->role !== UserRole::Administrator),
 
-                    // The gift this well came from, beside the Project ID
-                    // (client, 28 November 2026). Shown, never edited here.
+                    // The gift the well came from, beside its Project ID.
                     TextEntry::make('donation.reference')
                         ->label('Donation ID')
-                        ->placeholder('No donation: entered by hand')
-                        ->url(fn (?Project $record): ?string => $record?->donation && DonationResource::canAccess()
-                            ? DonationResource::getUrl('view', ['record' => $record->donation])
-                            : null)
-                        ->color(fn (?Project $record): ?string => $record?->donation && DonationResource::canAccess() ? 'primary' : null)
-                        ->hidden(fn (string $operation): bool => $operation === 'create' || self::forPartner()),
+                        ->placeholder('No gift: entered by hand')
+                        ->hiddenOn('create')
+                        ->hidden(self::forPartner(...)),
 
                     // The CRS programme that paid for this well (merge day 4). Set
                     // here only: the CRS shows its wells read-only.
                     Select::make('crs_project_id')
-                        ->label('CRS programme')
+                        ->label('CRS Programme')
                         ->relationship('crsProgramme', 'project_code')
                         ->getOptionLabelFromRecordUsing(fn (CrsProgramme $programme): string => ($programme->project_code ?? '—').' · '.str($programme->title)->limit(60))
                         ->searchable(['project_code', 'title'])
@@ -123,7 +107,7 @@ class ProjectForm
                         ->hidden(self::forPartner(...)),
 
                     Select::make('well_type_id')
-                        ->label('Project type')
+                        ->label('Project Type')
                         ->options(fn (): array => WellType::where('is_active', true)
                             ->orderBy('name')->pluck('name', 'id')->all())
                         ->searchable()
@@ -145,23 +129,29 @@ class ProjectForm
                         ])
                         ->default('donation_received')
                         ->required()
-                        ->disabledOn('edit')
-                        ->dehydrated(fn (string $operation): bool => $operation !== 'edit')
-                        ->helperText(fn (string $operation): string => $operation === 'edit'
-                            ? 'Changed with the stage actions, which check each move and record it.'
-                            : 'Set here only because historical work arrives already finished.'),
+                        ->live()
+                        // Only an Administrator enters a well past its first
+                        // stage (historical work); for anyone else a new well
+                        // starts at Donation Received (audit R-06).
+                        ->disabled(fn (string $operation): bool => $operation === 'edit' || ! self::isAdministrator())
+                        ->dehydrated(fn (string $operation): bool => $operation !== 'edit' && self::isAdministrator())
+                        ->helperText(fn (string $operation): string => match (true) {
+                            $operation === 'edit' => 'Changed with the stage actions, which check each move and record it.',
+                            self::isAdministrator() => 'Set here only because historical work arrives already finished.',
+                            default => 'A new well starts at Donation Received and moves on with the stage actions.',
+                        }),
 
                     Select::make('payment_status')
-                        ->label('Funding')
-                        ->options([
-                            'not_funded' => 'Not funded',
-                            'partially_funded' => 'Partially funded',
-                            'ready_for_execution' => '70% funded',
-                            'fully_funded' => 'Fully funded',
-                        ])
+                        ->label('Funding Status')
+                        ->options(collect(PaymentStatus::cases())->mapWithKeys(fn (PaymentStatus $s): array => [$s->value => $s->label()])->all())
                         ->default('not_funded')
-                        ->disabledOn('edit')
-                        ->dehydrated(fn (string $operation): bool => $operation !== 'edit')
+                        // Funding is recorded by Finance as money arrives, and
+                        // the status follows on its own: Fully Funded once the
+                        // funds received reach the contract price.
+                        ->helperText(fn (string $operation): ?string => $operation === 'edit'
+                            ? 'Set automatically from the funds received against the contract price.' : null)
+                        ->disabled(fn (string $operation): bool => $operation === 'edit' || ! self::isAdministrator())
+                        ->dehydrated(fn (string $operation): bool => $operation !== 'edit' && self::isAdministrator())
                         ->hidden(self::forPartner(...))
                         ->required(),
                 ]),
@@ -177,10 +167,13 @@ class ProjectForm
                             ->orderBy('name')->pluck('name', 'id')->all())
                         ->searchable()
                         ->disabled(fn (string $operation, ?Project $record): bool => self::lockedOnEdit($operation, $record))
+                        // A well past its first stage has a place.
+                        ->required(fn (string $operation, callable $get): bool => $operation === 'create' && self::isAdministrator()
+                            && ! in_array($get('status'), [null, 'donation_received', 'cancelled'], true))
                         ->live(),
 
                     Select::make('region_id')
-                        ->label('Province / city')
+                        ->label('Province / City')
                         ->options(fn (callable $get): array => $get('country_id')
                             ? Region::where('country_id', $get('country_id'))
                                 ->orderBy('name')->pluck('name', 'id')->all()
@@ -190,7 +183,7 @@ class ProjectForm
 
                     TextInput::make('district')->label('District')->maxLength(255)
                         ->disabled(fn (string $operation, ?Project $record): bool => self::lockedOnEdit($operation, $record)),
-                    TextInput::make('village')->label('Village / site')->maxLength(255)
+                    TextInput::make('village')->label('Village / Site')->maxLength(255)
                         ->disabled(fn (string $operation, ?Project $record): bool => self::lockedOnEdit($operation, $record))
                         ->helperText(fn (string $operation, ?Project $record): ?string => self::lockedOnEdit($operation, $record)
                             ? 'Fixed once contracted: request a change on the Change requests tab.' : null),
@@ -206,10 +199,49 @@ class ProjectForm
                         // contract; changing it here would leave the contract
                         // naming someone else.
                         ->disabledOn('edit')
-                        ->dehydrated(fn (string $operation): bool => $operation !== 'edit'),
+                        ->dehydrated(fn (string $operation): bool => $operation !== 'edit')
+                        // A well entered at Partner Assigned or later has its partner.
+                        ->required(fn (string $operation, callable $get): bool => $operation === 'create' && self::isAdministrator()
+                            && ! in_array($get('status'), [null, 'donation_received', 'country_assigned', 'cancelled'], true)),
 
                     TextInput::make('latitude')->numeric(),
                     TextInput::make('longitude')->numeric(),
+                ]),
+
+            // The money, apart from the well's delivery: Actual Depth sat among
+            // the funding fields and read as one of them (client, 4 December 2026).
+            Section::make('Funding')
+                ->icon('heroicon-o-banknotes')
+                ->compact()
+                ->columns(2)
+                ->schema([
+                    TextInput::make('contracted_amount')->label('Committed Amount (Contract Price)')->numeric()->prefix('$')
+                        ->disabledOn('edit')->dehydrated(fn (string $operation): bool => $operation !== 'edit'),
+                    TextInput::make('amount_received')->label('Funds Received')->numeric()->prefix('$')
+                        ->hidden(self::forPartner(...))
+                        ->disabled(fn (string $operation): bool => $operation === 'edit' || ! self::isAdministrator())
+                        ->dehydrated(fn (string $operation): bool => $operation !== 'edit' && self::isAdministrator()),
+
+                    // Set by Finance with "Approved Budget", shown here so the
+                    // record reads whole. Not part of this form's save.
+                    TextEntry::make('admin_fee')->label('Administrative Fee')->money('USD')->placeholder('—')
+                        ->helperText(fn (?Project $record): ?string => $record?->admin_fee_rate !== null ? (float) $record->admin_fee_rate.'% of the donation' : null)
+                        ->hiddenOn('create')->hidden(self::forPartner(...)),
+                    TextEntry::make('net_donation')->label('Net Donation (After Administrative Fee)')
+                        ->state(fn (?Project $record): ?string => ($gift = $record?->donation?->amountPerProject()) !== null
+                            ? '$'.number_format($gift - (float) ($record->admin_fee ?? 0), 2) : null)
+                        ->placeholder('No donation linked')
+                        ->hiddenOn('create')->hidden(self::forPartner(...)),
+                    TextEntry::make('approved_budget')->label('Approved Budget')->money('USD')->placeholder('Not approved yet')
+                        ->hiddenOn('create')->hidden(self::forPartner(...)),
+                    TextEntry::make('budget_approved')->label('Budget Approved By')
+                        ->state(fn (?Project $record): ?string => $record?->budget_approved_at !== null
+                            ? ($record->budgetApprovedBy?->name ?? 'unknown').', '.$record->budget_approved_at->format('d M Y') : null)
+                        ->placeholder('—')
+                        ->hiddenOn('create')->hidden(self::forPartner(...)),
+                    TextEntry::make('donor_restriction')->label('Donor Restriction')->placeholder('None')
+                        ->columnSpanFull()
+                        ->hiddenOn('create')->hidden(self::forPartner(...)),
                 ]),
 
             Section::make('Delivery')
@@ -217,14 +249,13 @@ class ProjectForm
                 ->compact()
                 ->columns(2)
                 ->schema([
-                    TextInput::make('contracted_amount')->label('Cost')->numeric()->prefix('$')
-                        ->disabledOn('edit')->dehydrated(fn (string $operation): bool => $operation !== 'edit'),
-                    TextInput::make('amount_received')->label('Funds received')->numeric()->prefix('$')
-                        ->hidden(self::forPartner(...))
-                        ->disabledOn('edit')->dehydrated(fn (string $operation): bool => $operation !== 'edit'),
-                    TextInput::make('actual_depth')->label('Actual depth (m)')->numeric(),
-                    DatePicker::make('completed_at')->label('Completion date'),
-                    DatePicker::make('closed_at')->label('Closed on'),
+                    // The depth drilled, entered once the well is finished. It
+                    // goes on the final and donor reports and to the CRM.
+                    TextInput::make('actual_depth')->label('Actual Depth (m)')->numeric()
+                        ->helperText('The depth drilled, once the well is finished.'),
+                    DatePicker::make('completed_at')->label('Completion Date'),
+                    DatePicker::make('closed_at')->label('Closed On')
+                        ->required(fn (string $operation, callable $get): bool => $operation === 'create' && self::isAdministrator() && $get('status') === 'closed'),
                 ]),
 
             // The workbook's named Project Owner and next action owner, and its
@@ -235,40 +266,19 @@ class ProjectForm
                 ->hidden(self::forPartner(...))
                 ->columns(3)
                 ->schema([
-                    Select::make('project_owner_id')->label('Project owner')->options(fn (): array => self::staff())->searchable(),
+                    Select::make('project_owner_id')->label('Project Owner')->options(fn (): array => self::staff())->searchable(),
                     Select::make('engineer_id')->label('Engineer')->options(fn (): array => self::staff())->searchable(),
                     TextInput::make('contractor_name')->label('Contractor')->maxLength(255),
 
-                    TextInput::make('next_action')->label('Next action')->maxLength(255)->columnSpan(1),
-                    Select::make('next_action_owner_id')->label('Next action owner')->options(fn (): array => self::staff())->searchable()
+                    TextInput::make('next_action')->label('Next Action')->maxLength(255)->columnSpan(1),
+                    Select::make('next_action_owner_id')->label('Next Action Owner')->options(fn (): array => self::staff())->searchable()
                         ->requiredWith('next_action'),
                     // The workbook: "due date required for next action".
-                    DatePicker::make('next_action_due')->label('Next action due')->requiredWith('next_action'),
+                    DatePicker::make('next_action_due')->label('Next Action Due')->requiredWith('next_action'),
 
                     DatePicker::make('stage_target_date')
-                        ->label('Target date for the current stage')
+                        ->label('Target Date for the Current Stage')
                         ->helperText('Leave empty to use the stage durations.'),
-                ]),
-
-            // The well's money as Finance set it (Finance workflow, 28 November
-            // 2026). Shown here and changed only with Budget on the Payments
-            // tab, which records who approved it and when.
-            Section::make('Finance')
-                ->icon('heroicon-o-banknotes')
-                ->compact()
-                ->columnSpanFull()
-                ->columns(4)
-                ->hidden(fn (string $operation): bool => $operation === 'create' || self::forPartner())
-                ->description('Set by Finance with Financial details.')
-                ->schema([
-                    TextEntry::make('approved_budget')->label('Approved budget')->money('USD')->placeholder('Not approved yet'),
-                    TextEntry::make('admin_fee')->label('Admin fee')->money('USD')->placeholder('—'),
-                    TextEntry::make('budgetApprovedBy.name')->label('Approved by')
-                        ->state(fn (?Project $record): ?string => $record?->budgetApprovedBy
-                            ? $record->budgetApprovedBy->name.($record->budget_approved_at ? ', '.$record->budget_approved_at->format('d M Y') : '')
-                            : null)
-                        ->placeholder('—'),
-                    TextEntry::make('donor_restriction')->label('Donor restriction')->placeholder('None'),
                 ]),
 
             Section::make('Donor')
@@ -281,7 +291,7 @@ class ProjectForm
                 ->columns(2)
                 ->schema([
                     TextInput::make('historical_donor_name')
-                        ->label('Donor name')
+                        ->label('Donor Name')
                         ->maxLength(255)
                         ->helperText('For work entered by hand, where the gift was never in this system.'),
 
@@ -290,11 +300,11 @@ class ProjectForm
                         ->helperText('Appears on the well.'),
 
                     Textarea::make('entry_note')
-                        ->label('Entry note')
+                        ->label('Entry Note')
                         ->rows(2)
                         ->columnSpanFull()
                         ->helperText('Where this record came from, if it is worth saying.'),
                 ]),
-        ];
+        ]);
     }
 }

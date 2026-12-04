@@ -15,7 +15,7 @@ class ListImplementers extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('New partner'),
+            CreateAction::make()->label('New Partner'),
         ];
     }
 }

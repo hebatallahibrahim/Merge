@@ -22,7 +22,7 @@ class CreateDonation extends CreateRecord
         if ($this->getRecord()->sponsorship_item_id === null) {
             Notification::make()
                 ->warning()
-                ->title('No donation form item chosen')
+                ->title('No Donation Form Item Chosen')
                 ->body('Projects are only created for a gift with a form item. Edit the gift to set one.')
                 ->persistent()
                 ->send();

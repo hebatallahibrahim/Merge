@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Domain\Implementer\Models;
 
+use App\Domain\Contract\Models\Contract;
 use App\Domain\Implementer\Support\PartnerCodes;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -70,6 +72,32 @@ class ImplementerAgreement extends Model
     public function prices(): HasMany
     {
         return $this->hasMany(ImplementerPrice::class, 'agreement_id');
+    }
+
+    /**
+     * The wells' agreements made under this one: those priced from one of
+     * its rates, and those with no rate on record that were signed (or
+     * drawn up) during its term.
+     *
+     * @return Builder<Contract>
+     */
+    public function contracts(): Builder
+    {
+        return Contract::query()
+            ->where('implementer_id', $this->implementer_id)
+            ->where(fn (Builder $q) => $q
+                ->whereIn('source_price_id', $this->prices()->select('id'))
+                ->orWhere(fn (Builder $q) => $q
+                    ->whereNull('source_price_id')
+                    ->whereRaw('date(coalesce(signed_at, created_at)) between ? and ?', [
+                        $this->valid_from->toDateString(),
+                        $this->valid_to->toDateString(),
+                    ])));
+    }
+
+    public function hasSignedCopy(): bool
+    {
+        return filled($this->signed_file_path);
     }
 
     public function isExpired(): bool

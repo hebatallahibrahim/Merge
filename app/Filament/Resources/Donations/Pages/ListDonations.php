@@ -11,7 +11,9 @@ use App\Domain\Integration\Models\VirtuousWebhookEvent;
 use App\Domain\Project\Models\Country;
 use App\Domain\Project\Models\Project;
 use App\Domain\Sponsorship\Models\SponsorshipItem;
+use App\Enums\UserRole;
 use App\Filament\Resources\Donations\DonationResource;
+use App\Filament\Resources\Donations\Widgets\DonorCareRoleStrip;
 use App\Jobs\ProcessVirtuousGift;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -32,6 +34,19 @@ class ListDonations extends ListRecords
 {
     protected static string $resource = DonationResource::class;
 
+    /** Donor Care's strip across the top (the client's design, Screen 01). */
+    protected function getHeaderWidgets(): array
+    {
+        return [DonorCareRoleStrip::class];
+    }
+
+    public function getSubheading(): ?string
+    {
+        return auth()->user()?->role === UserRole::DonorCare
+            ? 'Manage donor communication and follow up on donation-related updates.'
+            : null;
+    }
+
     protected function getHeaderActions(): array
     {
         return [
@@ -48,7 +63,7 @@ class ListDonations extends ListRecords
                 // Opens rightwards from the left-hand toolbar, clear of the sidebar.
                 ->dropdownPlacement('bottom-start')
                 ->visible(fn (): bool => self::testToolsEnabled()),
-            CreateAction::make()->label('New donation'),
+            CreateAction::make()->label('New Donation'),
         ];
     }
 
@@ -66,12 +81,12 @@ class ListDonations extends ListRecords
     private function testDonation(): Action
     {
         return Action::make('testDonation')
-            ->label('Test donation')
+            ->label('Test Donation')
             ->icon('heroicon-o-beaker')
             ->color('gray')
             ->visible(fn (): bool => self::testToolsEnabled())
-            ->modalHeading('Send a test donation')
-            ->modalDescription('The same questions as the two water forms on baitulmaal.org/donate. It arrives as a real gift would: the donation is recorded, its projects open and the team is notified. Nothing is sent to Virtuous. Remove it afterwards with "Remove test donations".')
+            ->modalHeading('Send a Test Donation')
+            ->modalDescription('The same questions as the two water forms on baitulmaal.org/donate. It arrives as a real gift would: the donation is recorded, its projects open and the team is notified. Nothing is sent to Virtuous. Remove it afterwards with "Remove Test Donations".')
             ->modalSubmitActionLabel('Send')
             ->schema([
                 Radio::make('form')
@@ -117,15 +132,15 @@ class ListDonations extends ListRecords
                         ->afterStateUpdated(fn (callable $get, callable $set) => $set('amount', self::formTotal($get('item'), $get('quantity'))))
                         ->required(),
                     TextInput::make('amount')
-                        ->label('Total paid')
+                        ->label('Total Paid')
                         ->helperText('Left empty, it is the form\'s price times the quantity. The form\'s prices are in USD, so for another currency enter what the donor paid.')
                         ->numeric()->minValue(0.01),
                 ])->visible(fn (callable $get): bool => $get('form') !== DonationForm::CAUSE),
 
                 Group::make([
                     ToggleButtons::make('frequency')
-                        ->label('How often')
-                        ->options(['once' => 'Once', 'monthly' => 'Repeats every month', 'yearly' => 'Repeats every year'])
+                        ->label('How Often')
+                        ->options(['once' => 'Once', 'monthly' => 'Repeats Every Month', 'yearly' => 'Repeats Every Year'])
                         ->inline()
                         ->default('once')
                         ->live()
@@ -142,7 +157,7 @@ class ListDonations extends ListRecords
                         ->live()
                         ->required(),
                     TextInput::make('other_amount')
-                        ->label('Other amount')
+                        ->label('Other Amount')
                         ->numeric()->minValue(0.01)
                         ->visible(fn (callable $get): bool => $get('cause_amount') === 'other')
                         ->required(fn (callable $get): bool => $get('cause_amount') === 'other'),
@@ -159,23 +174,23 @@ class ListDonations extends ListRecords
                     ->default('USD')
                     ->required(),
 
-                Section::make('For the test only')
+                Section::make('For the Test Only')
                     ->description('Not on the donation forms.')
                     ->schema([
                         TextInput::make('donor')
-                            ->label('Donor name')
+                            ->label('Donor Name')
                             ->helperText('Saved as "DEMO - name", so test donations are easy to tell apart.')
                             ->default('Test Donor')->maxLength(100)->required(),
                         TextInput::make('dedication')
-                            ->label('Dedication on the plaque')
+                            ->label('Dedication on the Plaque')
                             ->default('In memory of a loved one')->maxLength(255),
                         // Both routes can be tried: a well placed at once, or one
                         // that waits for Choose location / Send choose location.
                         Radio::make('placed')
                             ->label('Did the donor choose a country?')
                             ->options([
-                                'yes' => 'Yes, the donor chose a country',
-                                'no' => 'No country chosen',
+                                'yes' => 'Yes, the Donor Chose a Country',
+                                'no' => 'No Country Chosen',
                             ])
                             ->descriptions([
                                 'no' => 'The project waits for Choose location or Send choose location.',
@@ -185,7 +200,7 @@ class ListDonations extends ListRecords
                             ->visible(fn (callable $get): bool => $get('form') !== DonationForm::CAUSE)
                             ->required(),
                         Select::make('country_id')
-                            ->label('Country the donor chose')
+                            ->label('Country the Donor Chose')
                             ->options(fn (): array => Country::where('is_active', true)
                                 ->whereHas('implementers', fn ($q) => $q->where('implementers.is_active', true)
                                     ->where('country_implementer.is_active', true))
@@ -231,7 +246,7 @@ class ListDonations extends ListRecords
                 $placed = $projects->isNotEmpty() && $projects->every(fn (Project $p): bool => $p->country_id !== null);
 
                 Notification::make()->success()
-                    ->title('Test donation received')
+                    ->title('Test Donation Received')
                     ->body(($donation?->reference ?? '').match (true) {
                         $projects->isEmpty() => ' is recorded only: this gift does not open a well.',
                         $placed => ' opened '.$projects->pluck('project_id')->implode(', ').', already placed in '.$projects->first()->country?->name.'.',
@@ -287,7 +302,7 @@ class ListDonations extends ListRecords
     private function removeTestDonations(): Action
     {
         return Action::make('removeTestDonations')
-            ->label('Remove test donations')
+            ->label('Remove Test Donations')
             ->icon('heroicon-o-trash')
             ->color('danger')
             ->visible(fn (): bool => self::testToolsEnabled()
@@ -310,7 +325,7 @@ class ListDonations extends ListRecords
                     report($e);
 
                     Notification::make()->danger()
-                        ->title('Test donations could not be removed')
+                        ->title('Test Donations Could Not Be Removed')
                         ->body('Nothing was deleted. '.$e->getMessage())
                         ->persistent()
                         ->send();

@@ -27,7 +27,7 @@ class AdminLoginPageTest extends TestCase
     {
         $this->get('/wells/login')
             ->assertOk()
-            ->assertSee('Remember me')
+            ->assertSee('Remember Me')
             ->assertSee('images/slide1.jpg', escape: false);
     }
 

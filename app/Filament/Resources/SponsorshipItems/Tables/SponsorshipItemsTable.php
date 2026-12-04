@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\SponsorshipItems\Tables;
 
-use App\Domain\Sponsorship\Models\SponsorshipItem;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -27,7 +26,7 @@ class SponsorshipItemsTable
                 TextColumn::make('external_name')->label('Item')->searchable()->wrap()->limit(60),
 
                 TextColumn::make('donor_price')
-                    ->label('Donor price')
+                    ->label('Donor Price')
                     ->money('USD')
                     ->placeholder('Not set')
                     ->sortable(),

@@ -36,7 +36,7 @@ class StaffResource extends Resource
 
     protected static ?string $slug = 'staff';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Reference data';
+    protected static string|\UnitEnum|null $navigationGroup = 'System Settings';
 
     // Reached from System Settings at the foot of the side menu and from
     // the top menu (client's menu order, 28 November 2026).

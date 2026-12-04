@@ -23,6 +23,9 @@ class DonorCommunication extends Model
 
     public const KIND_NOTE = 'note';
 
+    /** Operations asking Donor Care to get a detail from the donor (AskDonorCare). */
+    public const KIND_CLARIFICATION_REQUEST = 'clarification_request';
+
     /** What Donor Care can record by hand; sent emails are recorded by sending. */
     public const MANUAL_KINDS = [
         self::KIND_NOTE => 'Follow-up note',
@@ -68,6 +71,7 @@ class DonorCommunication extends Model
     {
         return match ($this->kind) {
             self::KIND_EMAIL_SENT => $this->isDraft() ? 'Email draft' : 'Email sent',
+            self::KIND_CLARIFICATION_REQUEST => 'Asked by Operations',
             default => self::MANUAL_KINDS[$this->kind] ?? ucfirst(str_replace('_', ' ', (string) $this->kind)),
         };
     }

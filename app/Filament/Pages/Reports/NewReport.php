@@ -46,7 +46,7 @@ class NewReport extends Page implements HasSchemas, HasTable
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-document-chart-bar';
 
-    protected static ?string $navigationLabel = 'New report';
+    protected static ?string $navigationLabel = 'New Report';
 
     protected static ?string $slug = 'reports/new';
 
@@ -164,11 +164,11 @@ class NewReport extends Page implements HasSchemas, HasTable
         return $schema
             ->statePath('data')
             ->components([
-                Section::make('Core data')
+                Section::make('Core Data')
                     ->description($required ? 'This ready report needs every filter below.' : 'Leave a filter empty to include every well.')
                     ->columns(['default' => 1, 'md' => 2, 'xl' => 4])
                     ->schema([
-                        TextInput::make('title')->label('Report title')->placeholder('Wells report')->maxLength(150)->columnSpan(['md' => 2]),
+                        TextInput::make('title')->label('Report Title')->placeholder('Wells report')->maxLength(150)->columnSpan(['md' => 2]),
                         ...$fields,
                     ]),
                 Section::make('Columns')
@@ -282,7 +282,7 @@ class NewReport extends Page implements HasSchemas, HasTable
         // Custom report, then the ready reports, then this person's drafts,
         // each block divided from the next.
         $blocks = array_filter([
-            [Action::make('custom')->label('Custom report')->icon('heroicon-o-adjustments-horizontal')->url(self::getUrl())],
+            [Action::make('custom')->label('Custom Report')->icon('heroicon-o-adjustments-horizontal')->url(self::getUrl())],
             $presets->where('kind', ReportPreset::READY)->map($open)->values()->all(),
             $presets->where('kind', ReportPreset::DRAFT)->where('user_id', auth()->id())->map($open)->values()->all(),
         ]);
@@ -298,10 +298,10 @@ class NewReport extends Page implements HasSchemas, HasTable
             Action::make('saveDraft')
                 ->label('Save as Draft')
                 ->icon('heroicon-o-pencil-square')
-                ->modalHeading('Save as draft')
+                ->modalHeading('Save as Draft')
                 ->modalDescription('Keeps these filters and columns for you to come back to from "Generate New".')
                 ->fillForm(fn (): array => ['name' => $this->ownDraft()?->name ?? ($this->data['title'] ?? null)])
-                ->schema([TextInput::make('name')->label('Draft name')->required()->maxLength(150)])
+                ->schema([TextInput::make('name')->label('Draft Name')->required()->maxLength(150)])
                 ->action(function (array $data): void {
                     $chosen = $this->chosen($this->data);
                     $draft = $this->ownDraft() ?? new ReportPreset(['kind' => ReportPreset::DRAFT]);

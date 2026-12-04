@@ -24,6 +24,11 @@ class CreateProject extends CreateRecord
     {
         $data['entry_source'] = 'manual';
 
+        // The form only sends a stage and funding for an Administrator; for
+        // anyone else the well starts at the beginning (audit R-06).
+        $data['status'] ??= 'donation_received';
+        $data['payment_status'] ??= 'not_funded';
+
         // The column is not nullable and the form leaves money optional,
         // so an empty field means zero rather than nothing.
         $data['amount_received'] = $data['amount_received'] ?? 0;
@@ -39,5 +44,15 @@ class CreateProject extends CreateRecord
     protected function afterCreate(): void
     {
         app(InitialiseEngineeringStages::class)->handle($this->record);
+
+        // Every well's stage history starts with how it entered the system,
+        // so one entered past its first stage is not left without a record.
+        $this->record->statusHistory()->create([
+            'from_status' => null,
+            'to_status' => $this->record->getRawOriginal('status'),
+            'changed_by' => auth()->id(),
+            'note' => 'Entered by hand',
+            'changed_at' => now(),
+        ]);
     }
 }

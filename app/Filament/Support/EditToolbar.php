@@ -32,7 +32,7 @@ trait EditToolbar
                 ->action(function (): void {
                     $this->fillForm();
 
-                    Notification::make()->title('Changes undone')->body('The form shows what was last saved.')->send();
+                    Notification::make()->title('Changes Undone')->body('The form shows what was last saved.')->send();
                 }),
         ];
     }

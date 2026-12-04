@@ -54,7 +54,7 @@ class StageDurationForm
                 ->searchable(),
 
             Select::make('well_type_id')
-                ->label('Well type')
+                ->label('Well Type')
                 ->options(fn (): array => WellType::orderBy('name')->pluck('name', 'id')->all())
                 ->placeholder('All types'),
         ])->columns(2);

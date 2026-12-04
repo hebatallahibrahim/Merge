@@ -37,7 +37,7 @@ class FieldFormsRelationManager extends RelationManager
 {
     protected static string $relationship = 'fieldFormRecords';
 
-    protected static ?string $title = 'Field forms';
+    protected static ?string $title = 'Field Forms';
 
     /** Whoever sees the well sees its forms; a partner fills them in. */
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
@@ -148,10 +148,10 @@ class FieldFormsRelationManager extends RelationManager
             ->modalWidth('7xl')
             ->stickyModalHeader()
             ->stickyModalFooter()
-            ->modalSubmitActionLabel('Save draft')
+            ->modalSubmitActionLabel('Save Draft')
             ->extraModalFooterActions(fn (Action $action): array => [
                 $action->makeModalSubmitAction('handIn', arguments: ['submit' => true])
-                    ->label('Save and hand in')
+                    ->label('Save and Hand In')
                     ->color('success'),
             ]);
     }
@@ -166,7 +166,7 @@ class FieldFormsRelationManager extends RelationManager
             FieldFormCatalogue::name($form),
             $form['note'],
         )
-            ->fillForm(fn (): array => FieldFormSchema::blank($form) + ['recorded_by_name' => auth()->user()?->name])
+            ->fillForm(fn (): array => FieldFormSchema::start($form, $this->getOwnerRecord()))
             ->schema(fn (): array => FieldFormSchema::components($form))
             ->action(fn (array $data, array $arguments) => $this->save($code, $data, $arguments));
     }
@@ -192,8 +192,8 @@ class FieldFormsRelationManager extends RelationManager
         return $table
             ->modifyQueryUsing(fn ($query) => $query->with(['stage', 'recordedBy', 'checkedBy']))
             ->description('The engineering field forms E01 to E18 (Revision '.FieldFormCatalogue::REVISION.') and the project set-up forms P01 to P03, filled in on screen.')
-            ->emptyStateHeading('No field forms yet')
-            ->emptyStateDescription('Use "Fill in a form" to record the first one.')
+            ->emptyStateHeading('No Field Forms Yet')
+            ->emptyStateDescription('Use "Fill in a Form" to record the first one.')
             ->headerActions([
                 // Grouped as the client's form index groups them.
                 ActionGroup::make(collect(FieldFormCatalogue::all())
@@ -203,7 +203,7 @@ class FieldFormsRelationManager extends RelationManager
                     )->dropdown(false))
                     ->values()
                     ->all())
-                    ->label('Fill in a form')
+                    ->label('Fill in a Form')
                     ->icon('heroicon-m-plus')
                     ->button()
                     // Eighteen long names: wide enough to read, and scrolling
@@ -226,7 +226,7 @@ class FieldFormsRelationManager extends RelationManager
                     ->wrap(),
 
                 TextColumn::make('asset')
-                    ->label('Well / asset')
+                    ->label('Well / Asset')
                     ->state(fn (FieldFormRecord $record): ?string => $record->data['asset_id'] ?? null)
                     ->placeholder('—'),
 
@@ -241,13 +241,13 @@ class FieldFormsRelationManager extends RelationManager
                     }),
 
                 TextColumn::make('recorded')
-                    ->label('Recorded by')
+                    ->label('Recorded By')
                     ->state(fn (FieldFormRecord $record): ?string => $record->recorded_by_name ?: $record->recordedBy?->name)
                     ->description(fn (FieldFormRecord $record): ?string => $record->submitted_at?->format('d M Y'))
                     ->placeholder('—'),
 
                 TextColumn::make('checkedBy.name')
-                    ->label('Checked by')
+                    ->label('Checked By')
                     ->description(fn (FieldFormRecord $record): ?string => $record->checked_at?->format('d M Y'))
                     ->placeholder('—'),
             ])
@@ -255,7 +255,7 @@ class FieldFormsRelationManager extends RelationManager
                 SelectFilter::make('form_code')->label('Form')->options(FieldFormCatalogue::options()),
                 SelectFilter::make('status')->options([
                     FieldFormRecord::DRAFT => 'Draft',
-                    FieldFormRecord::SUBMITTED => 'Waiting for check',
+                    FieldFormRecord::SUBMITTED => 'Waiting for Check',
                     FieldFormRecord::CHECKED => 'Checked',
                     FieldFormRecord::RETURNED => 'Returned',
                 ]),
@@ -293,7 +293,7 @@ class FieldFormsRelationManager extends RelationManager
                     ->action(fn (FieldFormRecord $record, array $data, array $arguments) => $this->save($record->form_code, $data, $arguments, $record)),
 
                 Action::make('handIn')
-                    ->label('Hand in')
+                    ->label('Hand In')
                     ->icon('heroicon-o-paper-airplane')
                     ->color('info')
                     ->visible(fn (FieldFormRecord $record): bool => $this->canFill() && $record->isEditable())
@@ -307,7 +307,7 @@ class FieldFormsRelationManager extends RelationManager
                     )),
 
                 Action::make('check')
-                    ->label('Check and sign')
+                    ->label('Check and Sign')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->visible(fn (FieldFormRecord $record): bool => $this->canSign($record))
@@ -322,7 +322,7 @@ class FieldFormsRelationManager extends RelationManager
                     }),
 
                 Action::make('return')
-                    ->label('Send back')
+                    ->label('Send Back')
                     ->icon('heroicon-o-arrow-uturn-left')
                     ->color('danger')
                     ->visible(fn (FieldFormRecord $record): bool => $this->canSign($record))
@@ -338,7 +338,7 @@ class FieldFormsRelationManager extends RelationManager
                     }),
 
                 Action::make('revise')
-                    ->label('Reopen as a new revision')
+                    ->label('Reopen as a New Revision')
                     ->icon('heroicon-o-arrow-path')
                     ->color('gray')
                     ->visible(fn (FieldFormRecord $record): bool => $this->canRevise($record))

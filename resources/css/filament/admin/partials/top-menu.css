@@ -22,23 +22,11 @@
     margin-inline-end: 0.75rem;
 }
 
-/* Centred in the bar on wide screens, as in the design. Only from 1680px:
-   below that the centred bar covered the "Main Menu / System Settings"
-   trail, so it sits at the right instead. */
-@media (min-width: 1680px) {
-    .wms-top-menu {
-        position: absolute;
-        left: 50%;
-        top: 50%;
-        transform: translate(-50%, -50%);
-        margin: 0;
-    }
-}
-
 /* The menu is drawn after the search and avatar box (outside the part
    Filament keeps between page changes); put it back in front of it. */
 .fi-topbar:has(> .wms-top-menu) > .wms-top-menu {
     order: 1;
+    flex: none;
     margin-inline-start: auto;
 }
 
@@ -47,12 +35,12 @@
     margin-inline-start: 0;
 }
 
-/* With the menu centred, the search, bell, module switcher and avatar go to
-   the right edge: the merge added the search and switcher, and next to the
-   logo they reached under the menu (test copy, 29 November 2026). */
+/* Centred on wide screens, as in the design, but in the space left between
+   the "Main Menu / ..." trail and the search: pinned to the middle of the
+   bar it covered the search box (client, 3 December 2026). */
 @media (min-width: 1680px) {
-    .fi-topbar:has(> .wms-top-menu) > .fi-topbar-end {
-        margin-inline-start: auto;
+    .fi-topbar:has(> .wms-top-menu) > .wms-top-menu {
+        margin-inline: auto;
     }
 }
 
@@ -257,7 +245,13 @@
     margin-top: 0 !important;
 }
 
+/* On the left, above the heading, on every page (client, 2 December 2026:
+   "the menus should all be on the left"). */
 .fi-header-actions-ctn {
+    align-self: flex-start !important;
+    justify-content: flex-start !important;
+    margin-inline-start: 0 !important;
+    margin-inline-end: auto !important;
     flex-wrap: wrap;
     padding: 0.5rem 0.75rem;
     border-radius: 1rem;

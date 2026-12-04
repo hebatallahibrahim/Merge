@@ -34,7 +34,7 @@ class PricesRelationManager extends RelationManager
 {
     protected static string $relationship = 'prices';
 
-    protected static ?string $title = 'Agreed rates';
+    protected static ?string $title = 'Agreed Rates';
 
     protected static ?string $modelLabel = 'agreed rate';
 
@@ -64,7 +64,7 @@ class PricesRelationManager extends RelationManager
                 ->helperText('Leave empty unless the rate differs by province.'),
 
             Select::make('well_type_id')
-                ->label('Well type')
+                ->label('Well Type')
                 ->options(fn (): array => WellType::where('is_active', true)
                     ->orderBy('name')->pluck('name', 'id')->all())
                 ->required(),
@@ -99,7 +99,7 @@ class PricesRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('country.name')->label('Country')->sortable(),
                 TextColumn::make('region.name')->label('Region')->placeholder('Whole country'),
-                TextColumn::make('wellType.name')->label('Well type')->sortable(),
+                TextColumn::make('wellType.name')->label('Well Type')->sortable(),
 
                 TextColumn::make('price')
                     ->money('USD')
@@ -126,7 +126,7 @@ class PricesRelationManager extends RelationManager
                     ->icon('heroicon-o-clock')
                     ->color('gray')
                     ->visible(fn ($record): bool => $record->history()->isNotEmpty())
-                    ->modalHeading('Earlier values of this rate')
+                    ->modalHeading('Earlier Values of This Rate')
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Close')
                     ->modalContent(fn ($record) => new HtmlString(

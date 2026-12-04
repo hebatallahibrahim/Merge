@@ -15,7 +15,7 @@ class ListProjects extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('New project'),
+            CreateAction::make()->label('New Project'),
         ];
     }
 }

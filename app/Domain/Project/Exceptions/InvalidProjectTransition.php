@@ -102,7 +102,7 @@ final class InvalidProjectTransition extends DomainException
     /** @param  array<int, string>  $missing  e.g. "Drilling photographs (2 of 6)" */
     public static function deliverablesOutstanding(string $stage, array $missing): self
     {
-        return new self("{$stage} is still missing: ".implode('; ', $missing).'. Add them with "Add deliverable".');
+        return new self("{$stage} is still missing: ".implode('; ', $missing).'. Add them with "Add Deliverable".');
     }
 
     public static function answerRequired(): self
@@ -186,11 +186,6 @@ final class InvalidProjectTransition extends DomainException
         return new self("You are not authorised to decide a {$type} change.");
     }
 
-    public static function correctionIncomplete(): self
-    {
-        return new self('Give the amount to add or take away, and the reason.');
-    }
-
     public static function correctionBelowZero(): self
     {
         return new self('That would take the funds received below zero.');
@@ -203,7 +198,32 @@ final class InvalidProjectTransition extends DomainException
 
     public static function reconciliationNeedsExplanation(): self
     {
-        return new self('The figures do not balance, or spending is beyond the budget: say why before reconciling.');
+        return new self('The figures do not balance, or spending is beyond the budget: say why in the Reconciliation Notes before submitting.');
+    }
+
+    public static function approvalDateInFuture(): self
+    {
+        return new self('The budget approval date cannot be later than today.');
+    }
+
+    public static function reconciliationAlreadyOpen(): self
+    {
+        return new self('A reconciliation of this well is already in progress or waiting for approval.');
+    }
+
+    public static function reconciliationNotAt(string $stage): self
+    {
+        return new self("This can only be done while the reconciliation is {$stage}.");
+    }
+
+    public static function reconciliationNeedsSecondPerson(): self
+    {
+        return new self('The reconciliation is approved by someone other than the person who prepared it.');
+    }
+
+    public static function adjustmentIncomplete(): self
+    {
+        return new self('Choose Correction or Refund, and give the adjustment amount and the reason.');
     }
 
     public static function projectOnHold(string $issues): self
